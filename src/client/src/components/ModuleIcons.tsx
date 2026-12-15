@@ -39,12 +39,14 @@ import HubIcon from '@mui/icons-material/Hub';
 import TranslateIcon from '@mui/icons-material/Translate';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import FindInPageIcon from '@mui/icons-material/FindInPage';
+import YouTubeIcon from '@mui/icons-material/YouTube';
 
 /** Module keys mapped to their icon components. */
 const MODULE_ICON_COMPONENTS: Record<string, React.ElementType> = {
   connections: CableIcon,
   'start-menu': MenuBookIcon,
   scheduler: ScheduleIcon,
+  'youtube-rss': YouTubeIcon,
   support: SupportAgentIcon,
   business: BusinessCenterIcon,
   drip: ForumIcon,

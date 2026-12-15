@@ -13,6 +13,7 @@ import { BotEngineModule } from './bot-engine/bot-engine.module';
 import { StartMenuModule } from './modules/start-menu/start-menu.module';
 import { ConnectionsModule } from './modules/connections/connections.module';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
+import { YoutubeRssModule } from './modules/youtube-rss/youtube-rss.module';
 import { SupportModule } from './modules/support/support.module';
 import { BusinessModule } from './modules/business/business.module';
 import { DripModule } from './modules/drip/drip.module';
@@ -89,6 +90,7 @@ import { OperatorClientModule } from './operator-client/operator-client.module';
     ConnectionsModule,
     StartMenuModule,
     SchedulerModule,
+    YoutubeRssModule,
     SupportModule,
     BusinessModule,
     DripModule,

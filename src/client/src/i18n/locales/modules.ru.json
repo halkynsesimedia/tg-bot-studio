@@ -1535,7 +1535,9 @@
     "name": "Профили участников",
     "description": "Просмотр памяти ассистента об участниках группы.",
     "docs": {
-      "overview": ["Просмотр, правка и удаление памяти AI-ассистента об участниках группы."],
+      "overview": [
+        "Просмотр, правка и удаление памяти AI-ассистента об участниках группы."
+      ],
       "setup": [
         "Включите «Помнить участников» в настройках AI-ассистента для автоматического сбора фактов."
       ],
@@ -1568,7 +1570,9 @@
     "name": "Достижения",
     "description": "Личная коллекция достижений и прогресс участников.",
     "docs": {
-      "overview": ["Members unlock achievements as they reach configurable thresholds."],
+      "overview": [
+        "Members unlock achievements as they reach configurable thresholds."
+      ],
       "setup": [
         "Connect a group, enable the module, and create achievements from the chat workspace."
       ],
@@ -1608,7 +1612,9 @@
       "setup": [
         "Enable the module in a group and configure gratitude phrases and the reaction emoji."
       ],
-      "troubleshooting": ["Repeated gratitude and self-awards are ignored."]
+      "troubleshooting": [
+        "Repeated gratitude and self-awards are ignored."
+      ]
     },
     "fields": {
       "reactionEmoji": {
@@ -1653,5 +1659,28 @@
       }
     },
     "searchTerms": "Социальный рейтинг"
+  },
+  "youtube-rss": {
+    "name": "YouTube RSS-мониторинг",
+    "description": "Отслеживает YouTube-каналы с индивидуальным интервалом и активными часами, уведомляет о новых видео и готовит черновики постов для Telegram.",
+    "docs": {
+      "overview": [
+        "Отслеживает YouTube-каналы напрямую через встроенный Atom/RSS-поток без API-ключа и сторонних сервисов.",
+        "Настраивайте интервал проверки и активное окно времени отдельно для каждого канала (например, только вечером с 18:00 до 23:59).",
+        "При выходе нового видео бот присылает уведомление в Telegram с готовым черновиком поста и кнопками «Опубликовать сейчас» или «Отклонить».",
+        "Любой черновик можно отредактировать в панели Studio, опубликовать сразу или отправить в планировщик постов."
+      ],
+      "setup": [
+        "Включите модуль YouTube RSS-мониторинга для бота.",
+        "Добавьте YouTube-канал по ссылке, @handle или UC... ID канала.",
+        "Укажите чат для уведомлений (ваш Telegram ID или админ-чат), целевые Telegram-каналы/группы, интервал проверки и активные часы.",
+        "Настройте HTML-шаблон поста с помощью плейсхолдеров {{title}}, {{url}}, {{channel}}, {{publishedAt}} и {{description}}."
+      ],
+      "troubleshooting": [
+        "Если @handle не распознался, вставьте UC... ID канала напрямую.",
+        "Убедитесь, что вы запустили личный чат с ботом (/start), если указали свой личный Telegram ID для уведомлений.",
+        "Используйте кнопку ручной проверки или создания тестового черновика, чтобы проверить шаблон вне активных часов."
+      ]
+    }
   }
 }

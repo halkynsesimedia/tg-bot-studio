@@ -72,6 +72,8 @@ model Bot {
   flows                 Flow[]
   flowStates            FlowState[]
   healthEvents          HealthEvent[]
+  youtubeChannelFeeds   YoutubeChannelFeed[]
+  youtubeVideoDrafts    YoutubeVideoDraft[]
 
   @@map("bots")
 }
@@ -1073,4 +1075,65 @@ model AiKnowledgeChunk {
   @@index([botId])
   @@index([docId])
   @@map("ai_knowledge_chunks")
+}
+
+/// Tracked YouTube channel RSS feed with per-channel polling interval and active hours window.
+model YoutubeChannelFeed {
+  id                   String  @id @default(uuid())
+  botId                String  @map("bot_id")
+  channelId            String  @map("channel_id")
+  channelHandle        String? @map("channel_handle")
+  channelTitle         String  @map("channel_title")
+  targetChatIdsJson    String  @default("[]") @map("target_chat_ids_json")
+  notifyChatId         String  @default("") @map("notify_chat_id")
+  template             String
+  includeThumbnail     Int     @default(1) @map("include_thumbnail")
+  skipShorts           Int     @default(0) @map("skip_shorts")
+  checkIntervalMinutes Int     @default(30) @map("check_interval_minutes")
+  activeFrom           String? @map("active_from")
+  activeTo             String? @map("active_to")
+  timezone             String  @default("Europe/Istanbul")
+  isActive             Int     @default(1) @map("is_active")
+  lastCheckedAt        String? @map("last_checked_at")
+  lastVideoId          String? @map("last_video_id")
+  lastError            String? @map("last_error")
+  createdAt            String? @map("created_at")
+  updatedAt            String? @map("updated_at")
+
+  bot    Bot                 @relation(fields: [botId], references: [id], onDelete: Cascade)
+  drafts YoutubeVideoDraft[]
+
+  @@unique([botId, channelId])
+  @@index([botId, isActive])
+  @@map("youtube_channel_feeds")
+}
+
+/// Detected YouTube video & prepared Telegram post draft.
+model YoutubeVideoDraft {
+  id                   String  @id @default(uuid())
+  botId                String  @map("bot_id")
+  feedId               String  @map("feed_id")
+  videoId              String  @map("video_id")
+  title                String
+  videoUrl             String  @map("video_url")
+  thumbnailUrl         String? @map("thumbnail_url")
+  channelTitle         String  @map("channel_title")
+  publishedAt          String? @map("published_at")
+  draftText            String  @map("draft_text")
+  targetChatIdsJson    String  @default("[]") @map("target_chat_ids_json")
+  includeThumbnail     Int     @default(1) @map("include_thumbnail")
+  status               String  @default("pending")
+  notifyChatId         String? @map("notify_chat_id")
+  notifyMessageId      Int?    @map("notify_message_id")
+  scheduledPostIdsJson String? @map("scheduled_post_ids_json")
+  publishedAtTelegram  String? @map("published_at_telegram")
+  createdAt            String? @map("created_at")
+  updatedAt            String? @map("updated_at")
+
+  bot  Bot                @relation(fields: [botId], references: [id], onDelete: Cascade)
+  feed YoutubeChannelFeed @relation(fields: [feedId], references: [id], onDelete: Cascade)
+
+  @@unique([feedId, videoId])
+  @@index([botId, status, createdAt])
+  @@map("youtube_video_drafts")
 }

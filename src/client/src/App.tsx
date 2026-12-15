@@ -48,6 +48,7 @@ const MessageScorePage = lazy(() => import('./pages/modules/MessageScorePage'));
 const MediaLibraryPage = lazy(() => import('./pages/modules/MediaLibraryPage'));
 const InlineModePage = lazy(() => import('./pages/modules/InlineModePage'));
 const FlowBuilderPage = lazy(() => import('./pages/modules/FlowBuilderPage'));
+const YoutubeRssPage = lazy(() => import('./pages/modules/YoutubeRssPage'));
 const LiveModuleFallbackPage = lazy(() => import('./telegram/LiveModuleFallbackPage'));
 
 /**
@@ -117,6 +118,8 @@ function ModulePageDispatcher({
       return <InlineModePage botId={botId} module={module} />;
     case 'flows':
       return <FlowBuilderPage key={botId + moduleKey} botId={botId} module={module} />;
+    case 'youtube-rss':
+      return <YoutubeRssPage key={botId + moduleKey} botId={botId} module={module} />;
     default:
       return <ModuleConfigPage key={botId + moduleKey} botId={botId} module={module} />;
   }

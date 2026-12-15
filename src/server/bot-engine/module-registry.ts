@@ -64,6 +64,14 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
     defaultConfig: { watermarkText: '', timezoneOffsetMinutes: 0 },
   },
   {
+    key: 'youtube-rss',
+    name: 'YouTube RSS Watcher',
+    category: 'Directory & Content',
+    description:
+      'Monitors YouTube channels on per-channel schedules and active hours, alerts you on new uploads, and prepares ready-to-publish Telegram post drafts.',
+    defaultConfig: {},
+  },
+  {
     key: 'support',
     name: 'Forum Topics Support Desk',
     category: 'Communication & CRM',

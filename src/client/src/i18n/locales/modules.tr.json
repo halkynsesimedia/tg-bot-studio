@@ -1535,7 +1535,9 @@
     "name": "Hatırlanan üye bilgileri",
     "description": "Yapay zekânın grup üyeleri hakkında sakladığı bilgileri incele.",
     "docs": {
-      "overview": ["Просмотр, правка и удаление памяти AI-ассистента об участниках группы."],
+      "overview": [
+        "Просмотр, правка и удаление памяти AI-ассистента об участниках группы."
+      ],
       "setup": [
         "Включите «Помнить участников» в настройках AI-ассистента для автоматического сбора фактов."
       ],
@@ -1568,7 +1570,9 @@
     "name": "Üye başarıları",
     "description": "Üyelerin kazandığı başarıları ve ilerlemelerini göster.",
     "docs": {
-      "overview": ["Members unlock achievements as they reach configurable thresholds."],
+      "overview": [
+        "Members unlock achievements as they reach configurable thresholds."
+      ],
       "setup": [
         "Grubu seçip sohbet ayarlarında ilk başarıyı oluştur. Örneğin ilk hedefine ulaşan üyeye kutlama mesajı gösterebilirsin."
       ],
@@ -1608,7 +1612,9 @@
       "setup": [
         "Grubu seç. Örneğin Ece, Ali’nin mesajına “teşekkürler” diye yanıt verdiğinde Ali puan kazanabilir."
       ],
-      "troubleshooting": ["Repeated gratitude and self-awards are ignored."]
+      "troubleshooting": [
+        "Repeated gratitude and self-awards are ignored."
+      ]
     },
     "fields": {
       "reactionEmoji": {
@@ -1653,5 +1659,28 @@
       }
     },
     "searchTerms": "Sosyal puan sosyal puan"
+  },
+  "youtube-rss": {
+    "name": "YouTube RSS Takipçisi",
+    "description": "YouTube kanallarını kanal bazlı kontrol sıklığı ve aktif saat aralığıyla izler, yeni video çıktığında seni uyarır ve paylaşmaya hazır Telegram post taslağı oluşturur.",
+    "docs": {
+      "overview": [
+        "API anahtarı veya n8n gibi harici araçlar olmadan YouTube kanallarını doğrudan yerleşik Atom/RSS akışı üzerinden takip eder.",
+        "Her kanal için ayrı kontrol sıklığı ve aktif saat aralığı tanımlayabilirsin (örneğin sadece akşam 18:00–23:59 arası kontrol).",
+        "Yeni video algılandığında bot sana Telegram'dan hazır post taslağı ve inline onay butonlarıyla (Şimdi Paylaş / Yoksay) bildirim gönderir.",
+        "Taslakları Studio panelinde düzenleyebilir, anında paylaşabilir veya Kanal Post Planlayıcı'ya aktarabilirsin."
+      ],
+      "setup": [
+        "Bot için YouTube RSS Takipçisi modülünü etkinleştir.",
+        "Kanal URL'sini, @handle bilgisini veya UC... kanal ID'sini girerek kanalı ekle.",
+        "Bildirim sohbet ID'sini (kendi Telegram ID'n veya yönetici grubu), hedef Telegram kanallarını, kontrol sıklığını ve isteğe bağlı aktif saat aralığını ayarla.",
+        "HTML post şablonunu {{title}}, {{url}}, {{channel}}, {{publishedAt}} ve {{description}} yer tutucularıyla özelleştir."
+      ],
+      "troubleshooting": [
+        "@handle çözümlemesi başarısız olursa doğrudan UC... kanal ID'sini yapıştırabilirsin.",
+        "Bildirim adresi olarak kendi Telegram kullanıcı ID'ni girdiysen bota en az bir kez /start göndermiş olmalısın.",
+        "Aktif saat aralığı dışında bile şablonu ve bildirimleri test etmek için kanal kartındaki manuel kontrol veya son videodan test taslağı butonunu kullan."
+      ]
+    }
   }
 }

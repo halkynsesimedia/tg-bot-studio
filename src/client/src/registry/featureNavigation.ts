@@ -9,6 +9,7 @@ const sections: Record<string, string[]> = {
     'start-menu',
     'flows',
     'scheduler',
+    'youtube-rss',
     'drip',
     'business',
     'ai-assistant',

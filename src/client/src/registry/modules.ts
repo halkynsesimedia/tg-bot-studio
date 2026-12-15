@@ -115,7 +115,8 @@ export type ModulePageType =
   | 'message-score'
   | 'media-library'
   | 'inline'
-  | 'flows';
+  | 'flows'
+  | 'youtube-rss';
 
 /**
  * Client module catalog entry.
@@ -355,6 +356,34 @@ export const MODULES: ModuleEntry[] = [
         'Posts fail with 400 when the bot lacks admin rights in the target chat.',
         'Times are stored and compared in UTC ISO format.',
         'Watermarks only apply to scheduled captions, not to posts sent through Broadcast.',
+      ],
+    },
+  },
+  {
+    key: 'youtube-rss',
+    name: 'YouTube RSS Watcher',
+    category: 'Directory & Content',
+    description:
+      'Monitors YouTube channels with per-channel intervals and active hours, alerts you on new uploads, and prepares ready-to-publish Telegram post drafts.',
+    searchTerms: 'youtube rss video feed channel alert draft',
+    pageType: 'youtube-rss',
+    docs: {
+      overview: [
+        'Tracks YouTube channels directly via their native Atom/RSS feed without needing an API key or external automation tools.',
+        'Configure a custom polling interval and active hours window per channel (for example, only check evening channels between 18:00 and 23:59).',
+        'Whenever a new upload is detected, the bot alerts you in Telegram with a prepared post draft and inline buttons to publish immediately or dismiss.',
+        'Edit any draft in the Studio dashboard, publish immediately, or hand it off to the Channel Post Scheduler.',
+      ],
+      setup: [
+        'Enable the YouTube RSS Watcher module for the bot.',
+        'Add a YouTube channel by pasting its URL, @handle, or UC... channel ID.',
+        'Set your notification chat ID (your Telegram user ID or admin chat), target Telegram channels/groups, polling interval, and optional active hours window.',
+        'Customize the HTML post template with {{title}}, {{url}}, {{channel}}, {{publishedAt}}, and {{description}} placeholders.',
+      ],
+      troubleshooting: [
+        'If @handle resolution fails, paste the channel UC... ID directly (found in YouTube channel Share -> Copy channel ID).',
+        'Make sure you have started a private chat with the bot (/start) if you set your personal Telegram ID as the notification chat.',
+        'Use the manual check or test latest draft button on any channel to verify alerts and templates outside the active hours window.',
       ],
     },
   },

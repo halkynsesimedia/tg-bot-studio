@@ -12,6 +12,7 @@ import { DripModel } from '../modules/drip/drip.model';
 import { GiveawayModel } from '../modules/giveaways/giveaway.model';
 import { AutoresponderModel } from '../modules/autoresponder/autoresponder.model';
 import { SchedulerModel } from '../modules/scheduler/scheduler.model';
+import { YoutubeRssModel } from '../modules/youtube-rss/youtube-rss.model';
 import { StartMenuModel } from '../modules/start-menu/start-menu.model';
 import { MonetizationModel } from '../modules/monetization/monetization.model';
 import { AiModel } from '../modules/ai-assistant/ai.model';
@@ -44,6 +45,7 @@ const MODELS = [
   GiveawayModel,
   AutoresponderModel,
   SchedulerModel,
+  YoutubeRssModel,
   StartMenuModel,
   MonetizationModel,
   AiModel,

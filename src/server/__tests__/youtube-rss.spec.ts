@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'bun:test';
+import {
+  extractChannelIdFromHtml,
+  extractChannelIdFromInput,
+  isFeedDueForCheck,
+  isWithinActiveWindow,
+  parseYoutubeAtomFeed,
+  renderYoutubeTemplate,
+} from '../modules/youtube-rss/youtube-rss.util';
+
+const SAMPLE_UC = 'UC_x5XG1OV2P6uZZ5FSM9Ttw';
+
+describe('youtube-rss channel ID extraction', () => {
+  it('accepts direct UC channel IDs and canonical channel URLs', () => {
+    expect(extractChannelIdFromInput(SAMPLE_UC)).toEqual({ channelId: SAMPLE_UC });
+    expect(extractChannelIdFromInput(`https://www.youtube.com/channel/${SAMPLE_UC}`)).toEqual({
+      channelId: SAMPLE_UC,
+    });
+    expect(
+      extractChannelIdFromInput(`https://www.youtube.com/feeds/videos.xml?channel_id=${SAMPLE_UC}`),
+    ).toEqual({ channelId: SAMPLE_UC });
+  });
+
+  it('returns resolveUrl for @handle and custom channel URLs', () => {
+    expect(extractChannelIdFromInput('@GoogleDevelopers')).toEqual({
+      resolveUrl: 'https://www.youtube.com/@GoogleDevelopers',
+    });
+    expect(extractChannelIdFromInput('https://youtube.com/@GoogleDevelopers/')).toEqual({
+      resolveUrl: 'https://www.youtube.com/@GoogleDevelopers',
+    });
+    expect(extractChannelIdFromInput('https://example.com/@nope')).toEqual({});
+  });
+
+  it('extracts channel ID from YouTube channel page HTML', () => {
+    const html = `<html><head><link rel="canonical" href="https://www.youtube.com/channel/${SAMPLE_UC}"></head></html>`;
+    expect(extractChannelIdFromHtml(html)).toBe(SAMPLE_UC);
+    const jsonHtml = `<script>var x = {"externalId":"${SAMPLE_UC}"};</script>`;
+    expect(extractChannelIdFromHtml(jsonHtml)).toBe(SAMPLE_UC);
+  });
+});
+
+describe('youtube-rss Atom XML parser', () => {
+  it('parses channel title, entries, entities, thumbnails, and Shorts flag', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <title>Tech &amp; Code</title>
+  <entry>
+    <yt:videoId>abc12345678</yt:videoId>
+    <title>Node &lt;22&gt; &amp; Bun Tips</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=abc12345678"/>
+    <published>2026-12-15T18:00:00+00:00</published>
+    <media:group>
+      <media:thumbnail url="https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg"/>
+      <media:description>Fast &amp; clean guide</media:description>
+    </media:group>
+  </entry>
+  <entry>
+    <yt:videoId>short123456</yt:videoId>
+    <title>Quick Short</title>
+    <link rel="alternate" href="https://www.youtube.com/shorts/short123456"/>
+    <published>2026-12-15T17:00:00+00:00</published>
+  </entry>
+</feed>`;
+
+    const parsed = parseYoutubeAtomFeed(xml);
+    expect(parsed.channelTitle).toBe('Tech & Code');
+    expect(parsed.entries).toHaveLength(2);
+    expect(parsed.entries[0]).toEqual({
+      videoId: 'abc12345678',
+      title: 'Node <22> & Bun Tips',
+      videoUrl: 'https://www.youtube.com/watch?v=abc12345678',
+      thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
+      publishedAt: '2026-12-15T18:00:00+00:00',
+      description: 'Fast & clean guide',
+      isShort: false,
+    });
+    expect(parsed.entries[1].isShort).toBe(true);
+    expect(parsed.entries[1].thumbnailUrl).toBe('https://i.ytimg.com/vi/short123456/hqdefault.jpg');
+  });
+});
+
+describe('youtube-rss active window and polling schedule', () => {
+  it('treats empty window as 24/7', () => {
+    expect(isWithinActiveWindow(new Date('2026-12-15T06:00:00Z'), null, null, 'Europe/Istanbul')).toBe(
+      true,
+    );
+  });
+
+  it('evaluates evening window in Europe/Istanbul (UTC+3)', () => {
+    // 16:00 UTC = 19:00 Europe/Istanbul -> inside 18:00-23:59
+    expect(
+      isWithinActiveWindow(new Date('2026-12-15T16:00:00Z'), '18:00', '23:59', 'Europe/Istanbul'),
+    ).toBe(true);
+    // 10:00 UTC = 13:00 Europe/Istanbul -> outside 18:00-23:59
+    expect(
+      isWithinActiveWindow(new Date('2026-12-15T10:00:00Z'), '18:00', '23:59', 'Europe/Istanbul'),
+    ).toBe(false);
+  });
+
+  it('supports overnight windows (e.g. 22:00-02:00)', () => {
+    // 20:30 UTC = 23:30 Istanbul -> inside
+    expect(
+      isWithinActiveWindow(new Date('2026-12-15T20:30:00Z'), '22:00', '02:00', 'Europe/Istanbul'),
+    ).toBe(true);
+    // 22:30 UTC = 01:30 Istanbul -> inside
+    expect(
+      isWithinActiveWindow(new Date('2026-12-15T22:30:00Z'), '22:00', '02:00', 'Europe/Istanbul'),
+    ).toBe(true);
+    // 12:00 UTC = 15:00 Istanbul -> outside
+    expect(
+      isWithinActiveWindow(new Date('2026-12-15T12:00:00Z'), '22:00', '02:00', 'Europe/Istanbul'),
+    ).toBe(false);
+  });
+
+  it('checks per-channel interval and active flag', () => {
+    const now = new Date('2026-12-15T17:00:00Z'); // 20:00 Istanbul
+    const base = {
+      isActive: 1,
+      checkIntervalMinutes: 30,
+      activeFrom: '18:00',
+      activeTo: '23:59',
+      timezone: 'Europe/Istanbul',
+      lastCheckedAt: '2026-12-15T16:40:00Z', // 20 min ago -> not due yet
+    };
+    expect(isFeedDueForCheck(base, now)).toBe(false);
+    expect(isFeedDueForCheck({ ...base, lastCheckedAt: '2026-12-15T16:25:00Z' }, now)).toBe(true);
+    expect(isFeedDueForCheck({ ...base, isActive: 0, lastCheckedAt: null }, now)).toBe(false);
+  });
+});
+
+describe('youtube-rss template rendering', () => {
+  it('escapes HTML entities in dynamic values while preserving template tags', () => {
+    const rendered = renderYoutubeTemplate('🎬 <b>{{title}}</b> ({{channel}})\n{{url}}', {
+      title: 'A < B & C > D',
+      channel: 'Dev & Ops',
+      url: 'https://www.youtube.com/watch?v=abc12345678',
+      videoId: 'abc12345678',
+    });
+    expect(rendered).toBe(
+      '🎬 <b>A &lt; B &amp; C &gt; D</b> (Dev &amp; Ops)\nhttps://www.youtube.com/watch?v=abc12345678',
+    );
+  });
+});

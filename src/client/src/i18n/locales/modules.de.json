@@ -1535,7 +1535,9 @@
     "name": "KI-Mitgliederprofile",
     "description": "Zeigt die vom Gruppenassistenten gespeicherten Informationen.",
     "docs": {
-      "overview": ["Просмотр, правка и удаление памяти AI-ассистента об участниках группы."],
+      "overview": [
+        "Просмотр, правка и удаление памяти AI-ассистента об участниках группы."
+      ],
       "setup": [
         "Включите «Помнить участников» в настройках AI-ассистента для автоматического сбора фактов."
       ],
@@ -1568,7 +1570,9 @@
     "name": "Erfolge",
     "description": "Zeigt persönliche Erfolge und Fortschritte an.",
     "docs": {
-      "overview": ["Members unlock achievements as they reach configurable thresholds."],
+      "overview": [
+        "Members unlock achievements as they reach configurable thresholds."
+      ],
       "setup": [
         "Connect a group, enable the module, and create achievements from the chat workspace."
       ],
@@ -1608,7 +1612,9 @@
       "setup": [
         "Enable the module in a group and configure gratitude phrases and the reaction emoji."
       ],
-      "troubleshooting": ["Repeated gratitude and self-awards are ignored."]
+      "troubleshooting": [
+        "Repeated gratitude and self-awards are ignored."
+      ]
     },
     "fields": {
       "reactionEmoji": {
@@ -1653,5 +1659,28 @@
       }
     },
     "searchTerms": "Soziale Bewertung"
+  },
+  "youtube-rss": {
+    "name": "YouTube-RSS-Überwachung",
+    "description": "Überwacht YouTube-Kanäle mit kanalbezogenen Intervallen und Aktivitätszeiten, benachrichtigt dich bei neuen Videos und erstellt fertige Telegram-Beitragsentwürfe.",
+    "docs": {
+      "overview": [
+        "Verfolgt YouTube-Kanäle direkt über den nativen Atom/RSS-Feed ohne API-Schlüssel oder externe Automatisierungstools.",
+        "Lege pro Kanal ein eigenes Prüfintervall und ein aktives Zeitfenster fest (z. B. nur abends zwischen 18:00 und 23:59 Uhr).",
+        "Bei einem neuen Upload benachrichtigt dich der Bot in Telegram mit einem fertigen Beitragsentwurf und Inline-Buttons zum sofortigen Veröffentlichen oder Verwerfen.",
+        "Bearbeite Entwürfe im Studio-Dashboard, veröffentliche sie sofort oder übergib sie an den Kanal-Planer."
+      ],
+      "setup": [
+        "Aktiviere das Modul YouTube-RSS-Überwachung für den Bot.",
+        "Füge einen YouTube-Kanal per URL, @Handle oder UC...-Kanal-ID hinzu.",
+        "Konfiguriere Benachrichtigungs-Chat-ID, Ziel-Telegram-Kanäle/-Gruppen, Prüfintervall und optionales Aktivitätsfenster.",
+        "Passe die HTML-Vorlage mit {{title}}, {{url}}, {{channel}}, {{publishedAt}} und {{description}} an."
+      ],
+      "troubleshooting": [
+        "Falls die @Handle-Auflösung fehlschlägt, füge die UC...-Kanal-ID direkt ein.",
+        "Stelle sicher, dass du einen privaten Chat mit dem Bot (/start) begonnen hast, wenn du deine persönliche Telegram-ID als Benachrichtigungs-Chat nutzt.",
+        "Nutze die manuelle Prüfung oder den Testentwurf-Button, um Vorlagen auch außerhalb des aktiven Zeitfensters zu testen."
+      ]
+    }
   }
 }
