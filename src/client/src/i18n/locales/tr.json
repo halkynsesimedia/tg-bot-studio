@@ -922,7 +922,14 @@
     "deleteTitle": "Varlığı sil",
     "deleteMessage": "Bu varlık kütüphaneden kaldırılsın mı? Onu kullanan formlar kaydedilmiş değeri korur.",
     "dropHere": "Bir dosya yükleyin veya buraya sürükleyip bırakın",
-    "dragReplace": "Medyayı değiştirmek için tıklayın veya yeni dosya sürükleyin"
+    "dragReplace": "Medyayı değiştirmek için tıklayın veya yeni dosya sürükleyin",
+    "dmCaptureTitle": "DM'den gelen medyaları otomatik yakala",
+    "dmCaptureSubtitle": "Bota özelden (DM) gönderdiğin veya ilettiğin fotoğraf, video, GIF, ses veya belgelerin Telegram file_id bilgisini otomatik kütüphaneye kaydeder.",
+    "dmCaptureToggle": "Otomatik yakala",
+    "allowedUserIdsLabel": "İzinli Telegram kullanıcı ID'leri",
+    "allowedUserIdsHelp": "Virgülle ayrılmış sayısal Telegram kullanıcı ID'leri (ör. kendi kullanıcı ID'n)",
+    "defaultTagsLabel": "Varsayılan etiket",
+    "replyOnCaptureLabel": "Kaydedince Telegram'dan onay mesajı gönder"
   },
   "inlineMode": {
     "botFatherHint": "Önce botta inline mod açık olmalı: @BotFather → /setinline. Sonra herhangi bir sohbette @botunuz <sorgu> yazınca bu yanıtlar aranır.",

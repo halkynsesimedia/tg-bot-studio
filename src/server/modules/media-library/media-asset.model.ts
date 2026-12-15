@@ -48,6 +48,15 @@ export class MediaAssetModel extends BotScopedCrudModel<MediaAsset> {
   }
 
   /**
+   * Finds an existing asset by exact value (URL or Telegram file_id) for deduplication.
+   */
+  findByValue(botId: string, value: string): Promise<MediaAsset | null> {
+    return this.prisma.mediaAsset.findFirst({
+      where: { botId, value },
+    });
+  }
+
+  /**
    * Deletes an asset scoped to its bot.
    * @param {number} botId - Owning bot id.
    * @param {number} id - Asset id.

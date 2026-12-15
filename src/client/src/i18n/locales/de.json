@@ -922,7 +922,14 @@
     "deleteTitle": "Asset löschen",
     "deleteMessage": "Dieses Asset aus der Bibliothek entfernen? Formulare, die es verwenden, behalten den gespeicherten Wert.",
     "dropHere": "Datei hochladen oder hierher ziehen",
-    "dragReplace": "Klicken oder neue Datei ziehen, um die Medien zu ersetzen"
+    "dragReplace": "Klicken oder neue Datei ziehen, um die Medien zu ersetzen",
+    "dmCaptureTitle": "Medien aus DM automatisch erfassen",
+    "dmCaptureSubtitle": "Sende oder leite Fotos, Videos, GIFs, Audio oder Dokumente im privaten Chat an den Bot weiter, um deren Telegram file_id automatisch zu speichern.",
+    "dmCaptureToggle": "Auto-Erfassung",
+    "allowedUserIdsLabel": "Erlaubte Telegram-Benutzer-IDs",
+    "allowedUserIdsHelp": "Kommagetrennte numerische Telegram-Benutzer-IDs (z. B. deine eigene ID)",
+    "defaultTagsLabel": "Standard-Tag",
+    "replyOnCaptureLabel": "In Telegram bestätigen, wenn gespeichert"
   },
   "inlineMode": {
     "botFatherHint": "Der Inline-Modus muss zuerst für den Bot aktiviert sein: @BotFather → /setinline. Anschließend durchsucht @yourbot <Abfrage> in jedem Chat diese Antworten.",

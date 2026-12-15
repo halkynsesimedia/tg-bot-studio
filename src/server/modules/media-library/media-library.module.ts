@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MediaLibraryController } from './media-library.controller';
+import { MediaLibraryRuntime } from './media-library.runtime';
 import { MediaLibraryService } from './media-library.service';
 
 /**
@@ -8,7 +9,7 @@ import { MediaLibraryService } from './media-library.service';
  */
 @Module({
   controllers: [MediaLibraryController],
-  providers: [MediaLibraryService],
+  providers: [MediaLibraryService, MediaLibraryRuntime],
   exports: [MediaLibraryService],
 })
 export class MediaLibraryModule {}

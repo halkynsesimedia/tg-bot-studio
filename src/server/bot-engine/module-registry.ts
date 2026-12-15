@@ -119,7 +119,12 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
     category: 'Directory & Content',
     description:
       'Reusable URL and Telegram file_id assets for every media-capable composer (welcome, broadcast, drip, autoresponder, scheduler) with a one-click picker.',
-    defaultConfig: {},
+    defaultConfig: {
+      autoCaptureDm: false,
+      allowedUserIds: [],
+      replyOnCapture: true,
+      defaultTags: 'dm',
+    },
   },
   {
     key: 'file-search',

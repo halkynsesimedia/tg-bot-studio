@@ -922,7 +922,14 @@
     "deleteTitle": "Delete asset",
     "deleteMessage": "Remove this asset from the library? Composers using it keep the saved value.",
     "dropHere": "Upload a file or drag & drop it here",
-    "dragReplace": "Click or drag a new file to replace the media"
+    "dragReplace": "Click or drag a new file to replace the media",
+    "dmCaptureTitle": "Auto-capture media from DM",
+    "dmCaptureSubtitle": "Send or forward any photo, video, GIF, audio, or document to the bot in private chat to save its Telegram file_id automatically.",
+    "dmCaptureToggle": "Auto-capture",
+    "allowedUserIdsLabel": "Allowed Telegram user IDs",
+    "allowedUserIdsHelp": "Comma-separated numeric Telegram user IDs (e.g. your own ID)",
+    "defaultTagsLabel": "Default tag",
+    "replyOnCaptureLabel": "Confirm in Telegram when saved"
   },
   "inlineMode": {
     "botFatherHint": "Inline mode must be enabled for the bot first: @BotFather → /setinline. Then typing @yourbot <query> in any chat searches these answers.",
