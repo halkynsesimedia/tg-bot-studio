@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
   OnApplicationShutdown,
+  Optional,
 } from '@nestjs/common';
 import { StudioException } from '../../common/errors/studio-error';
 import { InlineKeyboard, InputFile, type Api } from 'grammy';
@@ -17,6 +18,8 @@ import { SchedulerModel } from './scheduler.model';
 import { toScheduledPostRow } from './scheduler.mapper';
 import { type ScheduledPostRow } from './scheduler.entity';
 import { BotModel } from '../../bots/bot.model';
+import { MediaAssetModel } from '../media-library/media-asset.model';
+import { sendTelegramMediaByKind } from '../../common/utils/send-media.util';
 import { parseAttachmentUpload } from '../../common/utils/attachment-upload.util';
 import { UploadsService } from '../../uploads/uploads.service';
 import { attachmentPreviewMime } from '../../common/utils/attachment-preview.util';
@@ -75,6 +78,7 @@ export class SchedulerService implements OnApplicationShutdown {
     private readonly pool: BotPoolService,
     private readonly settings: SystemSettingsService,
     private readonly uploads: UploadsService,
+    @Optional() private readonly mediaModel?: MediaAssetModel,
   ) {
     this.ticker = setInterval(() => {
       void this.dispatchDue().catch((error: Error) =>
@@ -341,21 +345,18 @@ export class SchedulerService implements OnApplicationShutdown {
               buttons[0]?.text,
             );
           } else if (post.mediaUrl) {
-            const path = post.mediaUrl.split(/[?#]/, 1)[0];
-            const mediaOptions = {
-              caption: text,
-              parse_mode: 'HTML' as const,
-              ...options,
-            };
-            if (/\.(mp4|mov|webm)$/i.test(path)) {
-              await bot.api.sendVideo(targetChat, post.mediaUrl, mediaOptions);
-            } else if (/\.gif$/i.test(path)) {
-              await bot.api.sendAnimation(targetChat, post.mediaUrl, mediaOptions);
-            } else if (/^https?:\/\//i.test(path) && /\.(pdf|zip)$/i.test(path)) {
-              await bot.api.sendDocument(targetChat, post.mediaUrl, mediaOptions);
-            } else {
-              await bot.api.sendPhoto(targetChat, post.mediaUrl, mediaOptions);
-            }
+            const asset = await this.mediaModel?.findByValue(post.botId, post.mediaUrl);
+            await sendTelegramMediaByKind(
+              bot.api,
+              targetChat,
+              post.mediaUrl,
+              asset?.kind,
+              text,
+              {
+                parse_mode: 'HTML',
+                ...options,
+              },
+            );
           } else {
             await bot.api.sendMessage(targetChat, text, {
               parse_mode: 'HTML',

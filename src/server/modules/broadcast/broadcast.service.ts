@@ -4,11 +4,14 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { InlineKeyboard } from 'grammy';
 import { BotPoolService } from '../../bot-engine/bot-pool.service';
 import { BroadcastModel, type AudienceFilter } from './broadcast.model';
+import { MediaAssetModel } from '../media-library/media-asset.model';
+import { sendTelegramMediaByKind } from '../../common/utils/send-media.util';
 import type { AudienceUser } from './broadcast.model';
 import { toBroadcastRow } from './broadcast.mapper';
 import { type BroadcastRow } from './broadcast.entity';
@@ -87,6 +90,7 @@ export class BroadcastService implements OnModuleInit {
     private readonly botModel: BotModel,
     private readonly settings: SystemSettingsService,
     private readonly pool: BotPoolService,
+    @Optional() private readonly mediaModel?: MediaAssetModel,
   ) {}
 
   /**
@@ -535,6 +539,9 @@ export class BroadcastService implements OnModuleInit {
       }
       const replyMarkup = buttons.length > 0 ? keyboard : undefined;
       const mediaUrl = options.mediaUrl ?? ((data.mediaUrl as string) || undefined);
+      const resolvedMediaKind = mediaUrl
+        ? (await this.mediaModel?.findByValue(botId, mediaUrl))?.kind
+        : undefined;
       const messageText = (options.messageText ?? data.messageText) as string;
 
       let success = 0;
@@ -605,10 +612,14 @@ export class BroadcastService implements OnModuleInit {
             ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
           };
           if (mediaUrl) {
-            await bot.api.sendPhoto(recipient.telegram_id, mediaUrl, {
-              caption: text,
-              ...sendOptions,
-            });
+            await sendTelegramMediaByKind(
+              bot.api,
+              recipient.telegram_id,
+              mediaUrl,
+              resolvedMediaKind,
+              text,
+              sendOptions,
+            );
           } else {
             await bot.api.sendMessage(recipient.telegram_id, text, sendOptions);
           }
