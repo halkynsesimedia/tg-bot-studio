@@ -73,9 +73,14 @@ services:
       resources:
         limits:
           memory: 1g
+    networks:
+      - default
+      - tg-bot-api_default
     volumes:
       # Named volume ensures persistence across Coolify rebuilds & fixes Linux/UID permission issues
       - studio_data:/app/data
+      # Shared read-only mount for local Telegram Bot API (--local) file downloads
+      - /home/personal/tg-bot-api/tg-bot-api-data:/home/personal/tg-bot-api/tg-bot-api-data:ro
     # Debian-based image ships no wget; probe with Bun itself (must mirror
     # the Dockerfile HEALTHCHECK, which this compose block overrides).
     healthcheck:
@@ -90,6 +95,10 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+networks:
+  tg-bot-api_default:
+    external: true
 
 volumes:
   studio_data:
