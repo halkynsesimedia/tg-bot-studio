@@ -489,7 +489,7 @@ export default function YoutubeRssPage({
         </Box>
       ) : tab === 0 ? (
         <Stack spacing={2}>
-          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
             {(['pending', 'published', 'scheduled', 'dismissed', 'all'] as const).map((st) => (
               <Chip
                 key={st}
@@ -538,7 +538,8 @@ export default function YoutubeRssPage({
                         <Stack
                           direction="row"
                           spacing={1}
-                          sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 0.5, gap: 0.5 }}
+                          useFlexGap
+                          sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 0.5 }}
                         >
                           <Chip
                             size="small"
@@ -588,7 +589,8 @@ export default function YoutubeRssPage({
                         <Stack
                           direction="row"
                           spacing={1}
-                          sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
+                          useFlexGap
+                          sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                         >
                           {draft.status === 'pending' && (
                             <>
@@ -624,7 +626,7 @@ export default function YoutubeRssPage({
                             disabled={busy}
                             onClick={() => openEditDraft(draft)}
                           >
-                            {t('common.edit')}
+                            {t('actions.edit')}
                           </Button>
                           {draft.status === 'pending' && (
                             <Button
@@ -641,7 +643,7 @@ export default function YoutubeRssPage({
                             size="small"
                             color="error"
                             onClick={() => setDeleteDraftId(draft.id)}
-                            aria-label={t('common.delete')}
+                            aria-label={t('actions.delete')}
                           >
                             <DeleteOutlineIcon fontSize="small" />
                           </IconButton>
@@ -683,7 +685,8 @@ export default function YoutubeRssPage({
                         <Stack
                           direction="row"
                           spacing={1}
-                          sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}
+                          useFlexGap
+                          sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                         >
                           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                             {feed.channelTitle}
@@ -788,8 +791,8 @@ export default function YoutubeRssPage({
         <DialogTitle>
           {editingFeedId ? t('youtubeRss.editChannel') : t('youtubeRss.addChannel')}
         </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
+        <DialogContent dividers>
+          <Stack spacing={2}>
             <TextField
               size="small"
               label={t('youtubeRss.channelInputLabel')}
@@ -841,7 +844,7 @@ export default function YoutubeRssPage({
                 }
                 fullWidth
               />
-              <Stack direction="row" spacing={0.5} sx={{ mt: 0.75, flexWrap: 'wrap', gap: 0.5 }}>
+              <Stack direction="row" spacing={0.75} useFlexGap sx={{ mt: 1, flexWrap: 'wrap' }}>
                 {INTERVAL_PRESETS.map((mins) => (
                   <Chip
                     key={mins}
@@ -855,36 +858,38 @@ export default function YoutubeRssPage({
               </Stack>
             </Box>
 
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-              <TextField
-                size="small"
-                type="time"
-                label={t('youtubeRss.activeFromLabel')}
-                value={feedForm.activeFrom}
-                slotProps={{ inputLabel: { shrink: true } }}
-                onChange={(e) => setFeedForm((f) => ({ ...f, activeFrom: e.target.value }))}
-                fullWidth
-              />
-              <TextField
-                size="small"
-                type="time"
-                label={t('youtubeRss.activeToLabel')}
-                value={feedForm.activeTo}
-                slotProps={{ inputLabel: { shrink: true } }}
-                onChange={(e) => setFeedForm((f) => ({ ...f, activeTo: e.target.value }))}
-                fullWidth
-              />
-              <TextField
-                size="small"
-                label={t('youtubeRss.timezoneLabel')}
-                value={feedForm.timezone}
-                onChange={(e) => setFeedForm((f) => ({ ...f, timezone: e.target.value }))}
-                fullWidth
-              />
-            </Stack>
-            <Typography variant="caption" color="text.secondary" sx={{ mt: -1 }}>
-              {t('youtubeRss.activeWindowHelp')}
-            </Typography>
+            <Box>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                <TextField
+                  size="small"
+                  type="time"
+                  label={t('youtubeRss.activeFromLabel')}
+                  value={feedForm.activeFrom}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  onChange={(e) => setFeedForm((f) => ({ ...f, activeFrom: e.target.value }))}
+                  fullWidth
+                />
+                <TextField
+                  size="small"
+                  type="time"
+                  label={t('youtubeRss.activeToLabel')}
+                  value={feedForm.activeTo}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  onChange={(e) => setFeedForm((f) => ({ ...f, activeTo: e.target.value }))}
+                  fullWidth
+                />
+                <TextField
+                  size="small"
+                  label={t('youtubeRss.timezoneLabel')}
+                  value={feedForm.timezone}
+                  onChange={(e) => setFeedForm((f) => ({ ...f, timezone: e.target.value }))}
+                  fullWidth
+                />
+              </Stack>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
+                {t('youtubeRss.activeWindowHelp')}
+              </Typography>
+            </Box>
 
             <Box>
               <TextField
@@ -896,7 +901,7 @@ export default function YoutubeRssPage({
                 onChange={(e) => setFeedForm((f) => ({ ...f, template: e.target.value }))}
                 fullWidth
               />
-              <Stack direction="row" spacing={0.5} sx={{ mt: 0.75, flexWrap: 'wrap', gap: 0.5 }}>
+              <Stack direction="row" spacing={0.75} useFlexGap sx={{ mt: 1, flexWrap: 'wrap' }}>
                 {TEMPLATE_TOKENS.map((tok) => (
                   <Chip
                     key={tok}
@@ -914,10 +919,18 @@ export default function YoutubeRssPage({
               </Stack>
             </Box>
 
-            <Stack direction="row" spacing={2} sx={{ flexWrap: 'wrap' }}>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                gap: 0.5,
+              }}
+            >
               <FormControlLabel
+                sx={{ m: 0 }}
                 control={
                   <Switch
+                    size="small"
                     checked={feedForm.includeThumbnail}
                     onChange={(e) =>
                       setFeedForm((f) => ({ ...f, includeThumbnail: e.target.checked }))
@@ -927,8 +940,10 @@ export default function YoutubeRssPage({
                 label={t('youtubeRss.includeThumbnail')}
               />
               <FormControlLabel
+                sx={{ m: 0 }}
                 control={
                   <Switch
+                    size="small"
                     checked={feedForm.skipShorts}
                     onChange={(e) => setFeedForm((f) => ({ ...f, skipShorts: e.target.checked }))}
                   />
@@ -936,39 +951,42 @@ export default function YoutubeRssPage({
                 label={t('youtubeRss.skipShorts')}
               />
               <FormControlLabel
+                sx={{ m: 0 }}
                 control={
                   <Switch
+                    size="small"
                     checked={feedForm.isActive}
                     onChange={(e) => setFeedForm((f) => ({ ...f, isActive: e.target.checked }))}
                   />
                 }
                 label={t('youtubeRss.isActive')}
               />
-            </Stack>
-
-            {!editingFeedId && (
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={feedForm.createLatestDraft}
-                    onChange={(e) =>
-                      setFeedForm((f) => ({ ...f, createLatestDraft: e.target.checked }))
-                    }
-                  />
-                }
-                label={t('youtubeRss.createLatestDraft')}
-              />
-            )}
+              {!editingFeedId && (
+                <FormControlLabel
+                  sx={{ m: 0, gridColumn: { sm: '1 / -1' } }}
+                  control={
+                    <Switch
+                      size="small"
+                      checked={feedForm.createLatestDraft}
+                      onChange={(e) =>
+                        setFeedForm((f) => ({ ...f, createLatestDraft: e.target.checked }))
+                      }
+                    />
+                  }
+                  label={t('youtubeRss.createLatestDraft')}
+                />
+              )}
+            </Box>
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setFeedDialogOpen(false)}>{t('common.cancel')}</Button>
+          <Button onClick={() => setFeedDialogOpen(false)}>{t('actions.cancel')}</Button>
           <Button
             variant="contained"
             disabled={savingFeed || (!editingFeedId && !feedForm.channelInput.trim())}
             onClick={() => void saveFeed()}
           >
-            {savingFeed ? <CircularProgress size={18} /> : t('common.save')}
+            {savingFeed ? <CircularProgress size={18} /> : t('actions.save')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -981,8 +999,8 @@ export default function YoutubeRssPage({
         fullWidth
       >
         <DialogTitle>{t('youtubeRss.editDraft')}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
+        <DialogContent dividers>
+          <Stack spacing={2}>
             <TextField
               size="small"
               multiline
@@ -999,8 +1017,10 @@ export default function YoutubeRssPage({
               onChange={setDraftTargetsEdit}
             />
             <FormControlLabel
+              sx={{ m: 0 }}
               control={
                 <Switch
+                  size="small"
                   checked={draftThumbEdit}
                   onChange={(e) => setDraftThumbEdit(e.target.checked)}
                 />
@@ -1010,9 +1030,9 @@ export default function YoutubeRssPage({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setEditingDraft(null)}>{t('common.cancel')}</Button>
+          <Button onClick={() => setEditingDraft(null)}>{t('actions.cancel')}</Button>
           <Button variant="contained" disabled={savingDraft} onClick={() => void saveDraftEdit()}>
-            {t('common.save')}
+            {t('actions.save')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1025,7 +1045,7 @@ export default function YoutubeRssPage({
         fullWidth
       >
         <DialogTitle>{t('youtubeRss.scheduleDialogTitle')}</DialogTitle>
-        <DialogContent>
+        <DialogContent dividers>
           <TextField
             size="small"
             type="datetime-local"
@@ -1033,12 +1053,11 @@ export default function YoutubeRssPage({
             value={scheduleAt}
             slotProps={{ inputLabel: { shrink: true } }}
             onChange={(e) => setScheduleAt(e.target.value)}
-            sx={{ mt: 1 }}
             fullWidth
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setSchedulingDraft(null)}>{t('common.cancel')}</Button>
+          <Button onClick={() => setSchedulingDraft(null)}>{t('actions.cancel')}</Button>
           <Button
             variant="contained"
             disabled={!scheduleAt}
