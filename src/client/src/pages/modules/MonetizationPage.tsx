@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router-dom';
-import React, { useEffect, useState } from 'react';
+import { useApi } from '../../hooks/useApi';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import React, { useState } from 'react';
 import {
   Alert,
   Box,
@@ -47,6 +49,8 @@ interface VipRow {
   channel_id: number;
   expires_at: string;
   is_active: number;
+  state: string;
+  invite_status: string;
 }
 
 /**
@@ -74,7 +78,10 @@ export default function MonetizationPage({
   const [status, setStatus] = useState<string | null>(null);
   const [sendingPaid, setSendingPaid] = useState(false);
   const { openDocs } = useModuleDocs();
-  const [vip, setVip] = useState<VipRow[]>([]);
+  const vip = useApi<VipRow[]>(tab === 1 ? `/api/bots/${botId}/monetization/vip` : null);
+  const [invite, setInvite] = useState<{ link: string; botId: string; id: string } | null>(null);
+  const [revoke, setRevoke] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const batchKey = 'studio-delivery/paid/' + botId;
   const emptyForm = {
@@ -106,12 +113,23 @@ export default function MonetizationPage({
     starPrice: 50,
   });
 
-  useEffect(() => {
-    apiFetch<VipRow[]>(`/api/bots/${botId}/monetization/vip`)
-      .then(setVip)
-      .catch(() => undefined);
-  }, [botId]);
-
+  async function manage(id: string, remove = false) {
+    setBusy(true);
+    setRevoke(null);
+    setError(null);
+    setStatus(null);
+    try {
+      await apiFetch(`/api/bots/${botId}/monetization/vip/${id}${remove ? '' : '/check'}`, {
+        method: remove ? 'DELETE' : 'POST',
+      });
+      if (remove && invite?.id === id) setInvite(null);
+      vip.reload();
+    } catch (error) {
+      setError(localizedErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
   /**
    * Sends a Stars-locked paid media message to every selected chat.
    * @returns {void}
@@ -167,21 +185,41 @@ export default function MonetizationPage({
   function grantVip(): void {
     setError(null);
     setStatus(null);
-    if (!/^-?\d+$/.test(vipForm.channelChatId)) {
+    if (busy) return;
+    if (
+      !Number.isInteger(vipForm.starPrice) ||
+      vipForm.starPrice < 1 ||
+      vipForm.starPrice > 10000
+    ) {
+      setError(t('monetization.invalidPrice'));
+      return;
+    }
+    if (!/^-\d+$/.test(vipForm.channelChatId)) {
       setError(t('monetization.vipNeedsNumericChannel'));
       return;
     }
-    apiFetch(`/api/bots/${botId}/monetization/vip/grant`, {
-      method: 'POST',
-      body: JSON.stringify({
-        telegramId: Number(vipForm.telegramId),
-        channelChatId: Number(vipForm.channelChatId),
-        periodDays: Number(vipForm.periodDays),
-        starPrice: Number(vipForm.starPrice),
-      }),
-    })
-      .then(() => setStatus(t('monetization.vipInviteSent')))
-      .catch((err: Error) => setError(localizedErrorMessage(err)));
+    setBusy(true);
+    setInvite(null);
+    apiFetch<{ id: string; inviteLink: string; delivered: boolean }>(
+      `/api/bots/${botId}/monetization/vip/grant`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          telegramId: Number(vipForm.telegramId),
+          channelChatId: Number(vipForm.channelChatId),
+          periodDays: Number(vipForm.periodDays),
+          starPrice: Number(vipForm.starPrice),
+        }),
+      },
+    )
+      .then((result) => {
+        if (result.delivered) setStatus(t('monetization.vipInviteSent'));
+        else setError(t('monetization.inviteFailed'));
+        setInvite({ link: result.inviteLink, botId, id: result.id });
+        vip.reload();
+      })
+      .catch((err: Error) => setError(localizedErrorMessage(err)))
+      .finally(() => setBusy(false));
   }
 
   return (
@@ -333,6 +371,21 @@ export default function MonetizationPage({
 
       {tab === 1 && (
         <Stack spacing={2}>
+          <ConfirmDialog
+            open={!!revoke}
+            title={t('monetization.revoke')}
+            message={t('monetization.revokeHint')}
+            confirmLabel={t('monetization.revoke')}
+            onConfirm={() => revoke && void manage(revoke, true)}
+            onCancel={() => setRevoke(null)}
+          />
+          {invite && invite.botId === botId && (
+            <Alert severity="info" onClose={() => setInvite(null)}>
+              <Typography sx={{ overflowWrap: 'anywhere', userSelect: 'all' }}>
+                {invite.link}
+              </Typography>
+            </Alert>
+          )}
           {!connectionsLoading && (
             <NoConnectionsNotice
               typeLabel={connections.length === 0 ? undefined : t('connections.typeChannel')}
@@ -361,23 +414,26 @@ export default function MonetizationPage({
                     label={t('monetization.periodDays')}
                     type="number"
                     size="small"
-                    value={vipForm.periodDays}
-                    onChange={(event) =>
-                      setVipForm({ ...vipForm, periodDays: Number(event.target.value) })
-                    }
+                    value={30}
+                    disabled
                   />
                   <TextField
                     label={t('monetization.priceStars')}
                     type="number"
                     size="small"
                     value={vipForm.starPrice}
+                    slotProps={{ htmlInput: { min: 1, max: 10000, step: 1 } }}
                     onChange={(event) =>
                       setVipForm({ ...vipForm, starPrice: Number(event.target.value) })
                     }
                   />
                 </Stack>
                 <Box>
-                  <Button variant="contained" onClick={grantVip}>
+                  <Button
+                    variant="contained"
+                    onClick={grantVip}
+                    disabled={busy || !vipForm.telegramId || !vipForm.channelChatId}
+                  >
                     {t('monetization.grantSubscription')}
                   </Button>
                 </Box>
@@ -386,8 +442,10 @@ export default function MonetizationPage({
           </Card>
 
           <Card sx={{ p: 1 }}>
+            <Button onClick={vip.reload}>{t('actions.refresh')}</Button>
+            {vip.error && <Alert severity="error">{vip.error}</Alert>}
             <DataTable<VipRow>
-              rows={vip}
+              rows={vip.data ?? []}
               columns={
                 [
                   {
@@ -399,18 +457,46 @@ export default function MonetizationPage({
                   {
                     id: 'expires_at',
                     label: t('monetization.expires'),
-                    render: (row) => formatDateTime(row.expires_at),
+                    render: (row) =>
+                      row.expires_at && row.state !== 'legacy'
+                        ? formatDateTime(row.expires_at)
+                        : '—',
                   },
                   {
-                    id: 'is_active',
+                    id: 'invite_status',
+                    label: t('monetization.invitation'),
+                    render: (row) => t('monetization.stateLabel.' + row.invite_status),
+                  },
+                  {
+                    id: 'state',
                     label: t('monetization.state'),
                     render: (row) => (
                       <Chip
                         size="small"
                         color={row.is_active ? 'success' : 'default'}
-                        label={row.is_active ? t('status.active') : t('monetization.expired')}
+                        label={t('monetization.stateLabel.' + row.state)}
                       />
                     ),
+                  },
+                  {
+                    id: 'id',
+                    label: t('common.actions'),
+                    render: (row) =>
+                      row.state !== 'revoked' ? (
+                        <>
+                          <Button size="small" disabled={busy} onClick={() => void manage(row.id)}>
+                            {t('monetization.check')}
+                          </Button>
+                          <Button
+                            size="small"
+                            disabled={busy}
+                            color="error"
+                            onClick={() => setRevoke(row.id)}
+                          >
+                            {t('monetization.revoke')}
+                          </Button>
+                        </>
+                      ) : null,
                   },
                 ] satisfies Column<VipRow>[]
               }

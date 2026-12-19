@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Logger,
   PayloadTooLargeException,
+  UnsupportedMediaTypeException,
 } from '@nestjs/common';
 
 /**
@@ -26,6 +27,9 @@ const STATUS_CODES: Record<number, string> = {
 
 function bodyParserException(error: unknown): HttpException | undefined {
   if (!(error instanceof Error) || !('type' in error)) return undefined;
+  if (error.type === 'charset.unsupported' || error.type === 'encoding.unsupported')
+    return new UnsupportedMediaTypeException();
+  if (error.type === 'parameters.too.many') return new PayloadTooLargeException();
   if (error.type === 'entity.too.large') return new PayloadTooLargeException();
   if (error.type === 'entity.parse.failed')
     return new BadRequestException('Malformed request body');

@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { ModuleEntry } from '../registry/modules';
-import ModuleHelpDialog from '../components/ModuleHelpDialog';
+const ModuleHelpDialog = React.lazy(() => import('../components/ModuleHelpDialog'));
 
 /**
  * Imperative API for opening the shared module documentation dialog.
@@ -26,10 +26,14 @@ const ModuleDocsStateContext = createContext<ModuleEntry | null>(null);
  * never re-rendered by docs navigation.
  * @returns {React.ReactElement} The dialog.
  */
-function ModuleDocsDialog(): React.ReactElement {
+function ModuleDocsDialog(): React.ReactElement | null {
   const module = useContext(ModuleDocsStateContext);
   const { closeDocs } = useContext(ModuleDocsApiContext);
-  return <ModuleHelpDialog module={module} onClose={closeDocs} />;
+  return module ? (
+    <React.Suspense fallback={null}>
+      <ModuleHelpDialog module={module} onClose={closeDocs} />
+    </React.Suspense>
+  ) : null;
 }
 
 /**

@@ -55,7 +55,10 @@ async function setup(name: string, watermarkText = '') {
   const scheduler = new SchedulerService(
     new SchedulerModel(prisma as PrismaService),
     { getModule: async () => ({ configJson: JSON.stringify({ watermarkText }) }) } as never,
-    { getBot: (id: string) => (id === owner.id ? bot : undefined) } as never,
+    {
+      readyBotIds: () => [owner.id],
+      getBot: (id: string) => (id === owner.id ? bot : undefined),
+    } as never,
     { getBotSetting: () => 'UTC' } as never,
     new UploadsService(prisma as PrismaService),
   );

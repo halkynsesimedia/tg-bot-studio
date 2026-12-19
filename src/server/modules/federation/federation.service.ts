@@ -97,19 +97,25 @@ export class FederationService {
    * Applies an fban actively: bans the user in every joined chat of the fed
    * across all studio bots (best effort, quiet like reference for performance).
    */
-  async propagateBan(fedId: string, telegramId: number): Promise<number> {
+  async propagateBan(fedId: string, telegramId: number) {
     const chats = await this.prisma.fedChat.findMany({ where: { fedId } });
-    let applied = 0;
+    let applied = 0,
+      offline = 0,
+      failed = 0;
     for (const chat of chats) {
       const bot = this.botPool.getBot(chat.botId);
-      if (!bot) continue;
+      if (!bot) {
+        offline++;
+        continue;
+      }
       const ok = await bot.api
         .banChatMember(Number(chat.chatId), telegramId, { until_date: 0 })
         .then(() => true)
         .catch(() => false);
       if (ok) applied++;
+      else failed++;
     }
-    return applied;
+    return { applied, failed, offline };
   }
 
   /**
@@ -120,7 +126,7 @@ export class FederationService {
     telegramId: number,
     reason: string,
     bannedBy: number,
-  ): Promise<{ created: boolean; applied: number }> {
+  ): Promise<{ created: boolean; applied: number; failed: number; offline: number }> {
     const existing = await this.prisma.fedBan.findUnique({
       where: { fedId_telegramId: { fedId, telegramId: BigInt(telegramId) } },
     });
@@ -136,8 +142,8 @@ export class FederationService {
       update: { reason },
     });
     this.invalidate(fedId);
-    const applied = await this.propagateBan(fedId, telegramId);
-    return { created: !existing, applied };
+    const result = await this.propagateBan(fedId, telegramId);
+    return { created: !existing, ...result };
   }
 
   /**

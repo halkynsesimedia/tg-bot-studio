@@ -200,6 +200,7 @@ export function registerGroupChat(
         e.type === 'text_mention'
           ? e.user.id === ctx.me.id
           : e.type === 'mention' &&
+            !!ctx.me.username &&
             body.slice(e.offset, e.offset + e.length).toLowerCase() ===
               '@' + ctx.me.username.toLowerCase(),
       );

@@ -922,31 +922,28 @@
   },
   "vip-subs": {
     "name": "VIP-Abonnements",
-    "description": "Star-basierte Kanaleinladungen mit Ablaufdurchsetzung.",
+    "description": "30-Tage-Einladungen mit Stars und Telegram-Mitgliedschaftsprüfung.",
     "docs": {
       "overview": [
         "createChatSubscriptionInviteLink erzeugt Star-Abrechnungs-Einladungslinks.",
-        "Abgelaufene Mitglieder entfernt der Sweep-Timer automatisch.",
+        "Nur ein von Telegram bestätigtes Abo mit künftigem Ablaufdatum ist aktiv.",
         "Verbindungen mit nur @Benutzername können keine VIP-Abonnements hosten — eine numerische Kanal-ID aus Chat-Verbindungen ist nötig."
       ],
       "setup": [
         "Erstelle einen privaten Kanal und füge den Bot als Administrator hinzu.",
-        "Setze Kanal-ID, Zeitraum und Star-Preis und gewähre Abonnements.",
-        "Vergabe erfolgt im Monetarisierungs-Tab; der Ablauf-Sweeper entfernt abgelaufene Mitglieder jede Minute."
+        "Wähle den Kanal und 1 bis 10.000 Stars für 30 Tage.",
+        "Prüfe Versand und Mitgliedschaft getrennt."
       ],
       "troubleshooting": [
         "Der Kanal muss dem Bot das Verwalten von Einladungslinks erlauben.",
-        "Die Entfernung nutzt Bann + Unban; das Mitglied kann nach Verlängerung wieder beitreten.",
-        "Schlägt die Entfernung fehl, prüfe, ob der Bot im VIP-Kanal noch Ban-Rechte hat."
+        "Wenn die Nachricht fehlschlägt, teile die Einladung privat.",
+        "Prüfe die Mitgliedschaft erneut, sobald der Bot online ist."
       ]
     },
     "fields": {
       "channelChatId": {
         "label": "VIP-Kanal",
         "help": "Privater Kanal, den der Bot verwaltet; liste in Chat-Verbindungen verwalten"
-      },
-      "subscriptionPeriodDays": {
-        "label": "Zeitraum (Tage)"
       },
       "starPrice": {
         "label": "Preis (Stars)"

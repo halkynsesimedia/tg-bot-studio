@@ -15,7 +15,7 @@ import Support from './templates/Support';
 /**
  * Public Mini App runtime configuration served by `/api/tma/:slug`.
  * @interface TmaAppConfig
- * @property {string} templateType - One of the five template keys.
+ * @property {string} templateType - One of the supported template keys.
  * @property {string} title - In-app display title.
  * @property {string} [description] - Optional subtitle.
  * @property {Record<string, unknown>} config - Template-specific configuration.

@@ -62,8 +62,8 @@ export class TmaController {
   @Post(':slug/checkin')
   @HttpCode(200)
   async checkin(@Param('slug') slug: string, @Req() req: Request & { tmaUser?: TmaUser }) {
-    const botId = await this.botIdForSlug(slug);
-    return this.service.checkin(botId, req.tmaUser!.id);
+    const app = await this.appForSlug(slug, 'loyalty');
+    return this.service.checkin(app.bot_id, req.tmaUser!.id, app.config.dailyPoints);
   }
 
   /**
@@ -78,7 +78,7 @@ export class TmaController {
     @Req() req: Request & { tmaUser?: TmaUser },
     @Body() body: { items?: Array<{ id: string; title: string; price: number; quantity: number }> },
   ) {
-    const app = await this.appForSlug(slug);
+    const app = await this.appForSlug(slug, 'ecommerce');
     return this.service.createOrder(app.bot_id, app.id, req.tmaUser!.id, body.items ?? []);
   }
 
@@ -96,7 +96,7 @@ export class TmaController {
     @Req() req: Request & { tmaUser?: TmaUser },
     @Body() body: { items?: Array<{ id: string; quantity: number }> },
   ) {
-    const app = await this.appForSlug(slug);
+    const app = await this.appForSlug(slug, 'ecommerce');
     return this.service.createStarsCheckout(app.bot_id, app.id, req.tmaUser!.id, body.items ?? []);
   }
 
@@ -111,7 +111,7 @@ export class TmaController {
     @Param('orderId') orderId: string,
     @Req() req: Request & { tmaUser?: TmaUser },
   ) {
-    const app = await this.appForSlug(slug);
+    const app = await this.appForSlug(slug, 'ecommerce');
     return this.service.getOrderStatus(app.bot_id, app.id, orderId, req.tmaUser!.id);
   }
 
@@ -127,7 +127,7 @@ export class TmaController {
     @Req() req: Request & { tmaUser?: TmaUser },
     @Body() _body: { prizes?: Array<{ label: string; points: number }> },
   ) {
-    const app = await this.appForSlug(slug);
+    const app = await this.appForSlug(slug, 'spin');
     return this.service.spin(app.bot_id, app.id, req.tmaUser!.id);
   }
 
@@ -147,7 +147,7 @@ export class TmaController {
       fields?: Array<{ id: string; label: string; value: string }>;
     },
   ) {
-    const app = await this.appForSlug(slug);
+    const app = await this.appForSlug(slug, 'forms');
     return this.service.submitForm(
       app.bot_id,
       app.id,
@@ -187,14 +187,16 @@ export class TmaController {
   async support(
     @Param('slug') slug: string,
     @Req() req: Request & { tmaUser?: TmaUser },
-    @Body() body: { message?: string; senderName?: string },
+    @Body() body: { message?: string },
   ) {
-    const app = await this.appForSlug(slug);
+    const app = await this.appForSlug(slug, 'support');
     return this.service.submitSupport(
       app.bot_id,
       req.tmaUser!.id,
       String(body.message ?? ''),
-      body.senderName ? String(body.senderName).slice(0, 120) : undefined,
+      [req.tmaUser?.first_name, req.tmaUser?.last_name].filter(Boolean).join(' ').trim() ||
+        req.tmaUser?.username ||
+        undefined,
     );
   }
 
@@ -209,11 +211,15 @@ export class TmaController {
   /**
    * Loads the active app row for a slug.
    */
-  private async appForSlug(slug: string): Promise<{ id: string; bot_id: string }> {
+  private async appForSlug(slug: string, template?: string) {
     const app = await this.miniAppModel.findBySlug(slug);
-    if (!app || app.isActive !== 1) {
+    if (!app || app.isActive !== 1 || (template && app.templateType !== template)) {
       throw new NotFoundException(`Mini App '${slug}' not found or inactive`);
     }
-    return { id: app.id, bot_id: app.botId };
+    return {
+      id: app.id,
+      bot_id: app.botId,
+      config: (JSON.parse(app.configJson || '{}') ?? {}) as Record<string, unknown>,
+    };
   }
 }

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.6
+
+### Before upgrading
+
+- Back up the full data directory and preserve the existing JWT secret. Mount persistent data, key and backup volumes. Keep all key versions separately. Review the [upgrade checklist](https://github.com/sametcn99/tg-bot-studio/blob/v1.0.6/website/deployment/updates.md) and the [backup and restore guide](https://github.com/sametcn99/tg-bot-studio/blob/v1.0.6/website/deployment/backups.md).
+- Stop the old instance before switching. Docker and `bun run start` encrypt a database snapshot, restore it and rehearse pending migrations before updating a versioned installation. Allow extra disk space and startup time. Manual Prisma commands bypass the rehearsal.
+- Check existing webhooks with `bun run storage preflight`. Rotate short or missing keys with each receiver. Deduplicate outgoing events by `eventId`. Configure exact HTTPS origins for a separately hosted dashboard and match `TRUST_PROXY` to the deployment.
+
+### Fixes
+
+- Record Stars receipts, check the buyer, currency and amount, and queue delivery with the order update. Review missing receipts against Telegram history and block pending fulfillment when a matching refund is seen.
+- Keep reviewed audiences, A/B assignments and delivery progress across restarts. Pick a winner once. Flag uncertain sends and stop automatic recovery of legacy broadcasts without a reproducible delivery plan.
+- Separate VIP invitations, message delivery and verified membership. Preserve form answers, export them as CSV and apply daily rewards once. Keep support replies attached to the correct person and forum.
+- Retry transient webhook failures through a persistent queue. Display signing keys only at creation or rotation. Separate session and backup keys from the dashboard JWT.
+- Reduce file search and dashboard startup time, page broadcast history and scheduled work, and bound vector memory. Add upload inventory and verified recovery before manual cleanup.
+- Update Bun to 1.5.0 and refresh dependencies. Check database readiness, compiled dashboard and Mini App flows, and both JavaScript size budgets in CI.
+
 ## 1.0.5
 
 - Give buttons visible borders by default and make expandable sections easier to recognize with directional arrows and visible keyboard focus.

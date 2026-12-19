@@ -1,5 +1,5 @@
 import { Bot } from 'grammy';
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
 
 /**
  * One captured Telegram API call from the fake bot.
@@ -16,12 +16,12 @@ export interface RecordedCall {
  * pattern) so runtime modules can be integration-tested.
  *
  * @param {string} [token] - Dummy token (never used for requests).
- * @param {Partial<UserFromGetMe>} [overrides] - botInfo overrides.
+ * @param {Partial<BotFullInfo>} [overrides] - botInfo overrides.
  * @returns {{bot: Bot; calls: RecordedCall[]}} Bot plus the captured-call log.
  */
 export function createFakeBot(
   token = '123456:TEST-TOKEN',
-  overrides: Partial<UserFromGetMe> = {},
+  overrides: Partial<BotFullInfo> = {},
 ): { bot: Bot; calls: RecordedCall[] } {
   const calls: RecordedCall[] = [];
   const bot = new Bot(token);
@@ -34,7 +34,7 @@ export function createFakeBot(
     can_read_all_group_messages: true,
     supports_inline_queries: false,
     ...overrides,
-  } as UserFromGetMe;
+  } as BotFullInfo;
   bot.catch(() => undefined);
   bot.api.config.use((_prev, method, payload) => {
     calls.push({ method, payload: (payload ?? {}) as Record<string, unknown> });

@@ -1,10 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-// English ships with the entry chunk as the fallback language; every other
-// catalog is loaded on demand (see `ensureLanguage`) so the initial bundle
-// only carries one language pair.
+// Only the shell is needed to show the login form.
 import en from './locales/en.json';
-import modulesEn from './locales/modules.en.json';
 
 /**
  * Every supported dashboard language with its native display name. The list
@@ -21,60 +18,48 @@ export const UI_LANGUAGES = [
 /** Codes of the supported dashboard languages. */
 export const UI_LANGUAGE_CODES: string[] = UI_LANGUAGES.map((language) => language.code);
 
-/**
- * Recursively merges `over` onto `base`, returning a new object. Used to
- * combine the shell locale catalogs with the registry-content catalogs
- * (which share the `modules` namespace with a few shell keys).
- * @param {Record<string, unknown>} base - Base object.
- * @param {Record<string, unknown>} over - Object whose leaves win.
- * @returns {Record<string, unknown>} Merged copy.
- */
-function deepMerge(
-  base: Record<string, unknown>,
-  over: Record<string, unknown>,
-): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...base };
-  for (const [key, value] of Object.entries(over)) {
-    const current = out[key];
-    out[key] =
-      value &&
-      typeof value === 'object' &&
-      !Array.isArray(value) &&
-      current &&
-      typeof current === 'object' &&
-      !Array.isArray(current)
-        ? deepMerge(current as Record<string, unknown>, value as Record<string, unknown>)
-        : value;
+const shells: Record<string, () => Promise<{ default: object }>> = {
+  tr: () => import('./locales/tr.json'),
+  de: () => import('./locales/de.json'),
+  ru: () => import('./locales/ru.json'),
+};
+const pending = new Map<string, Promise<void>>();
+let dashboard = false;
+
+// Reuse in-flight imports. Failed imports remain retryable after reconnecting.
+function once(key: string, load: () => Promise<void>) {
+  let promise = pending.get(key);
+  if (!promise) {
+    promise = load().catch((error) => {
+      pending.delete(key);
+      throw error;
+    });
+    pending.set(key, promise);
   }
-  return out;
+  return promise;
 }
 
-/** Language codes whose shell + modules catalogs are already registered. */
-const loadedLanguages = new Set<string>(['en']);
+async function moduleCatalog(code: string) {
+  await once('modules:' + code, async () => {
+    const catalog = await import(`./locales/modules.${code}.json`);
+    i18n.addResourceBundle(code, 'translation', { modules: catalog.default }, true, true);
+  });
+}
 
-/**
- * Loads the shell + modules catalogs for `code` via dynamic import and
- * registers them as the `translation` bundle. Resolves immediately when the
- * catalogs are already loaded (idempotent).
- * @param {string} code - Language code to load.
- * @returns {Promise<void>} Resolves once resources for `code` are available.
- */
 export async function ensureLanguage(code: string): Promise<void> {
-  if (loadedLanguages.has(code)) return;
-  loadedLanguages.add(code);
-  const [shell, modules] = await Promise.all([
-    import(`./locales/${code}.json`),
-    import(`./locales/modules.${code}.json`),
-  ]);
-  i18n.addResourceBundle(
-    code,
-    'translation',
-    deepMerge(shell.default as Record<string, unknown>, {
-      modules: modules.default as Record<string, unknown>,
-    }),
-    true,
-    true,
-  );
+  if (!UI_LANGUAGE_CODES.includes(code)) return;
+  const shell = shells[code];
+  if (shell)
+    await once('shell:' + code, async () => {
+      const resource = await shell();
+      i18n.addResourceBundle(code, 'translation', resource.default, true, true);
+    });
+  if (dashboard) await moduleCatalog(code);
+}
+
+export async function prepareDashboard() {
+  dashboard = true;
+  await Promise.all([...new Set(['en', initialLanguage, i18n.language])].map(ensureLanguage));
 }
 
 /** First-run language: follow the browser locale (Turkish market first). */
@@ -103,9 +88,7 @@ const initialLanguage = detectLanguage();
 void i18n.use(initReactI18next).init({
   resources: {
     en: {
-      translation: deepMerge(en as Record<string, unknown>, {
-        modules: modulesEn as Record<string, unknown>,
-      }),
+      translation: en,
     },
   },
   lng: 'en',

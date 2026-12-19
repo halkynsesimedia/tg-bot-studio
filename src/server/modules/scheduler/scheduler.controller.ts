@@ -9,11 +9,9 @@ import {
   Patch,
   Post,
   Res,
-  UseInterceptors,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { sendAttachmentPreview } from '../../common/utils/attachment-preview.util';
-import { AttachmentJsonInterceptor } from '../../common/interceptors/attachment-json.interceptor';
 import { SchedulerService } from './scheduler.service';
 
 /**
@@ -58,7 +56,6 @@ export class SchedulerController {
    */
   @StudioAgentAccess('write')
   @Post()
-  @UseInterceptors(AttachmentJsonInterceptor)
   create(@Param('botId') botId: string, @Body() body: Record<string, unknown>) {
     return this.service.create(botId, body);
   }
@@ -72,7 +69,6 @@ export class SchedulerController {
    */
   @StudioAgentAccess('write')
   @Patch(':id')
-  @UseInterceptors(AttachmentJsonInterceptor)
   update(
     @Param('botId') botId: string,
     @Param('id') id: string,

@@ -4,6 +4,12 @@ Bug fixes, documentation corrections, translations and feature proposals are wel
 
 Follow the [Code of Conduct](CODE_OF_CONDUCT.md). Use the [support guide](SUPPORT.md) to choose the right channel and the [security policy](SECURITY.md) to disclose vulnerabilities privately.
 
+## Toolchain compatibility
+
+Bun discovers tests under `src`, so building the project cannot double the test count. Production compilation excludes test files. Use the compiler selected by `bun run typecheck`. The `@typescript/native` alias installs TypeScript 7 for `tsc`. The `typescript` alias uses Microsoft's [TypeScript 6 compatibility package](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0) for the JavaScript API used by ESLint. Verify both linting and compilation on upgrades.
+
+Keep the Prisma CLI, client and libSQL adapter on the same stable release. Prisma 7.10.1 pins an older `effect` dependency. The lockfile override keeps the compatible 3.x line on a [patched release](https://github.com/advisories/GHSA-7589-6fvf-x4pw). Revisit it when upgrading Prisma. Run `bun audit`, `bun run prisma:generate`, the migration drift check and `bun run smoke:studio` after updating the lockfile.
+
 ## Set up a local checkout
 
 Fork the repository and branch from `master`. Install Git and the Bun version pinned in the [Dockerfile](Dockerfile) and [CI workflow](.github/workflows/ci.yml). Run the following from a fresh checkout of your fork. Set local credentials in `.env` and use a disposable database and test bot for Telegram work.

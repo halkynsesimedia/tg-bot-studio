@@ -71,8 +71,7 @@ export class GiveawaysRuntime extends BotModuleHandler {
         if (!update.callbackQuery.data.startsWith('giveaway:')) return;
         const [, giveawayIdRaw] = update.callbackQuery.data.split(':');
         const giveawayId = giveawayIdRaw;
-        const list = await this.service.list(ctx.botId);
-        const giveaway = list.find((row) => row.id === giveawayId && row.status === 'active');
+        const giveaway = await this.service.active(ctx.botId, giveawayId);
         if (!giveaway) {
           await update.answerCallbackQuery({ text: 'This giveaway is no longer active.' });
           return;
@@ -97,7 +96,11 @@ export class GiveawaysRuntime extends BotModuleHandler {
           update.callbackQuery.from.id,
         );
         await update.answerCallbackQuery({
-          text: added ? 'You are participating. Good luck.' : 'You are already participating.',
+          text: added
+            ? 'You are participating. Good luck.'
+            : (await this.service.active(ctx.botId, giveawayId))
+              ? 'You are already participating.'
+              : 'This giveaway is no longer active.',
         });
       } catch (err) {
         this.logger.warn(

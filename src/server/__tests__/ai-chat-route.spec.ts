@@ -24,6 +24,7 @@ function setup() {
   const messages: ChatMessage[][] = [];
   const service = new AiAssistantService(
     {
+      knowledgeVersion: async () => null,
       listDocs: async () => [],
       startGroupCall: async () => 'id',
       endGroupCall: async () => undefined,
@@ -303,6 +304,7 @@ test('raw mode sends only the member text without prompt or history', async () =
   const sent: Array<[AiConfig, unknown]> = [];
   const service = new AiAssistantService(
     {
+      knowledgeVersion: async () => null,
       listDocs: async () => [],
       startGroupCall: async () => 'id',
       endGroupCall: async () => undefined,

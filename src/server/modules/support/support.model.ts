@@ -1,5 +1,8 @@
+import type { Bot } from 'grammy';
+import { safeJsonObjectParse } from '../../common/utils/json.util';
+import { withDbRetry } from '../../database/db-retry';
 import { Injectable } from '@nestjs/common';
-import type { SupportMessage } from '@prisma/client';
+import type { Prisma, SupportMessage } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { LiveEventsService } from '../../common/live/live-events.service';
 import type { SupportMessageEntity, SupportThreadEntity } from './support.entity';
@@ -47,108 +50,115 @@ export class SupportModel {
   }
 
   /**
-   * Lists conversation threads grouped by user. Aggregation happens in SQL
-   * (groupBy + latest-message fetch); the old version hydrated every support
-   * message of the bot into memory on each inbox load.
+   * Return one row per conversation. Row order resolves same-millisecond ties
+   * consistently with the draft history, even when an operator replied last.
    */
   async listThreads(botId: string): Promise<SupportThreadEntity[]> {
-    const groups = await this.prisma.supportMessage.groupBy({
-      by: ['telegramId'],
-      where: { botId },
-      _count: { _all: true },
-      _max: { createdAt: true },
-    });
-    const latestCreatedAts = groups
-      .map((g) => g._max.createdAt)
-      .filter((c): c is string => Boolean(c));
-    const latestRows =
-      latestCreatedAts.length > 0
-        ? await this.prisma.supportMessage.findMany({
-            where: { botId, createdAt: { in: latestCreatedAts } },
-            select: { telegramId: true, senderName: true, messageText: true, createdAt: true },
-          })
-        : [];
-    const incoming = await this.prisma.supportMessage.findMany({
-      where: { botId, direction: 'in', senderName: { not: null } },
-      distinct: ['telegramId'],
-      orderBy: { createdAt: 'desc' },
-      select: { telegramId: true, senderName: true },
-    });
-    const names = new Map(incoming.map((row) => [String(row.telegramId), row.senderName]));
-    const byTelegramId = new Map(latestRows.map((row) => [row.telegramId.toString(), row]));
-
-    const threads: SupportThreadEntity[] = [];
-    for (const group of groups) {
-      const newest = byTelegramId.get(group.telegramId.toString());
-      threads.push({
-        telegram_id: Number(group.telegramId),
-        sender_name: names.get(String(group.telegramId)) ?? null,
-        message_count: group._count._all,
-        last_activity: group._max.createdAt ?? newest?.createdAt ?? null,
-        last_message: newest?.messageText ?? null,
-      });
-    }
-
-    return threads.sort((a, b) => (b.last_activity ?? '').localeCompare(a.last_activity ?? ''));
+    const threads = await this.prisma.$queryRaw<
+      Array<
+        Omit<SupportThreadEntity, 'telegram_id' | 'message_count'> & {
+          telegram_id: bigint;
+          message_count: bigint;
+        }
+      >
+    >`
+      WITH totals AS (
+        SELECT telegram_id,count(*) AS message_count
+        FROM support_messages WHERE bot_id=${botId} GROUP BY telegram_id
+      )
+      SELECT t.telegram_id,t.message_count,m.created_at AS last_activity,m.message_text AS last_message,
+        (SELECT n.sender_name FROM support_messages n
+          WHERE n.bot_id=${botId} AND n.telegram_id=t.telegram_id AND n.direction='in'
+            AND n.sender_name IS NOT NULL AND trim(n.sender_name)<>''
+          ORDER BY n.created_at DESC,n.rowid DESC LIMIT 1) AS sender_name
+      FROM totals t JOIN support_messages m ON m.rowid=(
+        SELECT r.rowid FROM support_messages r
+        WHERE r.bot_id=${botId} AND r.telegram_id=t.telegram_id
+        ORDER BY r.created_at DESC,r.rowid DESC LIMIT 1
+      ) ORDER BY m.created_at DESC,m.rowid DESC`;
+    return threads.map((row) => ({
+      ...row,
+      telegram_id: Number(row.telegram_id),
+      message_count: Number(row.message_count),
+    }));
   }
 
   /**
    * Creates a new support message.
    */
-  async createMessage(data: {
-    botId: string;
-    telegramId: number | bigint;
-    userMessageId?: number | null;
-    adminChatId?: number | bigint | null;
-    forumTopicId?: number | null;
-    direction: string;
-    senderName?: string | null;
-    messageText?: string | null;
-    mediaType?: string | null;
-  }): Promise<SupportMessageEntity> {
-    const created = await this.prisma.supportMessage.create({
-      data: {
-        botId: data.botId,
-        telegramId: BigInt(data.telegramId),
-        userMessageId: data.userMessageId ?? null,
-        adminChatId: data.adminChatId ? BigInt(data.adminChatId) : null,
-        forumTopicId: data.forumTopicId ?? null,
-        direction: data.direction,
-        senderName: data.senderName ?? null,
-        messageText: data.messageText ?? null,
-        mediaType: data.mediaType ?? null,
-        createdAt: new Date().toISOString(),
-      },
-    });
+  async createMessage(
+    data: {
+      botId: string;
+      telegramId: number | bigint;
+      userMessageId?: number | null;
+      adminChatId?: number | bigint | null;
+      forumTopicId?: number | null;
+      direction: 'in' | 'out';
+      senderName?: string | null;
+      messageText?: string | null;
+      mediaType?: string | null;
+    },
+    enqueue?: (tx: Prisma.TransactionClient, id: string) => Promise<void>,
+  ): Promise<SupportMessageEntity> {
+    const insert = (tx: Prisma.TransactionClient) =>
+      tx.supportMessage.create({
+        data: {
+          botId: data.botId,
+          telegramId: BigInt(data.telegramId),
+          userMessageId: data.userMessageId ?? null,
+          adminChatId: data.adminChatId ? BigInt(data.adminChatId) : null,
+          forumTopicId: data.forumTopicId ?? null,
+          direction: data.direction,
+          senderName: data.senderName ?? null,
+          messageText: data.messageText ?? null,
+          mediaType: data.mediaType ?? null,
+          createdAt: new Date().toISOString(),
+        },
+      });
+    const created = enqueue
+      ? await this.prisma.$transaction(async (tx) => {
+          const row = await insert(tx);
+          await enqueue(tx, row.id);
+          return row;
+        })
+      : await insert(this.prisma);
     this.live.emit('support', data.botId);
     return this.toEntity(created);
   }
 
-  /**
-   * Finds latest forum topic mapping for a user.
-   */
-  async findLatestTopicForUser(
-    botId: string,
-    telegramId: number | bigint,
-  ): Promise<{ admin_chat_id: number; forum_topic_id: number } | null> {
-    const row = await this.prisma.supportMessage.findFirst({
+  async activeAdminChat(botId: string) {
+    const module = await this.prisma.botModule.findUnique({
+      where: { botId_moduleKey: { botId, moduleKey: 'support' } },
+    });
+    if (module?.isEnabled !== 1) return 0;
+    const config = safeJsonObjectParse(module.configJson, {}, 'support:admin');
+    const id = Number(config.adminChatId ?? 0);
+    return Number.isSafeInteger(id) ? id : 0;
+  }
+
+  /** An old administrator must not continue receiving copies after the group changes. */
+  async findLatestTopicForUser(botId: string, telegramId: number | bigint) {
+    const chat = await this.activeAdminChat(botId);
+    if (!chat) return null;
+    const row = await this.prisma.supportTopic.findUnique({
       where: {
-        botId,
-        telegramId: BigInt(telegramId),
-        forumTopicId: { not: null },
-      },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        adminChatId: true,
-        forumTopicId: true,
+        botId_adminChatId_telegramId: {
+          botId,
+          adminChatId: BigInt(chat),
+          telegramId: BigInt(telegramId),
+        },
       },
     });
+    return row ? { admin_chat_id: chat, forum_topic_id: row.forumTopicId } : null;
+  }
 
-    if (!row || !row.adminChatId || !row.forumTopicId) return null;
-    return {
-      admin_chat_id: Number(row.adminChatId),
-      forum_topic_id: row.forumTopicId,
-    };
+  async findTopicUser(botId: string, adminChatId: number, forumTopicId: number) {
+    const row = await this.prisma.supportTopic.findUnique({
+      where: {
+        botId_adminChatId_forumTopicId: { botId, adminChatId: BigInt(adminChatId), forumTopicId },
+      },
+    });
+    return row ? Number(row.telegramId) : null;
   }
 
   /**
@@ -159,22 +169,44 @@ export class SupportModel {
     telegramId: number | bigint,
     limit = 10,
   ): Promise<Array<{ direction: string; message_text: string }>> {
-    const rows = await this.prisma.supportMessage.findMany({
-      where: {
-        botId,
-        telegramId: BigInt(telegramId),
-        messageText: { not: null },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-      select: {
-        direction: true,
-        messageText: true,
-      },
-    });
-    return rows.reverse().map((r) => ({
-      direction: r.direction,
-      message_text: r.messageText ?? '',
-    }));
+    const rows = await this.prisma.$queryRaw<Array<{ direction: string; message_text: string }>>`
+      SELECT direction,message_text FROM support_messages
+      WHERE bot_id=${botId} AND telegram_id=${BigInt(telegramId)} AND message_text IS NOT NULL
+      ORDER BY created_at DESC,rowid DESC LIMIT ${limit}`;
+    return rows.reverse();
+  }
+
+  private readonly pendingTopics = new Map<string, Promise<number>>();
+
+  /** The bot and Mini App may contact the same help desk simultaneously. */
+  async ensureTopic(
+    bot: Bot,
+    botId: string,
+    adminChatId: number,
+    telegramId: number,
+    firstName: string,
+    username: string | null,
+  ): Promise<number> {
+    const key = JSON.stringify([botId, adminChatId, telegramId]);
+    const pending = this.pendingTopics.get(key);
+    if (pending) return pending;
+    const resolveTopic = async () => {
+      const scope = { botId, adminChatId: BigInt(adminChatId), telegramId: BigInt(telegramId) };
+      const row = await this.prisma.supportTopic.findUnique({
+        where: { botId_adminChatId_telegramId: scope },
+      });
+      if (row) return row.forumTopicId;
+      const title = username ? `@${username} (${telegramId})` : `${firstName} (${telegramId})`;
+      const topic = await bot.api.createForumTopic(adminChatId, title.slice(0, 120));
+      const forumTopicId = topic.message_thread_id;
+      await withDbRetry(
+        () => this.prisma.supportTopic.create({ data: { ...scope, forumTopicId } }),
+        'Save support topic',
+      );
+      return forumTopicId;
+    };
+    const work = resolveTopic().finally(() => this.pendingTopics.delete(key));
+    this.pendingTopics.set(key, work);
+    return work;
   }
 }

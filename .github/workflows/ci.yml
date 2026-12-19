@@ -26,8 +26,8 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          # Pinned to the same version as the Docker image (oven/bun:1.4.2-alpine).
-          bun-version: 1.4.2
+          # Pinned to the same version as the Docker image (oven/bun:1.5.0).
+          bun-version: 1.5.0
 
       - name: Cache Bun install
         uses: actions/cache@v4
@@ -50,7 +50,7 @@ jobs:
       - name: Run Linter (ESLint)
         run: bun run lint
 
-      - name: Run Typecheck (server + client + tma)
+      - name: Run Typecheck (server + scripts + client + tma)
         run: bun run typecheck
 
       - name: Run Tests
@@ -60,7 +60,20 @@ jobs:
         run: bunx prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
 
       - name: Build Application
-        run: bun run build
+        run: |
+          bun run build
+          if find dist/server -type f \( -name '*.spec.js' -o -name '*.test.js' -o -path '*/__tests__/*' \) -print -quit | grep -q .; then
+            echo "Compiled tests must not be included in the runtime"
+            exit 1
+          fi
+
+      - name: Check dashboard and Mini App entry sizes
+        run: bun run check:bundles
+
+      - name: Test the compiled Studio against disposable data
+        run: |
+          bunx --no-install playwright install --with-deps --only-shell chromium
+          bun run smoke:studio
 
       - name: Upload build artifact
         if: github.event_name == 'push'

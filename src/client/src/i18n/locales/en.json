@@ -97,7 +97,9 @@
     "done": "Done",
     "pending": "Pending",
     "paused": "Paused",
-    "retrying": "Retrying"
+    "retrying": "Retrying",
+    "unconfirmed": "Check delivery before resending",
+    "sending": "Sending"
   },
   "bots": {
     "addTitle": "Add Bot",
@@ -282,7 +284,8 @@
     "DELIVERY_UNCONFIRMED": "Delivery is not confirmed yet. Retrying this operation will not send a second copy.",
     "SCHEDULE_FUTURE": "Choose a future date and time.",
     "APP_NAME_REQUIRED": "Enter a name for your app.",
-    "FORM_CHANGED": "This form changed in another tab. Open the latest form or keep your draft to save again."
+    "FORM_CHANGED": "This form changed in another tab. Open the latest form or keep your draft to save again.",
+    "SESSION_KEY_UNAVAILABLE": "Session key unavailable. Restore the previous keys or reconnect the affected scan accounts."
   },
   "common": {
     "search": "Search",
@@ -492,7 +495,12 @@
     "testSplit": "Test split",
     "queueAb": "Start experiment",
     "chooseWinner": "Pick winner & roll out",
-    "clicks": "{{count}} clicks"
+    "clicks": "{{count}} clicks",
+    "resume": "Resume",
+    "unsafe": "The original audience or delivery record cannot be verified. Automatic resume is disabled.",
+    "uncertain": "{{total}} unconfirmed deliveries",
+    "inspect": "Check these Telegram IDs before contacting them. Studio skips them on resume.",
+    "changed": "View new activity"
   },
   "crm": {
     "profileUpdated": "Subscriber profile updated",
@@ -627,7 +635,7 @@
     "tabDeliveryLog": "Delivery log",
     "targetUrl": "Target URL",
     "signingSecret": "Signing secret",
-    "signingSecretHelp": "Sent as HMAC-SHA256 in X-Studio-Signature",
+    "signingSecretHelp": "Leave empty to generate a key or enter 32–200 characters. Signatures use HMAC-SHA256.",
     "eventsLabel": "Events (comma separated, empty = all)",
     "eventsHelp": "order_created, form_submitted, support_message",
     "quickAddEvents": "Quick-add events:",
@@ -648,7 +656,18 @@
     "time": "Time",
     "statusError": "Error",
     "deleteEndpointConfirm": "Are you sure you want to delete the outgoing webhook endpoint \"{{url}}\"? This action cannot be undone.",
-    "deleteInboundConfirm": "Are you sure you want to delete this inbound webhook? External integrations posting to its URL will stop working."
+    "deleteInboundConfirm": "Are you sure you want to delete this inbound webhook? External integrations posting to its URL will stop working.",
+    "keyOnce": "Copy the signing key now. You won’t see it again.",
+    "rotate": "Rotate key",
+    "rotationNotice": "The current key will stop working immediately. Update the integration with the new key.",
+    "weakKey": "Delivery paused. Rotate the signing key, then retry failed events.",
+    "onlyFailed": "Failed only",
+    "attempts": "Attempts",
+    "endpoint": "Endpoint ID",
+    "delivered": "Delivered",
+    "failed": "Failed",
+    "pending": "Queued",
+    "weakInboundKey": "Rotate the signing key and update the caller before using this hook."
   },
   "engagement": {
     "title": "Engagement",
@@ -692,12 +711,30 @@
     "channel": "Channel",
     "channelHelp": "Bot must administrate this channel",
     "periodDays": "Period (days)",
-    "grantSubscription": "Grant subscription",
+    "grantSubscription": "Send invitation",
     "vipRecordsAria": "VIP subscriptions",
     "subscriber": "Subscriber",
     "expires": "Expires",
     "state": "State",
-    "expired": "Expired"
+    "expired": "Expired",
+    "invalidPrice": "Choose 1–10,000 whole Stars.",
+    "inviteFailed": "The invite was created, but Telegram did not confirm the direct message. Share this link privately.",
+    "invitation": "Invitation",
+    "check": "Check membership",
+    "revoke": "Revoke",
+    "revokeHint": "Revoke this invite and remove the confirmed subscriber from the channel? This does not issue a refund.",
+    "stateLabel": {
+      "created": "Created",
+      "sent": "Sent",
+      "failed": "DM unconfirmed",
+      "legacy": "Previous record",
+      "unverified": "Unverified",
+      "waiting": "Awaiting join",
+      "active": "Active",
+      "left": "Left",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    }
   },
   "messageScore": {
     "periodDaily": "Today",
@@ -1124,7 +1161,8 @@
       "errPhone": "Enter a valid phone number in international format.",
       "errCode": "The code is invalid or expired.",
       "errPassword": "The password is incorrect."
-    }
+    },
+    "keyMissing": "Key unavailable"
   },
   "backfill": {
     "title": "Retroactive indexing (backfill)",
@@ -1380,7 +1418,8 @@
       "form_submitted": "Form submitted",
       "support_message": "Support request received",
       "member_joined": "Member joined",
-      "points_updated": "Points changed"
+      "points_updated": "Points changed",
+      "order_paid": "Order paid"
     },
     "followup": "Here are the details for tomorrow’s meetup.",
     "giveawaySummary": "Required channels: {{groups}} · Winners: {{count}}",
@@ -1398,5 +1437,25 @@
     "connectionFailed": "Connection unavailable. Please try again shortly.",
     "sendNow": "Send now",
     "sendNowConfirm": "Send this post to the selected chats now?"
+  },
+  "reliability": {
+    "retry": "Retry",
+    "copy": "Copy",
+    "copied": "Copied",
+    "previous": "Previous",
+    "next": "Next",
+    "dailyPoints": "Daily check-in points (UTC)",
+    "payments": "Stars · all bot payments",
+    "reconcile": "Recheck payment",
+    "review": "Only unresolved payments",
+    "mismatch": "Verify buyer, bot, currency, total and order status before retrying. Rechecking cannot override a mismatch.",
+    "retention": "{{total}} responses · kept for {{days}} days",
+    "keepAll": "{{total}} responses · no automatic expiry",
+    "export": "Export all to CSV",
+    "scanHistory": "Compare with Telegram",
+    "nextHistory": "Check next 100 transactions",
+    "historyResult": "Checked {{checked}} Telegram transactions. Added {{imported}} receipts for review. No automatic delivery. Check all pages and verify refunds before rechecking a receipt.",
+    "confirmHistory": "Check that charge {{id}} has not been refunded or fulfilled elsewhere. A successful match will mark the order paid and queue delivery. Continue?",
+    "refund": "Refund recorded. Delivery blocked."
   }
 }

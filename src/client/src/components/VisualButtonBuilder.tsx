@@ -473,7 +473,7 @@ export default function VisualButtonBuilder({
               severity={issue.key === 'visual.rowsFlattened' ? 'info' : 'warning'}
               sx={{ py: 0.5, '& .MuiAlert-message': { fontSize: '0.8125rem' } }}
             >
-              {t(issue.key, issue.params)}
+              {t(issue.key, issue.params ?? {})}
             </Alert>
           ))}
 
@@ -578,7 +578,7 @@ export default function VisualButtonBuilder({
                       placeholder="menu:main"
                       error={Boolean(payloadIssue)}
                       helperText={
-                        payloadIssue ? t(payloadIssue.key, payloadIssue.params) : undefined
+                        payloadIssue ? t(payloadIssue.key, payloadIssue.params ?? {}) : undefined
                       }
                       onChange={(e) => patchCard(idx, { callbackData: e.target.value })}
                     />
@@ -599,7 +599,7 @@ export default function VisualButtonBuilder({
                       placeholder="https://..."
                       error={Boolean(payloadIssue)}
                       helperText={
-                        payloadIssue ? t(payloadIssue.key, payloadIssue.params) : undefined
+                        payloadIssue ? t(payloadIssue.key, payloadIssue.params ?? {}) : undefined
                       }
                       onChange={(e) => patchCard(idx, { url: e.target.value })}
                     />

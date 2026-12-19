@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import type { Prisma, ScheduledPost } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 
@@ -84,8 +84,13 @@ export class SchedulerModel {
   ): Promise<ScheduledPostWithFileNames> {
     const { files, ...post } = content;
     return this.prisma.$transaction(async (tx) => {
+      const pending = await tx.scheduledPost.findUnique({
+        where: { id, status: 'pending' },
+        select: { id: true },
+      });
+      if (!pending) throw new ConflictException('Only pending posts can be edited');
       const updated = await tx.scheduledPost.update({
-        where: { id },
+        where: { id, status: 'pending' },
         data: {
           ...post,
           targetChatId: primary,
@@ -128,42 +133,71 @@ export class SchedulerModel {
    * Deletes a scheduled post.
    */
   async delete(id: string): Promise<void> {
-    await this.prisma.scheduledPost.delete({
-      where: { id },
+    const removed = await this.prisma.scheduledPost.deleteMany({
+      where: { id, status: { not: 'sending' } },
     });
+    if (!removed.count) throw new ConflictException('Dispatch has already started');
   }
 
   /**
    * Finds pending posts whose scheduledAt has arrived.
    */
-  async findDue(nowIso: string) {
+  async findDue(nowIso: string, botIds: string[], after?: { scheduledAt: string; id: string }) {
     return this.prisma.scheduledPost.findMany({
       where: {
         status: 'pending',
+        botId: { in: botIds },
         scheduledAt: { lte: nowIso },
+        ...(after
+          ? {
+              OR: [
+                { scheduledAt: { gt: after.scheduledAt } },
+                { scheduledAt: after.scheduledAt, id: { gt: after.id } },
+              ],
+            }
+          : {}),
       },
-      select: { id: true, botId: true },
+      select: { id: true, botId: true, scheduledAt: true },
+      orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
+      take: 100,
     });
   }
 
-  async getDuePost(id: string, nowIso: string) {
-    return this.prisma.scheduledPost.findUnique({
-      where: { id, status: 'pending', scheduledAt: { lte: nowIso } },
-      include: {
-        files: {
-          orderBy: { position: 'asc' },
-          select: { data: true, fileName: true, mime: true, uploadId: true },
+  recoverInterrupted() {
+    return this.prisma.scheduledPost.updateMany({
+      where: { status: 'sending' },
+      data: { status: 'unconfirmed' },
+    });
+  }
+
+  async claimDuePost(id: string, nowIso: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.scheduledPost.updateMany({
+        where: { id, status: 'pending', scheduledAt: { lte: nowIso } },
+        data: { status: 'sending' },
+      });
+      if (!claimed.count) return null;
+      return tx.scheduledPost.findUnique({
+        where: { id },
+        include: {
+          files: {
+            orderBy: { position: 'asc' },
+            select: { data: true, fileName: true, mime: true, uploadId: true },
+          },
         },
-      },
+      });
     });
   }
 
   /**
    * Updates the status of a post.
    */
-  async updateStatus(id: string, status: string): Promise<ScheduledPost> {
+  async updateStatus(
+    id: string,
+    status: 'done' | 'failed' | 'unconfirmed',
+  ): Promise<ScheduledPost> {
     return this.prisma.scheduledPost.update({
-      where: { id },
+      where: { id, status: 'sending' },
       data: { status },
     });
   }

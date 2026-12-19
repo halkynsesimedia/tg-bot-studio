@@ -10,11 +10,9 @@ import {
   Patch,
   Post,
   Res,
-  UseInterceptors,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { sendAttachmentPreview } from '../../common/utils/attachment-preview.util';
-import { AttachmentJsonInterceptor } from '../../common/interceptors/attachment-json.interceptor';
 import { AutoresponderService, type AutoresponderRow } from './autoresponder.service';
 import { getUploadId } from '../../uploads/uploads.service';
 
@@ -94,7 +92,6 @@ export class AutoresponderController {
    */
   @StudioAgentAccess('write')
   @Post()
-  @UseInterceptors(AttachmentJsonInterceptor)
   async create(@Param('botId') botId: string, @Body() body: Record<string, unknown>) {
     const item = await this.service.create(botId, body);
     return sanitizeRuleForApi(item);
@@ -109,7 +106,6 @@ export class AutoresponderController {
    */
   @StudioAgentAccess('write')
   @Patch(':id')
-  @UseInterceptors(AttachmentJsonInterceptor)
   async update(
     @Param('botId') botId: string,
     @Param('id') id: string,

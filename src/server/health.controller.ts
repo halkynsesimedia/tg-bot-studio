@@ -1,21 +1,23 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Header, ServiceUnavailableException } from '@nestjs/common';
 import { Public } from './common/decorators/public.decorator';
+import { PrismaService } from './database/prisma.service';
 
-/**
- * Liveness probe consumed by the Docker `HEALTHCHECK` and orchestrators.
- */
+/** Docker and external monitors must reach the API and its database. */
 @Controller('health')
 export class HealthController {
-  /** Process start time used to compute uptime. */
   private readonly startedAt = Date.now();
+  constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Reports service liveness.
-   * @returns {{status: string; uptimeSeconds: number; timestamp: string}} Health snapshot.
-   */
   @Public()
   @Get()
-  check(): { status: string; uptimeSeconds: number; timestamp: string } {
+  @Header('Cache-Control', 'no-store')
+  async check() {
+    try {
+      // An empty installation is healthy. Never expose a row, a path or an ORM error.
+      await this.prisma.$queryRaw`SELECT 1 FROM bots LIMIT 1`;
+    } catch {
+      throw new ServiceUnavailableException('Studio storage unavailable');
+    }
     return {
       status: 'ok',
       uptimeSeconds: Math.floor((Date.now() - this.startedAt) / 1000),

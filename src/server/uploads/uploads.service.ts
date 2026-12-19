@@ -75,8 +75,8 @@ export class UploadsService {
     const file = await this.requireComplete(id, db);
     if (file.purpose !== 'attachment')
       throw new BadRequestException('An attachment upload is required');
-    if (file.retained) return file;
-    return db.storedUpload.update({ where: { id }, data: { retained: true } });
+    if (file.retained && !file.orphanedAt) return file;
+    return db.storedUpload.update({ where: { id }, data: { retained: true, orphanedAt: null } });
   }
 
   async claimConfigUploads(

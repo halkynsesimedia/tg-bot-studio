@@ -2,6 +2,9 @@ node_modules
 dist
 .git
 .gitignore
+.agents
+.github
+docs
 .env
 .env.*
 data
@@ -17,3 +20,13 @@ README.md
 docker-compose.yml
 website
 scripts/gallery
+
+# Local database recovery material
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.key
+*.current
+*.db.enc
+*.partial

@@ -6,6 +6,12 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
+  FormControlLabel,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Chip,
   IconButton,
   Stack,
@@ -41,13 +47,13 @@ import { localizedErrorMessage } from '../../utils/errors';
  * @interface WebhookEndpoint
  * @property {string} id - Endpoint id.
  * @property {string} url - Target URL.
- * @property {string} secret - Signing secret.
  * @property {string[]} events - Subscribed events (empty = all).
  */
 interface WebhookEndpoint {
   id: string;
   url: string;
-  secret: string;
+  hasSecret: boolean;
+  needsRotation: boolean;
   events: string[];
 }
 
@@ -60,23 +66,22 @@ interface WebhookEndpoint {
  */
 interface InboundHook {
   hookId: string;
+  hasSecret: boolean;
+  needsRotation: boolean;
   targetChatId: number | string;
   template: string;
 }
 
-/**
- * Delivery log entry.
- * @interface DeliveryLog
- * @property {string} event - Event name.
- * @property {string} url - Target URL.
- * @property {number|string} status - HTTP status or 'error'.
- * @property {string} at - Timestamp.
- */
 interface DeliveryLog {
+  id: string;
+  endpointId: string;
+  eventId: string;
   event: string;
-  url: string;
   status: number | 'error';
+  attempts: number;
+  state: 'delivered' | 'failed' | 'pending';
   at: string;
+  nextAttemptAt: string;
 }
 
 /**
@@ -87,7 +92,11 @@ interface DeliveryLog {
  * @param {ModuleEntry} props.module - Webhooks catalog entry.
  * @returns {React.ReactElement} The page.
  */
-export default function WebhooksPage({
+export default function WebhooksPage(props: { botId: string; module: ModuleEntry }) {
+  return <HookSettings key={props.botId} {...props} />;
+}
+
+function HookSettings({
   botId,
   module,
 }: {
@@ -98,6 +107,13 @@ export default function WebhooksPage({
   const { showSuccess, showError } = useSnackbar();
   const { connections, loading: connectionsLoading } = useConnections();
   const [tab, setTab] = useState(0);
+  const [issued, setIssued] = useState<{ secret: string; id: string } | null>(null);
+  const [rotating, setRotating] = useState<{ kind: 'inbound' | 'endpoints'; id: string } | null>(
+    null,
+  );
+  const [failedOnly, setFailedOnly] = useState(false);
+  const [page, setPage] = useState(0);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { openDocs } = useModuleDocs();
 
@@ -111,7 +127,7 @@ export default function WebhooksPage({
     'order_created',
     'form_submitted',
     'support_message',
-    'member_joined',
+    'order_paid',
     'points_updated',
   ];
 
@@ -124,7 +140,9 @@ export default function WebhooksPage({
     setOutForm({ ...outForm, events: updated.join(', ') });
   }
 
-  const deliveries = useApi<DeliveryLog[]>(`/api/bots/${botId}/webhooks/log`, [botId]);
+  const deliveries = useApi<DeliveryLog[]>(
+    tab === 2 ? `/api/bots/${botId}/webhooks/log?failed=${failedOnly ? 1 : 0}&page=${page}` : null,
+  );
   const log = deliveries.data ?? [];
   const incoming = useApi<InboundHook[]>(`/api/bots/${botId}/webhooks/inbound`, [botId]);
   const inbound = incoming.data ?? [];
@@ -145,11 +163,15 @@ export default function WebhooksPage({
       .split(',')
       .map((x) => x.trim())
       .filter(Boolean);
-    apiFetch(`/api/bots/${botId}/webhooks/endpoints`, {
+    if (saving) return;
+    setError(null);
+    setSaving(true);
+    apiFetch<{ secret: string; id: string }>(`/api/bots/${botId}/webhooks/endpoints`, {
       method: 'POST',
       body: JSON.stringify({ url: outForm.url, secret: outForm.secret, events }),
     })
-      .then(() => {
+      .then((result) => {
+        setIssued({ id: result.id, secret: result.secret });
         showSuccess(t('webhooks.endpointCreated'));
         setOutForm({ url: '', secret: '', events: '' });
         reload();
@@ -157,7 +179,8 @@ export default function WebhooksPage({
       .catch((err: Error) => {
         setError(localizedErrorMessage(err));
         showError(localizedErrorMessage(err));
-      });
+      })
+      .finally(() => setSaving(false));
   }
 
   /**
@@ -165,14 +188,18 @@ export default function WebhooksPage({
    * @returns {void}
    */
   function createInbound(): void {
-    apiFetch(`/api/bots/${botId}/webhooks/inbound`, {
+    if (saving) return;
+    setError(null);
+    setSaving(true);
+    apiFetch<{ secret: string; hookId: string }>(`/api/bots/${botId}/webhooks/inbound`, {
       method: 'POST',
       body: JSON.stringify({
         targetChatId: inForm.targetChatId,
         template: inForm.template,
       }),
     })
-      .then(() => {
+      .then((result) => {
+        setIssued({ id: result.hookId, secret: result.secret });
         showSuccess(t('webhooks.inboundCreated'));
         setInForm({ targetChatId: '', template: 'Event: {payload.event}' });
         reload();
@@ -180,9 +207,45 @@ export default function WebhooksPage({
       .catch((err: Error) => {
         setError(localizedErrorMessage(err));
         showError(localizedErrorMessage(err));
-      });
+      })
+      .finally(() => setSaving(false));
   }
 
+  async function rotate() {
+    if (!rotating || saving) return;
+    setSaving(true);
+    setError(null);
+    const { kind, id } = rotating;
+    setRotating(null);
+    try {
+      const { secret } = await apiFetch<{ secret: string }>(
+        `/api/bots/${botId}/webhooks/${kind}/${id}/rotate`,
+        { method: 'POST' },
+      );
+      setIssued({ id, secret });
+      reload();
+    } catch (err) {
+      showError(localizedErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function retry(id: string) {
+    try {
+      await apiFetch(`/api/bots/${botId}/webhooks/log/${id}/retry`, { method: 'POST' });
+      deliveries.reload();
+    } catch (err) {
+      showError(localizedErrorMessage(err));
+    }
+  }
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showSuccess(t('reliability.copied'));
+    } catch (err) {
+      showError(localizedErrorMessage(err));
+    }
+  }
   function confirmDeleteEndpoint(): void {
     if (!deletingEndpoint) return;
     apiFetch(`/api/bots/${botId}/webhooks/endpoints/${deletingEndpoint.id}`, { method: 'DELETE' })
@@ -211,6 +274,36 @@ export default function WebhooksPage({
         title={module.name}
         subtitle={module.description}
         onDocs={() => openDocs(module)}
+      />
+      <Dialog open={!!issued} aria-labelledby="key-issued" maxWidth="sm">
+        <DialogTitle id="key-issued">{t('webhooks.keyOnce')}</DialogTitle>
+        <DialogContent>
+          <Typography sx={{ overflowWrap: 'anywhere' }}>{issued?.id}</Typography>
+          <Typography
+            component="code"
+            sx={{ display: 'block', userSelect: 'all', overflowWrap: 'anywhere', my: 2 }}
+          >
+            {issued?.secret}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setIssued(null)}>{t('actions.close')}</Button>
+          <Button
+            variant="contained"
+            startIcon={<ContentCopyIcon />}
+            onClick={() => issued && void copy(issued.secret)}
+          >
+            {t('reliability.copy')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <ConfirmDialog
+        open={!!rotating}
+        title={t('webhooks.rotate')}
+        message={t('webhooks.rotationNotice')}
+        confirmLabel={t('webhooks.rotate')}
+        onConfirm={() => void rotate()}
+        onCancel={() => setRotating(null)}
       />
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -257,6 +350,8 @@ export default function WebhooksPage({
                   <Stack spacing={2}>
                     <TextField
                       label={t('webhooks.signingSecret')}
+                      type="password"
+                      autoComplete="new-password"
                       size="small"
                       value={outForm.secret}
                       onChange={(event) => setOutForm({ ...outForm, secret: event.target.value })}
@@ -299,7 +394,7 @@ export default function WebhooksPage({
                   <Button
                     variant="contained"
                     startIcon={<AddIcon />}
-                    disabled={!outForm.url}
+                    disabled={saving || !outForm.url}
                     onClick={createEndpoint}
                   >
                     {t('actions.create')}
@@ -325,6 +420,12 @@ export default function WebhooksPage({
                         <Typography variant="body2" noWrap sx={{ maxWidth: 360 }}>
                           {endpoint.url}
                         </Typography>
+                        <Typography variant="caption" sx={{ overflowWrap: 'anywhere' }}>
+                          {endpoint.id}
+                        </Typography>
+                        {endpoint.needsRotation && (
+                          <Alert severity="warning">{t('webhooks.weakKey')}</Alert>
+                        )}
                       </TableCell>
                       <TableCell>
                         {endpoint.events.length === 0 ? (
@@ -342,7 +443,18 @@ export default function WebhooksPage({
                         )}
                       </TableCell>
                       <TableCell align="right">
-                        <IconButton size="small" onClick={() => setDeletingEndpoint(endpoint)}>
+                        <Button
+                          size="small"
+                          disabled={saving}
+                          onClick={() => setRotating({ kind: 'endpoints', id: endpoint.id })}
+                        >
+                          {t('webhooks.rotate')}
+                        </Button>
+                        <IconButton
+                          aria-label={t('actions.delete')}
+                          size="small"
+                          onClick={() => setDeletingEndpoint(endpoint)}
+                        >
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </TableCell>
@@ -395,7 +507,7 @@ export default function WebhooksPage({
                   <Button
                     variant="contained"
                     startIcon={<AddIcon />}
-                    disabled={!inForm.targetChatId}
+                    disabled={saving || !inForm.targetChatId}
                     onClick={createInbound}
                   >
                     {t('actions.create')}
@@ -436,19 +548,30 @@ export default function WebhooksPage({
                           </Typography>
                           <IconButton
                             size="small"
-                            onClick={() =>
-                              void navigator.clipboard.writeText(
-                                `/api/hooks/${botId}/${hook.hookId}`,
-                              )
-                            }
+                            aria-label={t('webhooks.receiverUrl')}
+                            onClick={() => void copy(`/api/hooks/${botId}/${hook.hookId}`)}
                           >
                             <ContentCopyIcon fontSize="small" />
                           </IconButton>
                         </Stack>
+                        {hook.needsRotation && (
+                          <Alert severity="warning">{t('webhooks.weakInboundKey')}</Alert>
+                        )}
                       </TableCell>
                       <TableCell>{hook.targetChatId}</TableCell>
                       <TableCell align="right">
-                        <IconButton size="small" onClick={() => setDeletingInbound(hook)}>
+                        <Button
+                          size="small"
+                          disabled={saving}
+                          onClick={() => setRotating({ kind: 'inbound', id: hook.hookId })}
+                        >
+                          {t('webhooks.rotate')}
+                        </Button>
+                        <IconButton
+                          aria-label={t('actions.delete')}
+                          size="small"
+                          onClick={() => setDeletingInbound(hook)}
+                        >
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </TableCell>
@@ -478,41 +601,77 @@ export default function WebhooksPage({
 
       {tab === 2 && !queryState.error && !queryState.loading && (
         <Card sx={{ p: 1 }}>
-          <DataTable<DeliveryLog & { id: number }>
-            rows={log.map((entry, index) => ({ ...entry, id: index }))}
+          <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={failedOnly}
+                  onChange={(_, checked) => {
+                    setFailedOnly(checked);
+                    setPage(0);
+                  }}
+                />
+              }
+              label={t('webhooks.onlyFailed')}
+            />
+            <Button onClick={deliveries.reload}>{t('actions.refresh')}</Button>
+            <Button disabled={!page} onClick={() => setPage(page - 1)}>
+              {t('reliability.previous')}
+            </Button>
+            <Button disabled={log.length < 100} onClick={() => setPage(page + 1)}>
+              {t('reliability.next')}
+            </Button>
+          </Stack>
+          <DataTable<DeliveryLog>
+            rows={log}
             columns={
               [
-                { id: 'event', label: t('webhooks.eventCol') },
                 {
-                  id: 'url',
-                  label: t('webhooks.url'),
-                  render: (row) => (
-                    <Typography variant="body2" noWrap sx={{ maxWidth: 320 }}>
-                      {row.url}
-                    </Typography>
+                  id: 'event',
+                  label: t('webhooks.eventCol'),
+                  render: (r) => (
+                    <>
+                      {r.event}
+                      <Typography variant="caption" sx={{ display: 'block' }}>
+                        {r.eventId}
+                      </Typography>
+                    </>
                   ),
                 },
+                { id: 'endpointId', label: t('webhooks.endpoint') },
+                { id: 'attempts', label: t('webhooks.attempts') },
                 {
                   id: 'status',
                   label: t('common.status'),
-                  render: (row) => (
+                  render: (r) => (
                     <Chip
                       size="small"
                       color={
-                        row.status === 'error' ? 'error' : row.status < 300 ? 'success' : 'warning'
+                        r.state === 'failed'
+                          ? 'error'
+                          : r.state === 'pending'
+                            ? 'warning'
+                            : 'success'
                       }
                       label={
-                        row.status === 'error' ? t('webhooks.statusError') : String(row.status)
+                        t('webhooks.' + r.state) +
+                        (typeof r.status === 'number' ? ' · ' + r.status : '')
                       }
                     />
                   ),
                 },
+                { id: 'at', label: t('webhooks.time'), render: (r) => formatDateTime(r.at) },
                 {
-                  id: 'at',
-                  label: t('webhooks.time'),
-                  render: (row) => formatDateTime(row.at),
+                  id: 'id',
+                  label: t('common.actions'),
+                  render: (r) =>
+                    r.state === 'failed' ? (
+                      <Button onClick={() => void retry(r.id)}>{t('reliability.retry')}</Button>
+                    ) : r.state === 'pending' ? (
+                      formatDateTime(r.nextAttemptAt)
+                    ) : null,
                 },
-              ] satisfies Column<DeliveryLog & { id: number }>[]
+              ] satisfies Column<DeliveryLog>[]
             }
             keyField="id"
             ariaLabel={t('webhooks.recordsAria')}

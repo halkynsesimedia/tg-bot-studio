@@ -5,6 +5,7 @@ import {
   NotFoundException,
   OnApplicationShutdown,
 } from '@nestjs/common';
+import type { VipSubscription } from '@prisma/client';
 import { DeliveryReceiptsService } from '../../database/delivery-receipts.service';
 import { PrismaService } from '../../database/prisma.service';
 import { MonetizationModel } from './monetization.model';
@@ -42,9 +43,7 @@ export class MonetizationService implements OnApplicationShutdown {
     private readonly receipts: DeliveryReceiptsService,
   ) {
     this.ticker = setInterval(() => {
-      void this.sweepExpired().catch((error: Error) =>
-        this.logger.error(`VIP sweep failed: ${error.message}`),
-      );
+      void this.reconcileDue().catch(() => this.logger.error('VIP reconciliation failed'));
     }, TICK_INTERVAL_MS);
   }
 
@@ -93,10 +92,7 @@ export class MonetizationService implements OnApplicationShutdown {
   /**
    * Grants a VIP subscription by creating a Star-priced invite link.
    */
-  async grantVip(
-    botId: string,
-    data: Record<string, unknown>,
-  ): Promise<{ inviteLink: string; expiresAt: string }> {
+  async grantVip(botId: string, data: Record<string, unknown>) {
     const bot = this.pool.getBot(botId);
     if (!bot) throw new StudioException('BOT_NOT_RUNNING', 'Bot is not running');
 
@@ -109,104 +105,138 @@ export class MonetizationService implements OnApplicationShutdown {
       ? (JSON.parse(moduleRow.configJson) as Record<string, unknown>)
       : {};
     const channelChatId = Number(data.channelChatId ?? stored.channelChatId ?? 0);
-    const periodDays = Number(data.periodDays ?? stored.subscriptionPeriodDays ?? 30);
+    const periodDays = Number(data.periodDays ?? 30);
     const starPrice = Number(data.starPrice ?? stored.starPrice ?? 50);
     const telegramId = Number(data.telegramId ?? 0);
-    if (!channelChatId || !telegramId) {
+    if (
+      !Number.isSafeInteger(channelChatId) ||
+      channelChatId >= 0 ||
+      !Number.isSafeInteger(telegramId) ||
+      telegramId <= 0
+    ) {
       throw new StudioException('VIP_GRANT_REQUIRED', 'channelChatId and telegramId are required');
     }
 
-    try {
-      const link = (await (
-        bot.api.raw as unknown as {
-          createChatSubscriptionInviteLink: (params: Record<string, unknown>) => Promise<{
-            invite_link: { link: string };
-          }>;
-        }
-      ).createChatSubscriptionInviteLink({
-        chat_id: channelChatId,
-        subscription_period: periodDays * 86_400,
-        subscription_price: starPrice,
-        name: `VIP ${periodDays}d`,
-      })) as { invite_link: { link: string } };
-
-      const expiresAt = new Date(Date.now() + periodDays * 86_400_000).toISOString();
-      await this.monetizationModel.createSubscription({
-        botId,
-        telegramId,
-        channelId: channelChatId,
-        expiresAt,
+    if (periodDays !== 30 || !Number.isInteger(starPrice) || starPrice < 1 || starPrice > 10000)
+      throw new BadRequestException('VIP subscriptions require 30 days and 1–10000 Stars');
+    const link = await bot.api
+      .createChatSubscriptionInviteLink(channelChatId, 2592000, starPrice, { name: 'VIP 30d' })
+      .catch(() => {
+        throw new BadRequestException(
+          'Unable to create the subscription invite. Check the channel and bot permissions.',
+        );
       });
-
-      await bot.api
-        .sendMessage(
-          telegramId,
-          `Your VIP subscription invite link (renews at ${starPrice} Stars / ${periodDays} days):\n${link.invite_link.link}`,
-        )
-        .catch(() => undefined);
-      return { inviteLink: link.invite_link.link, expiresAt };
-    } catch (error) {
-      throw new BadRequestException(
-        `createChatSubscriptionInviteLink failed: ${error instanceof Error ? error.message : String(error)}`,
+    if (!link.invite_link) throw new BadRequestException('Missing subscription invite');
+    const inviteLink = link.invite_link;
+    const row = await this.monetizationModel
+      .createSubscription({ botId, telegramId, channelId: channelChatId, inviteLink })
+      .catch(async (error) => {
+        // A link without a local record cannot be managed later.
+        await bot.api
+          .revokeChatInviteLink(channelChatId, inviteLink)
+          .catch(() => this.logger.warn('Could not revoke unrecorded VIP invite'));
+        throw error;
+      });
+    const delivered = await bot.api
+      .sendMessage(
+        telegramId,
+        `Your VIP subscription invite link (renews at ${starPrice} Stars / 30 days):\n${inviteLink}`,
+      )
+      .then(
+        () => true,
+        () => false,
       );
-    }
+    const inviteStatus = delivered ? 'sent' : 'failed';
+    await this.prisma.vipSubscription.update({ where: { id: row.id }, data: { inviteStatus } });
+    return { id: row.id, inviteLink, inviteStatus, delivered, state: 'waiting', expiresAt: null };
   }
 
-  /**
-   * Lists VIP subscriptions for a bot.
-   */
-  async listVip(botId: string): Promise<VipSubscriptionRow[]> {
+  listVip(botId: string) {
     return this.monetizationModel.listSubscriptions(botId);
   }
 
-  /**
-   * Revokes a subscription and removes the member from the channel.
-   */
-  async revokeVip(botId: string, id: string): Promise<void> {
-    const row = await this.monetizationModel.findById(botId, id);
-    if (!row) throw new NotFoundException(`Subscription ${id} not found`);
-    await this.removeMember(botId, row);
-    await this.monetizationModel.deactivate(id);
+  private async lookup(botId: string, id: string) {
+    const row = await this.prisma.vipSubscription.findFirst({ where: { botId, id } });
+    if (!row) throw new NotFoundException('Subscription not found');
+    return row;
   }
 
-  /**
-   * Sweeps expired subscriptions, removing members and deactivating rows.
-   */
-  private async sweepExpired(): Promise<void> {
+  /** Explicit operator action only. Never remove a user when an invitation was merely sent. */
+  async revokeVip(botId: string, id: string) {
+    const row = await this.lookup(botId, id);
+    if (row.state === 'revoked') return;
+    const bot = this.pool.getBot(botId);
+    if (!bot) throw new StudioException('BOT_NOT_RUNNING', 'Bot is not running');
+    if (row.inviteLink) {
+      await bot.api.revokeChatInviteLink(Number(row.channelId), row.inviteLink);
+      await this.prisma.vipSubscription.update({ where: { id }, data: { inviteLink: null } });
+    }
+    if (row.state === 'active') {
+      // Telegram removes a member without a permanent ban with the default unbanChatMember operation.
+      await bot.api.unbanChatMember(Number(row.channelId), Number(row.telegramId));
+    }
+    await this.prisma.vipSubscription.update({
+      where: { id },
+      data: { state: 'revoked', isActive: 0, nextCheckAt: null },
+    });
+  }
+
+  async checkVip(botId: string, id: string) {
+    const row = await this.lookup(botId, id);
+    if (row.state !== 'revoked' && !(await this.reconcile(row)))
+      throw new BadRequestException(
+        'Unable to verify membership. Check the bot and its admin rights.',
+      );
+    return this.monetizationModel.findById(botId, id);
+  }
+
+  /** Only Telegram can establish a subscription expiration or confirm a renewal. */
+  private async reconcile(row: VipSubscription) {
+    const bot = this.pool.getBot(row.botId);
+    const now = Date.now();
+    const member = await bot?.api
+      .getChatMember(Number(row.channelId), Number(row.telegramId))
+      .catch(() => null);
+    const where = { id: row.id, state: row.state, nextCheckAt: row.nextCheckAt };
+    if (!member) {
+      await this.prisma.vipSubscription.updateMany({
+        where,
+        data: { nextCheckAt: new Date(now + 300000).toISOString() },
+      });
+      return false;
+    }
+    let expiresAt = row.expiresAt;
+    let state = 'unverified';
+    if (member.status === 'member' && member.until_date) {
+      const until = member.until_date * 1000;
+      expiresAt = new Date(until).toISOString();
+      state = until > now ? 'active' : 'expired';
+    } else if (member.status === 'left' || member.status === 'kicked') {
+      state = !expiresAt ? 'waiting' : Date.parse(expiresAt) <= now ? 'expired' : 'left';
+    }
+    const interval = state === 'waiting' ? 900000 : state === 'active' ? 3600000 : 21600000;
+    const due =
+      state === 'active' ? Math.min(now + interval, Date.parse(expiresAt) + 1000) : now + interval;
+    await this.prisma.vipSubscription.updateMany({
+      where,
+      data: {
+        state,
+        isActive: state === 'active' ? 1 : 0,
+        expiresAt,
+        nextCheckAt: new Date(due).toISOString(),
+      },
+    });
+    return true;
+  }
+
+  async reconcileDue() {
     if (this.isRunning) return;
     this.isRunning = true;
     try {
-      const expired = await this.monetizationModel.findExpired(new Date().toISOString());
-      for (const row of expired) {
-        const removed = await this.removeMember(row.bot_id, row);
-        if (removed) {
-          await this.monetizationModel.deactivate(row.id);
-          this.logger.log(`VIP subscription ${row.id} expired and removed`);
-        } else {
-          this.logger.warn(
-            `VIP subscription ${row.id} bot offline or failed to remove member; will retry on next sweep`,
-          );
-        }
-      }
+      for (const row of await this.monetizationModel.due(new Date().toISOString()))
+        await this.reconcile(row);
     } finally {
       this.isRunning = false;
-    }
-  }
-
-  /**
-   * Removes a subscriber from the protected channel. Returns true if removal succeeded.
-   */
-  private async removeMember(botId: string, row: VipSubscriptionRow): Promise<boolean> {
-    const bot = this.pool.getBot(botId);
-    if (!bot) return false;
-    try {
-      await bot.api.banChatMember(row.channel_id, row.telegram_id, { until_date: 0 });
-      await bot.api
-        .unbanChatMember(row.channel_id, row.telegram_id, { only_if_banned: true })
-        .catch(() => undefined);
-      return true;
-    } catch {
-      return false;
     }
   }
 }

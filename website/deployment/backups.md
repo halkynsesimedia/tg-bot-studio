@@ -1,91 +1,54 @@
-## Decide what to save
+## What to preserve
 
-Studio uses SQLite with WAL. Built-in database backups use `VACUUM INTO` to take an online consistent snapshot. An automatic backup runs once per UTC day while Studio is running, unless `DISABLE_NIGHTLY_BACKUP=1`. Studio keeps the newest ten database backups in `DATA_DIR/backups/`. Each companion `.manifest.json` records the schema migration, row counts and a fingerprint of the JWT secret.
+Use one Studio process per database. SQLite and the bot pollers share state. Keep a recovery set for each release.
 
-A full recovery point should include:
+- A verified `.db.enc` snapshot includes database rows, retained upload chunks and referenced achievement icons. The archive authenticates its schema, row counts and key version together with its content.
+- Include the other files under `DATA_DIR`, including generated games and file-based AI conversations, in an encrypted filesystem backup. Keep database and WAL companions together when making a cold copy.
+- Preserve **all versions** and current pointers from `STUDIO_KEYS_DIR` in a separate, access-controlled recovery location. A snapshot without its backup key cannot be restored. Reading restored scan accounts also requires the session key versions in use at snapshot time.
+- Keep runtime credentials, image or commit, proxy settings, mount names and ownership separately. A configuration JSON export contains attachment references and omits credentials. Use the full recovery set when moving an installation.
 
-- A SQLite snapshot or a cold copy of the database and any companion WAL files.
-- The rest of `DATA_DIR`, including disk-based state such as AI conversation files, generated games and media or metadata kept alongside SQLite. The built-in database snapshot also embeds referenced achievement icon files.
-- Runtime variables and credentials, particularly `JWT_SECRET`, saved separately in a password manager or encrypted backup. Rotate it only with a plan to reauthenticate active operators and reconnect scan accounts.
-- The deployed release or commit, Compose overrides, mounted volume name and proxy configuration.
+The supplied Compose stack uses `tg_bot_studio_data` at `/app/data`, `tg_bot_studio_keys` at `/app/keys` and `tg_bot_studio_backups` at `/app/backups`. Mount all three persistently. Use separate off-host copies and a distinct access policy for keys. On a native installation the default subdirectories are `DATA_DIR/keys` and `DATA_DIR/backups/encrypted`. Configure dedicated paths before first use. The service account needs owner-only directories (0700) and key files (0600). Never check recovery material into Git.
 
-Store an encrypted copy off-host. The same disk that holds Studio also holds its automatic backups by default. A bot configuration export is useful for portability, but it omits some secrets and preserves references to uploaded media. Use a full database or volume backup for disaster recovery.
+## Commands and upgrade checks
 
-## Create and download an online SQLite snapshot
+Run `bun run storage` from a source checkout with its normal runtime environment. In the production image, replace that prefix with `bun dist/server/database/storage.cli.js`. For example, from the Compose project use `docker compose exec studio bun dist/server/database/storage.cli.js backup` for an online snapshot. For offline actions stop Studio and use `docker compose run --rm --no-deps studio bun dist/server/database/storage.cli.js` followed by the command. Use paths inside mounted storage so results survive a one-off container.
 
-Sign in and open `https://studio.example.com/api/docs` in the same browser session. Use the authenticated backup endpoints:
+1. Before the first upgrade, save a cold recovery point, the old JWT signing secret and any old database backups. Point the new CLI at a copy of the existing database before starting migrations. `bun run storage preflight` reports signing keys that need attention by bot and hook ID, old session counts and legacy form collections. It never prints the keys. Rotate flagged hooks with each receiver. Outgoing deliveries with short or missing keys stay failed until a valid key is configured and the operator requests a retry.
+2. Preserve the old `JWT_SECRET` during migration of legacy scan sessions. If it has already changed, mount the previous value as an owner-only file at `STUDIO_LEGACY_JWT_FILE` during recovery. The service rewrites readable sessions using a versioned session key and verifies them inside a transaction. Check the migrated and unavailable counts. Restore the key or reconnect any account shown as unavailable. Remove the temporary file setting after verification.
+3. For each **closed, standalone** legacy SQLite backup, run `bun run storage protect /private/old.db /vault/old.db.enc`. This creates a separate encrypted copy and tests restoration. A live WAL database must be snapshotted or copied cold with its companions first. Preserve the original until you have verified the recovery set off-host.
+4. After the upgrade run preflight again. Check the support inbox and send one test reply. Only topics with a known admin chat and an unambiguous member in message history are carried over. Unverified mappings will be replaced when the next request opens a topic. Resolve retained malformed or unmatched form collections using the original backup. Test an existing integration and a representative import on a disposable installation.
 
-1. Execute `POST /api/backup` to take a snapshot.
-2. Use `GET /api/backup` to find its `studio_backup_….db` filename and size.
-3. Open `/api/backup/<filename>/download` on the same origin to download the database. Copy the matching manifest from `DATA_DIR/backups/` through your host or service filesystem access.
-4. Verify that the file can be opened and store it outside the running server. `sqlite3 -readonly studio_backup.db 'PRAGMA integrity_check;'` should report `ok`.
+## Take and verify a snapshot
 
-## Archive the full Compose volume
-
-This example is for the named volume in the shipped Compose stack. If your platform renames it, identify the volume mounted at `/app/data` before running the archive. If you use overrides, include the same files and project name when stopping and starting Studio. A cold archive includes all SQLite files together and prevents writes during the copy.
+An online `VACUUM INTO` snapshot is created in private staging storage, then streamed into an AES-256-GCM archive. Allow free space for an uncompressed database, an encrypted output and the restore drill. Keep the staging volume private and encrypted at rest. Check for interrupted staging work after an unclean shutdown with Studio stopped.
 
 ```bash
-umask 077
-backup_dir="$HOME/studio-backups/$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir -p "$backup_dir"
-
-docker volume inspect tg_bot_studio_data --format '{{.Name}}'
-docker compose stop studio
-docker run --rm \
-  --mount type=volume,source=tg_bot_studio_data,target=/source,readonly \
-  alpine:3.22 tar -C /source -czf - . > "$backup_dir/studio-data.tar.gz"
-gzip -t "$backup_dir/studio-data.tar.gz"
-tar -tzf "$backup_dir/studio-data.tar.gz" | head -25
-docker compose start studio
+bun run storage backup
+bun run storage verify /vault/snapshot.db.enc
 ```
 
-Check that the archive contains `./studio.sqlite` and the expected data directories before relying on it. Copy deployment configuration and secrets separately to encrypted storage. For systemd, stop the service and archive the entire `DATA_DIR` with file ownership intact. For managed hosting, use the platform's filesystem access or disk tools together with the application database backup. Confirm you can retrieve files off the service.
+Replace the example archive path with the actual filename from the backup result. The API provides `POST /api/backup`, `GET /api/backup` and `GET /api/backup/<filename>/download` to an authenticated operator. Downloads contain encrypted data. The server keeps the newest ten managed archives. Encrypted `upgrades/before-*.db.enc` archives created by the startup migration guard are retained separately. They contain the pre-upgrade SQLite snapshot. Keep the matching files under `DATA_DIR` and all required keys, including the old JWT for any legacy scan accounts. The first maintenance pass each UTC day takes one snapshot unless `DISABLE_NIGHTLY_BACKUP=1`. Archive older recovery sets off-host according to your retention policy.
 
-## Restore a full archive to a new volume
+## Restore into a clean installation
 
-Stop Studio first. Choose a unique new volume name and an archive whose release is compatible with the code you intend to run. The new volume keeps the original available in case you need to retry the recovery.
+1. Stop polling on the source before switching hosts. For a drill, isolate the target from Telegram and external webhooks. Do not start two copies against the same bot tokens.
+2. Restore the separate key directory to the target. Check ownership, restore the matching release and non-database data, then provide its runtime configuration.
+3. Use an empty directory with owner-only access. `bun run storage restore /vault/snapshot.db.enc /recovery/studio.sqlite` authenticates the archive, checks SQLite integrity, foreign keys, schema and row counts, and creates a **new** file. It refuses to replace an existing database or its journal files.
+4. Compare expected bot and transaction counts, sample an attachment, verify scan-account access, and record the elapsed recovery time. Point `DB_PATH` at the restored file and run the intended migrations. Verify `/api/health`, sign-in, pending payments, webhook retries, interrupted broadcasts and scheduled posts before allowing traffic.
+5. If validation fails, keep both the original volume and recovery copy. Roll back with the old release and its matching pre-upgrade recovery set. Reconcile external actions since the backup before resuming deliveries.
 
-```bash
-restore_volume=tg_bot_studio_restore_20261205
-archive=/absolute/path/to/studio-data.tar.gz
+## Rotate credentials
 
-# If this prints an existing volume, choose a different name before continuing.
-docker volume ls --filter "name=^$restore_volume$" --format '{{.Name}}'
-gzip -t "$archive"
-docker volume create "$restore_volume"
-docker run --rm -i \
-  --mount "type=volume,source=$restore_volume,target=/restore" \
-  alpine:3.22 tar -xzpf - -C /restore < "$archive"
-```
+Changing `JWT_SECRET` revokes panel sessions. Migrated scan sessions continue to use their independent keys. For storage key rotation, stop Studio and run `bun run storage rotate`. It creates and verifies a backup, checks every readable scan session, rotates both key families, verifies the rewritten count and reads the previous archive again. If a check fails, preserve old key versions and restore missing files before retrying. Back up the updated key directory immediately, then make and verify a new snapshot. Retain each version while any archive needs it.
 
-Create `compose.restore.yml` with the actual name you just made:
+## Review stored uploads
 
-```yaml
-volumes:
-  studio_data:
-    external: true
-    name: tg_bot_studio_restore_20261205
-```
+Temporary unclaimed files expire after 24 hours on the next upload. Claimed files require explicit maintenance. Files in albums, posts, responders, templates, modules, chat overrides, flows, media, campaigns and exported configurations can be shared.
 
-Start the selected release with the restoration override and any other existing overrides. Add the extra `-f compose.override.yml` before `-f compose.restore.yml` if the proxy uses the local port mapping.
+1. `bun run storage uploads` performs a read-only inventory. Check individual references, totals by source, orphan bytes, available space on the data volume and the last backup duration in milliseconds. Check backup-volume free space separately.
+2. New configuration downloads automatically protect referenced files. For **each previous export still in use**, run `bun run storage pin-export /private/config.json`. Keep its export ID. Release an ID with `bun run storage release-export ID --confirm-retired` only when all copies of that export are retired. If you cannot inventory old exports, leave retained files in place.
+3. `bun run storage uploads-mark` records the first zero-reference observation. Reuse clears the mark. Wait at least 30 days and inspect `uploads` again. Review the exact eligible IDs and their `reviewId`.
+4. Stop Studio for maintenance. Only after explicit approval run `bun run storage uploads-prune REVIEW_ID --confirm-reviewed-exports` with the reviewed ID. The command takes a fresh encrypted snapshot, restores it to a private directory, checks the restored chunks, repeats the inventory in a transaction and cancels if the reviewed set changed. Keep the snapshot and its keys.
+5. Inspect again. Released SQLite pages may be reused internally without shrinking the database file immediately.
 
-```bash
-docker compose -f docker-compose.yml -f compose.restore.yml config --quiet
-docker compose -f docker-compose.yml -f compose.restore.yml up -d --build
-docker compose -f docker-compose.yml -f compose.restore.yml logs --tail=150 studio
-```
-
-Keep the restore override in future Compose commands for that deployment. Verify the mount, database contents, API health, dashboard sessions and Telegram features before retiring the previous volume.
-
-## Restore only the built-in SQLite snapshot
-
-1. Stop Studio and copy the entire current data directory somewhere safe. Preserve the known-good backup and its manifest.
-2. Verify the backup database offline. Copy it to the configured `DB_PATH` as the service user, or fix ownership so that user can write to it. When replacing with a standalone database snapshot, move aside the previous database's `-wal` and `-shm` files with the old database. Preserve matching WAL files when restoring a complete cold archive.
-3. Restore companion files separately from the matching volume backup if the features you use store files outside SQLite.
-4. Start the matching code version. If intentionally restoring to newer code, boot will attempt to migrate the snapshot forward. Confirm bots, members and orders or forms, and reconnect scan accounts if the original secret is unavailable.
-
-## Move to another host
-
-Prepare the destination and transfer encrypted copies of the backup and configuration. Stop the source before taking the final cold copy, then restore that copy on the destination. Keep exactly one deployment polling each production bot token during cutover. Verify the new host via its private address or proxy, then point DNS at it and confirm HTTPS. If the public origin changed, update `APP_URL`, `CORS_ORIGINS`, published Mini App links and integrations. Keep the old deployment stopped and available until recovery checks pass.
-
-[Docker volumes and migration](https://docs.docker.com/engine/storage/volumes/#back-up-restore-or-migrate-data-volumes)
+[Runtime configuration](#guide/deploy/configuration) · [Updates and rollback](#guide/deploy/updates) · [SQLite backup techniques](https://sqlite.org/backup.html)

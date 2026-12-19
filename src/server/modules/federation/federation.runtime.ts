@@ -9,7 +9,7 @@ import { BotI18nService } from '../../bot-engine/bot-i18n.service';
 import { AdminLogService } from '../../bot-engine/admin-log.service';
 import { RestrictionsService } from '../../bot-engine/restrictions.service';
 import { FederationService } from './federation.service';
-import { resolveTarget } from '../../common/utils/telegram-text.util';
+import { escapeHtml, resolveTarget } from '../../common/utils/telegram-text.util';
 
 /** fbanlist rate-limit window (once per 30 minutes, per fed, reference parity). */
 const FBANLIST_COOLDOWN_MS = 30 * 60_000;
@@ -378,19 +378,27 @@ export class FederationRuntime extends BotModuleHandler {
         await c.reply(this.i18n.t(lang, 'common.error')).catch(() => undefined);
         return;
       }
-      await this.federation.fban(scope.fed.id, targetId, reason || 'Banned', c.from.id);
+      const result = await this.federation.fban(
+        scope.fed.id,
+        targetId,
+        reason || 'Banned',
+        c.from.id,
+      );
       this.adminLog.emit({
         botId,
         chatId: c.chat!.id,
         category: 'admin',
-        text: `${c.from.first_name} fban ${targetId}: ${reason}`,
+        text: `${c.from.first_name} fban ${targetId} · ${result.applied} ✓ · ${result.failed} × · ${result.offline} ⏸ · ${reason}`,
       });
       await c
         .reply(
           this.i18n.t(lang, 'federation.fbanned', {
             user: `<a href="tg://user?id=${targetId}">User ${targetId}</a>`,
-            reason: reason || '—',
-          }),
+            reason: escapeHtml(reason || '—'),
+          }) +
+            (result.failed || result.offline
+              ? `\n✓ ${result.applied} · × ${result.failed} · ⏸ ${result.offline}`
+              : ''),
           { parse_mode: 'HTML' },
         )
         .catch(() => undefined);

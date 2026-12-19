@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Bot } from 'grammy';
 import { BotModuleHandler, type ModuleRuntimeContext } from '../../bot-engine/bot-module-handler';
 import { ModuleHandlerRegistry } from '../../bot-engine/module-handler-registry';
 import { EngineHelpersService } from '../../bot-engine/engine-helpers.service';
@@ -34,7 +33,7 @@ export class SupportRuntime extends BotModuleHandler {
    */
   register(ctx: ModuleRuntimeContext): void {
     const { bot } = ctx;
-    const adminChatId = Number(ctx.config.adminChatId ?? 0);
+    const adminChatId = ctx.sandbox ? 0 : Number(ctx.config.adminChatId ?? 0);
     const welcomeText = String(
       ctx.config.welcomeText ?? 'Your message has been delivered to our support team.',
     );
@@ -65,24 +64,16 @@ export class SupportRuntime extends BotModuleHandler {
         const telegramId = update.from.id;
         let topicId: number | null = null;
         if (adminChatId) {
-          topicId = await this.ensureTopic(
-            bot,
-            ctx.botId,
-            adminChatId,
-            telegramId,
-            update.from.first_name,
-            update.from.username ?? null,
-          ).catch(() => null);
-
-          if (topicId !== null) {
-            await update.copyMessage(adminChatId, { message_thread_id: topicId }).catch(() =>
-              bot.api
-                .sendMessage(adminChatId, `#${telegramId} ${update.msg.text ?? '[media]'}`, {
-                  message_thread_id: topicId ?? undefined,
-                })
-                .catch(() => undefined),
-            );
-          }
+          topicId = await this.supportModel
+            .ensureTopic(
+              bot,
+              ctx.botId,
+              adminChatId,
+              telegramId,
+              update.from.first_name,
+              update.from.username ?? null,
+            )
+            .catch(() => null);
         }
 
         await this.supportModel.createMessage({
@@ -104,6 +95,17 @@ export class SupportRuntime extends BotModuleHandler {
                   ? 'document'
                   : 'text',
         });
+
+        if (adminChatId) {
+          const options = { message_thread_id: topicId ?? undefined };
+          await update
+            .copyMessage(adminChatId, options)
+            .catch(() =>
+              bot.api
+                .sendMessage(adminChatId, `#${telegramId} ${update.msg.text ?? '[media]'}`, options)
+                .catch(() => undefined),
+            );
+        }
 
         // Throttled receipt auto-reply (always responds in sandbox mode).
         const lastKey = `support_last_auto_${telegramId}`;
@@ -152,7 +154,7 @@ export class SupportRuntime extends BotModuleHandler {
           await next();
           return;
         }
-        const mapping = this.settings.getBotSetting(ctx.botId, `support_topic_user_${threadId}`);
+        const mapping = await this.supportModel.findTopicUser(ctx.botId, adminChatId, threadId);
         if (!mapping) {
           await next();
           return;
@@ -215,31 +217,5 @@ export class SupportRuntime extends BotModuleHandler {
         }
       }
     });
-  }
-
-  /**
-   * Resolves (or creates) the per-user forum topic in the admin supergroup.
-   */
-  private async ensureTopic(
-    bot: Bot,
-    botId: string,
-    adminChatId: number,
-    telegramId: number,
-    firstName: string,
-    username: string | null,
-  ): Promise<number> {
-    const key = `support_topic_${telegramId}`;
-    const existing = this.settings.getBotSetting(botId, key);
-    if (existing) return Number(existing);
-
-    const title = username ? `@${username} (${telegramId})` : `${firstName} (${telegramId})`;
-    const topic = await bot.api.createForumTopic(adminChatId, title.slice(0, 120));
-    this.settings.setBotSetting(botId, key, String(topic.message_thread_id));
-    this.settings.setBotSetting(
-      botId,
-      `support_topic_user_${topic.message_thread_id}`,
-      String(telegramId),
-    );
-    return topic.message_thread_id;
   }
 }

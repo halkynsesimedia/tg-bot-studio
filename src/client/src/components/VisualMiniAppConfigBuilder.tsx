@@ -422,6 +422,19 @@ export default function VisualMiniAppConfigBuilder({
               >
                 {t('visual.loyaltyHint')}
               </Typography>
+              <TextField
+                type="number"
+                label={t('reliability.dailyPoints')}
+                size="small"
+                slotProps={{ htmlInput: { min: 0, max: 100000, step: 1 } }}
+                value={config.dailyPoints ?? 5}
+                onChange={(e) =>
+                  onChange({
+                    ...config,
+                    dailyPoints: Math.max(0, Math.min(100000, Math.floor(Number(e.target.value)))),
+                  })
+                }
+              />
               {tiers.map((tr, idx) => (
                 <Paper
                   key={idx}

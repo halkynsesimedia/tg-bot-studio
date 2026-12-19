@@ -4,6 +4,7 @@ import {
   IsArray,
   IsIn,
   IsNumber,
+  IsInt,
   IsOptional,
   IsString,
   Length,
@@ -117,7 +118,7 @@ export class CreateBroadcastDto extends BroadcastAudienceDto {
 
   /** Deterministic test split size in percent. */
   @IsOptional()
-  @IsNumber()
+  @IsInt()
   @Min(5)
   @Max(50)
   testSplitPercent?: number;

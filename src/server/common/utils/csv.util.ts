@@ -17,6 +17,10 @@ function escapeCell(value: unknown): string {
   return str;
 }
 
+export function csvLine(values: readonly unknown[]): string {
+  return values.map(escapeCell).join(',');
+}
+
 /**
  * Serializes an array of records into an RFC 4180 compliant CSV document.
  *
@@ -29,9 +33,9 @@ function escapeCell(value: unknown): string {
 export function toCsv(rows: Record<string, unknown>[], columns?: string[]): string {
   if (rows.length === 0) return '';
   const header = columns ?? Object.keys(rows[0]);
-  const lines = [header.map(escapeCell).join(',')];
+  const lines = [csvLine(header)];
   for (const row of rows) {
-    lines.push(header.map((column) => escapeCell(row[column])).join(','));
+    lines.push(csvLine(header.map((column) => row[column])));
   }
   return lines.join('\r\n');
 }

@@ -59,7 +59,11 @@ export class AdminGateService {
     if (!force && cached && Date.now() - cached.cachedAt < ADMIN_CACHE_TTL_MS) {
       return cached.members;
     }
-    const raw = await api.getChatAdministrators(chatId).catch(() => [] as ChatMember[]);
+    const raw = await api.getChatAdministrators(chatId).catch(() => null);
+    if (!raw) {
+      this.refresh(chatId);
+      return [];
+    }
     const members = Array.isArray(raw) ? raw : [];
     this.cache.set(key, {
       members,
@@ -79,11 +83,16 @@ export class AdminGateService {
    * @param {number} userId - Sender id.
    * @returns {Promise<ChatMember | null>} Matching admin entry, or null.
    */
-  async getMemberAdmin(api: Api, chatId: number, userId: number): Promise<ChatMember | null> {
+  async getMemberAdmin(
+    api: Api,
+    chatId: number,
+    userId: number,
+    force = false,
+  ): Promise<ChatMember | null> {
     if (this.isAnonymousAdmin(userId, chatId)) {
       return this.syntheticAnonymousAdmin();
     }
-    await this.getAdmins(api, chatId);
+    await this.getAdmins(api, chatId, force);
     const entry = this.cache.get(String(chatId));
     return entry?.byId.get(userId) ?? null;
   }
@@ -112,7 +121,7 @@ export class AdminGateService {
    */
   async isOwner(api: Api, chatId: number, userId: number): Promise<boolean> {
     if (userId === chatId) return true; // channel-linked owner posts
-    const admin = await this.getMemberAdmin(api, chatId, userId);
+    const admin = await this.getMemberAdmin(api, chatId, userId, true);
     return admin?.status === 'creator';
   }
 
@@ -133,7 +142,8 @@ export class AdminGateService {
     userId: number,
     capability: AdminCapability,
   ): Promise<boolean> {
-    const admin = await this.getMemberAdmin(api, chatId, userId);
+    // A cached list can be used for display. Privileged changes require a fresh check.
+    const admin = await this.getMemberAdmin(api, chatId, userId, true);
     if (!admin) return false;
     if (admin.status === 'creator') return true;
     if (admin.status !== 'administrator') return false;

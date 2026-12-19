@@ -8,7 +8,8 @@ import {
   gameAssets,
   usesCodeModel,
 } from './generated-file';
-import { AiModel } from './ai.model';
+import { AiModel, type KnowledgePart } from './ai.model';
+import { normalizedTags, keepBest, bestVectors, VectorCache } from './knowledge-index';
 import { BotUserModel } from '../users-crm/bot-user.model';
 import { MiniAppModel } from '../mini-apps/mini-app.model';
 import { boundedChatContext, chatContextLimit, type ChatContextLine } from './chat-context';
@@ -130,6 +131,10 @@ interface ProviderCall {
 @Injectable()
 export class AiAssistantService {
   private readonly logger = new Logger(AiAssistantService.name);
+  private readonly vectors = new VectorCache();
+  get vectorCacheBytes() {
+    return this.vectors.bytes;
+  }
 
   constructor(
     private readonly aiModel: AiModel,
@@ -652,7 +657,7 @@ export class AiAssistantService {
    * null when embeddings are unavailable (missing key / provider without a
    * compatible endpoint) so callers can fall back to keyword retrieval.
    */
-  private async embedTexts(config: AiConfig, texts: string[]): Promise<number[][] | null> {
+  protected async embedTexts(config: AiConfig, texts: string[]): Promise<number[][] | null> {
     if (config.provider === 'groq' || !this.isConfigured(config) || texts.length === 0) return null;
     // Gemini native API has no OpenAI-compatible embeddings surface here;
     // semantic retrieval requires an OpenAI-compatible baseUrl or OpenAI key.
@@ -683,199 +688,135 @@ export class AiAssistantService {
     }
   }
 
-  /**
-   * Parses a stored embedding vector, tolerating corrupt rows.
-   * @param {string} raw - JSON float array.
-   * @returns {number[]} Parsed vector, empty on failure.
-   */
-  private parseVector(raw: string): number[] {
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      return Array.isArray(parsed) && parsed.every((n) => typeof n === 'number')
-        ? (parsed as number[])
-        : [];
-    } catch {
-      return [];
+  private async prepareChunks(content: string, config?: AiConfig): Promise<KnowledgePart[]> {
+    const chunks = this.chunkContent(content);
+    const parts: KnowledgePart[] = [];
+    for (let start = 0; start < chunks.length; start += 32) {
+      const batch = chunks.slice(start, start + 32);
+      const vectors = config ? await this.embedTexts(config, batch) : null;
+      for (const [index, text] of batch.entries()) {
+        parts.push({
+          content: text,
+          idx: start + index,
+          vectorJson: vectors ? JSON.stringify(vectors[index]) : null,
+        });
+      }
     }
+    return parts;
   }
 
-  /**
-   * Cosine similarity between two equal-length vectors.
-   */
-  private cosineSimilarity(a: number[], b: number[]): number {
-    let dot = 0;
-    let normA = 0;
-    let normB = 0;
-    const len = Math.min(a.length, b.length);
-    for (let i = 0; i < len; i++) {
-      dot += a[i] * b[i];
-      normA += a[i] * a[i];
-      normB += b[i] * b[i];
-    }
-    if (normA === 0 || normB === 0) return 0;
-    return dot / (Math.sqrt(normA) * Math.sqrt(normB));
-  }
-
-  /**
-   * Indexes (or re-indexes) every knowledge doc of the bot into embedded
-   * chunks. Fire-and-forget safe: failures are logged and keyword retrieval
-   * keeps working.
-   * @returns {Promise<number>} Number of chunks stored.
-   */
-  async indexKnowledgeBase(botId: string, config: AiConfig): Promise<number> {
-    const docs = await this.aiModel.listDocs(botId);
-    if (docs.length === 0) return 0;
-    const tagFilter = this.parseTagFilter(config);
-    const eligible = docs.filter((doc) => this.docMatchesTags(doc, tagFilter));
+  /** Explicit rebuild, independent of answering a question. */
+  async indexKnowledgeBase(botId: string, config: AiConfig) {
     let stored = 0;
-    for (const doc of eligible) {
-      const chunks = this.chunkContent(doc.content);
-      if (chunks.length === 0) continue;
-      const vectors = await this.embedTexts(config, chunks);
-      await this.aiModel.replaceChunks(
-        botId,
-        doc.id,
-        chunks.map((content, idx) => ({
-          idx,
-          content,
-          vectorJson: vectors ? JSON.stringify(vectors[idx]) : null,
-        })),
-      );
-      stored += chunks.length;
+    for await (const page of this.aiModel.documentPages(
+      botId,
+      normalizedTags(config.knowledgeTags),
+    )) {
+      for (const doc of page) {
+        const parts = await this.prepareChunks(doc.content, config);
+        if (await this.aiModel.replaceChunks(botId, doc.id, parts, doc.revision)) {
+          this.vectors.invalidate(botId);
+          stored += parts.length;
+        }
+      }
     }
     return stored;
   }
 
-  /**
-   * Parses the comma-separated knowledgeTags config into a normalized list.
-   */
-  private parseTagFilter(config: AiConfig): string[] {
-    return (config.knowledgeTags ?? '')
-      .split(',')
-      .map((tag) => tag.trim().toLowerCase())
-      .filter(Boolean);
-  }
-
-  /**
-   * True when a doc carries at least one of the configured filter tags
-   * (an empty filter accepts every doc).
-   */
-  private docMatchesTags(doc: { tags: string | null }, tagFilter: string[]): boolean {
-    const docTags = (doc.tags ?? '')
-      .toLowerCase()
-      .split(',')
-      .map((tag) => tag.trim())
-      .filter(Boolean);
-    if (tagFilter.length === 0) return !docTags.some((tag) => tag.startsWith('group:'));
-    return docTags.some((tag) => tagFilter.includes(tag));
-  }
-
-  /**
-   * Retrieves relevant knowledge for a query: semantic embedding search over
-   * indexed chunks when vectors are available, keyword scoring as fallback.
-   * When nothing matches, NOTHING is injected (no hallucinated context).
-   * @returns {{context: string, sources: RetrievedChunk[]}} Context block and citations.
-   */
-  private async retrieveKnowledgeDocs(
+  async retrieveKnowledgeDocs(
     botId: string,
     config: AiConfig,
     query: string,
   ): Promise<{ context: string; sources: RetrievedChunk[] }> {
-    const docs = await this.aiModel.listDocs(botId);
-    if (docs.length === 0) return { context: '', sources: [] };
-    const titleByDoc = new Map(docs.map((doc) => [doc.id, doc]));
-    const tagFilter = this.parseTagFilter(config);
-    const eligibleDocs = docs.filter((doc) => this.docMatchesTags(doc, tagFilter));
-    const eligibleIds = new Set(eligibleDocs.map((doc) => doc.id));
-    if (eligibleIds.size === 0) return { context: '', sources: [] };
-
-    // Lazy first-time indexing: docs exist but the semantic index is empty.
-    let chunks = await this.aiModel.listChunks(botId);
-    const relevantChunks = chunks.filter((chunk) => eligibleIds.has(chunk.docId));
-    if (relevantChunks.length === 0) {
-      await this.indexKnowledgeBase(botId, config).catch(() => undefined);
-      chunks = await this.aiModel.listChunks(botId);
-    }
-    chunks = chunks.filter((chunk) => eligibleIds.has(chunk.docId));
-
+    const empty = { context: '', sources: [] };
     const words = query
       .toLowerCase()
       .split(/[\s,.;:!?]+/)
       .filter((w) => w.length > 2);
-
-    // 1. Semantic retrieval when chunk vectors exist and the query embeds.
-    if (chunks.length > 0 && chunks.some((chunk) => chunk.vectorJson) && words.length > 0) {
-      const [queryVector] = (await this.embedTexts(config, [query])) ?? [];
-      if (queryVector) {
-        const scored = chunks
-          .filter((chunk) => chunk.vectorJson)
-          .map((chunk) => {
-            const vector = this.parseVector(chunk.vectorJson!);
-            return { chunk, score: this.cosineSimilarity(queryVector, vector) };
-          })
-          .filter((item) => item.score >= 0.22)
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 4);
-        if (scored.length > 0) {
-          return {
-            context: scored
-              .map(
-                (item) =>
-                  `### ${titleByDoc.get(item.chunk.docId)?.title ?? 'Document'}\n${item.chunk.content}`,
-              )
-              .join('\n\n'),
-            sources: scored.map((item) => ({
-              docId: item.chunk.docId,
-              docTitle: titleByDoc.get(item.chunk.docId)?.title ?? 'Document',
-              content: item.chunk.content.slice(0, 400),
-              score: Number(item.score.toFixed(3)),
-            })),
-          };
+    if (!words.length) return empty;
+    const tags = normalizedTags(config.knowledgeTags);
+    const version = await this.aiModel.knowledgeVersion(botId);
+    if (version === null) return empty;
+    const pages = this.vectors.read(botId, version, tags, () =>
+      this.aiModel.vectorPages(botId, tags),
+    );
+    let ranking: ReturnType<typeof bestVectors> | undefined;
+    for await (const page of pages) {
+      if (!ranking) {
+        const [vector] = (await this.embedTexts(config, [query])) ?? [];
+        if (!vector?.length || !vector.every(Number.isFinite)) break;
+        ranking = bestVectors(vector);
+      }
+      ranking.add(page);
+    }
+    if (ranking) {
+      const details = await this.aiModel.matchedChunks(
+        botId,
+        tags,
+        ranking.best.map((r) => r.id),
+      );
+      const chunks = new Map(details.map((row) => [row.id, row]));
+      const chosen = ranking.best.flatMap((hit) => {
+        const row = chunks.get(hit.id);
+        return row ? [{ row, score: hit.score }] : [];
+      });
+      return {
+        context: chosen.map(({ row }) => `### ${row.doc.title}\n${row.content}`).join('\n\n'),
+        sources: chosen.map(({ row, score }) => ({
+          docId: row.docId,
+          docTitle: row.doc.title,
+          content: row.content.slice(0, 400),
+          score: Number(score.toFixed(3)),
+        })),
+      };
+    }
+    // Keyword fallback works while there are no embeddings or a provider is unavailable.
+    const chosen: {
+      doc: { id: string; title: string; tags: string | null; content: string };
+      score: number;
+    }[] = [];
+    for await (const page of this.aiModel.documentPages(botId, tags)) {
+      for (const doc of page) {
+        const title = doc.title.toLowerCase(),
+          labels = doc.tags?.toLowerCase() ?? '',
+          content = doc.content.toLowerCase();
+        let score = 0;
+        for (const word of words) {
+          if (title.includes(word)) score += 5;
+          if (labels.includes(word)) score += 4;
+          if (content.includes(word)) score++;
         }
-        // Below-threshold semantic match: trust the gate, inject nothing.
-        return { context: '', sources: [] };
+        if (score > 0) keepBest(chosen, { doc, score }, 3);
       }
     }
-
-    // 2. Keyword fallback over full docs.
-    if (words.length === 0) return { context: '', sources: [] };
-
-    const scoredDocs = eligibleDocs
-      .map((doc) => {
-        const titleLower = (doc.title || '').toLowerCase();
-        const tagsLower = (doc.tags || '').toLowerCase();
-        const contentLower = (doc.content || '').toLowerCase();
-        let score = 0;
-
-        for (const word of words) {
-          if (titleLower.includes(word)) score += 5;
-          if (tagsLower.includes(word)) score += 4;
-          if (contentLower.includes(word)) score += 1;
-        }
-        return { doc, score };
-      })
-      .filter((item) => item.score > 0);
-
-    // If no matching terms found, return empty context (avoid hallucinating with unrelated docs)
-    if (scoredDocs.length === 0) return { context: '', sources: [] };
-
-    scoredDocs.sort((a, b) => b.score - a.score);
-    const chosen = scoredDocs.slice(0, 3).map((item) => item.doc);
-
     return {
       context: chosen
-        .map((d) => {
-          const snippet = d.content.length > 1200 ? `${d.content.slice(0, 1200)}...` : d.content;
-          return `### ${d.title}${d.tags ? ` [Tags: ${d.tags}]` : ''}\n${snippet}`;
+        .map(({ doc }) => {
+          const snippet =
+            doc.content.length > 1200 ? `${doc.content.slice(0, 1200)}...` : doc.content;
+          return `### ${doc.title}${doc.tags ? ` [Tags: ${doc.tags}]` : ''}\n${snippet}`;
         })
         .join('\n\n'),
-      sources: chosen.map((doc) => ({
+      sources: chosen.map(({ doc }) => ({
         docId: doc.id,
         docTitle: doc.title,
         content: doc.content.slice(0, 400),
         score: 0,
       })),
     };
+  }
+
+  private indexConfig(tags?: string, config?: AiConfig) {
+    const filter = normalizedTags(config?.knowledgeTags);
+    const labels = normalizedTags(tags);
+    // Preserve the provider boundary for group-specific documents.
+    return (
+      filter.length
+        ? labels.some((tag) => filter.includes(tag))
+        : !labels.some((tag) => tag.startsWith('group:'))
+    )
+      ? config
+      : undefined;
   }
 
   /**
@@ -998,10 +939,9 @@ export class AiAssistantService {
     tags?: string,
     config?: AiConfig,
   ): Promise<{ id: string }> {
-    const created = await this.aiModel.addDoc(botId, title, content, tags);
-    if (config) {
-      void this.indexKnowledgeBase(botId, config).catch(() => undefined);
-    }
+    const parts = await this.prepareChunks(content, this.indexConfig(tags, config));
+    const created = await this.aiModel.addDoc(botId, title, content, tags, parts);
+    this.vectors.invalidate(botId);
     return created;
   }
 
@@ -1016,10 +956,9 @@ export class AiAssistantService {
     tags?: string,
     config?: AiConfig,
   ): Promise<void> {
-    await this.aiModel.updateDoc(botId, docId, title, content, tags);
-    if (config) {
-      void this.indexKnowledgeBase(botId, config).catch(() => undefined);
-    }
+    const parts = await this.prepareChunks(content, this.indexConfig(tags, config));
+    await this.aiModel.updateDoc(botId, docId, title, content, tags, parts);
+    this.vectors.invalidate(botId);
   }
 
   /**
@@ -1027,6 +966,7 @@ export class AiAssistantService {
    */
   async removeDoc(botId: string, docId: string): Promise<void> {
     await this.aiModel.removeDoc(botId, docId);
+    this.vectors.invalidate(botId);
   }
 
   async extractProfile(config: AiConfig, systemPrompt: string, input: string): Promise<string> {

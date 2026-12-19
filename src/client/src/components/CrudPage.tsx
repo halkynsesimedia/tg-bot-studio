@@ -530,6 +530,7 @@ export default function CrudPage({
             <Tooltip title={t('actions.edit')}>
               <IconButton
                 size="small"
+                disabled={module.key === 'scheduler' && row.status !== 'pending'}
                 onClick={() => openEdit(row)}
                 aria-label={`${t('actions.edit')} ${String(row.id ?? '')}`}
               >
@@ -539,6 +540,7 @@ export default function CrudPage({
             <Tooltip title={t('actions.delete')}>
               <IconButton
                 size="small"
+                disabled={module.key === 'scheduler' && row.status === 'sending'}
                 onClick={() => setDeleting(row)}
                 aria-label={`${t('actions.delete')} ${String(row.id ?? '')}`}
               >

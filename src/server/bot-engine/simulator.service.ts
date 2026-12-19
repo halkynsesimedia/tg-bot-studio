@@ -1,7 +1,7 @@
 import { replyInCommandThread } from './reply-in-command-thread';
 import { Injectable, Logger } from '@nestjs/common';
 import { Bot } from 'grammy';
-import type { UserFromGetMe } from 'grammy/types';
+import type { BotFullInfo } from 'grammy/types';
 import { PrismaService } from '../database/prisma.service';
 import { ModuleHandlerRegistry } from './module-handler-registry';
 import { EngineHelpersService } from './engine-helpers.service';
@@ -205,7 +205,7 @@ export class SimulatorService {
       can_join_groups: false,
       can_read_all_group_messages: false,
       supports_inline_queries: false,
-    } as UserFromGetMe;
+    } as BotFullInfo;
 
     const simBot = new Bot(row.token || '0:simulator');
     simBot.botInfo = botInfo; // never call init(): no network

@@ -83,20 +83,24 @@ export class GroupFileIndexModel extends BotScopedCrudModel<GroupFileIndex> {
     });
   }
 
-  /**
-   * Loads every indexed row of one chat, newest first, for the runtime
-   * matcher (matching itself runs in JS so Turkish-folded tokens compare
-   * against the same-folded `search_text` column).
-   *
-   * @param {string} botId - Owning bot id.
-   * @param {string} chatId - Telegram chat id.
-   * @returns {Promise<GroupFileIndex[]>} Rows, newest first.
-   */
-  listForChat(botId: string, chatId: string): Promise<GroupFileIndex[]> {
+  /** Read only the folded text and the stable key during the scan. */
+  listForChat(botId: string, chatId: string) {
     return this.prisma.groupFileIndex.findMany({
       where: { botId, chatId },
-      orderBy: { sentAt: 'desc' },
+      select: { id: true, searchText: true },
+      orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
     });
+  }
+
+  /** Fetch only the displayed details, preserving the matcher order even when timestamps tie. */
+  async details(botId: string, chatId: string, ids: string[]) {
+    if (!ids.length) return [];
+    const rows = await this.prisma.groupFileIndex.findMany({
+      where: { botId, chatId, id: { in: ids } },
+      select: { id: true, messageId: true, fileName: true, caption: true, kind: true },
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
   }
 
   /**
@@ -123,7 +127,7 @@ export class GroupFileIndexModel extends BotScopedCrudModel<GroupFileIndex> {
         ...(filters.kind ? { kind: filters.kind } : {}),
         ...(filters.q ? { searchText: { contains: filters.q } } : {}),
       },
-      orderBy: { sentAt: 'desc' },
+      orderBy: [{ sentAt: 'desc' }, { id: 'desc' }],
       take,
     });
   }

@@ -224,19 +224,19 @@ export const operationGuides = {
     prerequisites:
       'Use an HTTPS receiver for outgoing events. For incoming hooks, use a system that can sign raw JSON and a connected chat the bot can send to.',
     setup: [
-      'In Outgoing, add the receiver URL, a shared secret and an optional event filter. Select events such as order_paid or form_submitted when the receiver should only see those events.',
+      'In Outgoing, add the receiver URL, an optional event filter and a signing key of 32–200 characters. Leave the key blank to generate it. Copy it once at creation or rotation. Select events such as order_paid or form_submitted when the receiver should only see those events.',
       'Verify X-Studio-Signature at the receiver with the raw request body and shared secret. Trigger a real event and inspect the delivery log.',
       'In Inbound, choose the target chat and template. Save the generated secret, then POST JSON to the hook URL with X-Webhook-Signature computed as hexadecimal HMAC-SHA256 over the exact body bytes.',
     ],
     operation: [
-      'A blank outgoing event list subscribes to all events. Deliveries have a timeout and their status is recorded in Delivery log.',
+      'A blank outgoing event list subscribes to all events. Persist X-Studio-Event-Id (the eventId in the signed body) at the receiver and apply each event once. Acknowledge with a 2xx response. Network timeouts, HTTP 408, 429 and 5xx responses retry with backoff, up to eight attempts. Failed deliveries can be retried manually with the same ID.',
       'Inbound calls authenticate with the hook secret and use payload values to render a message template. Keep the hook secret in the sending system.',
     ],
     example:
       'Send form_submitted to an automation tool and post a signed deployment status from a monitoring tool to the staff channel.',
     troubleshooting: [
       'For signature errors, check the header name, secret and raw body bytes before any JSON parsing or reformatting.',
-      'For failed outgoing delivery, check endpoint reachability, status and timeout in Delivery log. If the hook succeeds but the Telegram post fails, check destination and posting rights.',
+      'For failed outgoing delivery, check endpoint reachability, status and timeout in Delivery log. Rotate short or missing keys before retrying. A replay uses the current key. If the hook succeeds but the Telegram post fails, check destination and posting rights.',
     ],
     related: ['connections', 'mini-apps', 'support'],
     extraScreens: ['inbound-hooks', 'delivery-log'],

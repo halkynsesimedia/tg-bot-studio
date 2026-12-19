@@ -463,8 +463,8 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
     key: 'vip-subs',
     name: 'VIP Channel Subscriptions',
     category: 'Automation & Monetization',
-    description: 'Star-based recurring invite links with automatic removal of expired members.',
-    defaultConfig: { channelChatId: 0, subscriptionPeriodDays: 30, starPrice: 50 },
+    description: 'Star-priced 30-day invites with Telegram membership checks.',
+    defaultConfig: { channelChatId: 0, starPrice: 50 },
   },
   {
     key: 'webhooks',

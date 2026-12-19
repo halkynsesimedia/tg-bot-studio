@@ -44,8 +44,8 @@ export class EngagementController {
    * @returns {{success: boolean}} Confirmation payload.
    */
   @Delete('quizzes/:quizId')
-  removeQuiz(@Param('botId') botId: string, @Param('quizId') quizId: string) {
-    this.service.removeQuiz(botId, quizId);
+  async removeQuiz(@Param('botId') botId: string, @Param('quizId') quizId: string) {
+    await this.service.removeQuiz(botId, quizId);
     return { success: true };
   }
 

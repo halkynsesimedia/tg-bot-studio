@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
   OnApplicationShutdown,
+  OnModuleInit,
 } from '@nestjs/common';
 import { StudioException } from '../../common/errors/studio-error';
 import { InlineKeyboard, InputFile, type Api } from 'grammy';
@@ -64,7 +66,12 @@ async function attachmentChanges(data: Record<string, unknown>, uploads: Uploads
  * branded caption watermark.
  */
 @Injectable()
-export class SchedulerService implements OnApplicationShutdown {
+export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
+  async onModuleInit() {
+    // One dispatcher per installation. A crash may have followed acceptance by Telegram.
+    await this.schedulerModel.recoverInterrupted();
+  }
+
   private readonly logger = new Logger(SchedulerService.name);
   private readonly ticker: ReturnType<typeof setInterval>;
   private isRunning = false;
@@ -120,7 +127,9 @@ export class SchedulerService implements OnApplicationShutdown {
    */
   private async toUtcInstant(botId: string, scheduledAt: string): Promise<string> {
     if (scheduledAt.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(scheduledAt)) {
-      return scheduledAt;
+      return Number.isFinite(Date.parse(scheduledAt))
+        ? new Date(scheduledAt).toISOString()
+        : scheduledAt;
     }
     const parsed = new Date(scheduledAt);
     if (Number.isNaN(parsed.getTime())) return scheduledAt;
@@ -179,6 +188,8 @@ export class SchedulerService implements OnApplicationShutdown {
     data: Record<string, unknown>,
   ): Promise<ScheduledPostRow> {
     const existing = await this.findOne(botId, id);
+    if (existing.status !== 'pending')
+      throw new ConflictException('Only pending posts can be edited');
     const scheduledAt =
       data.scheduledAt !== undefined
         ? await this.toUtcInstant(botId, String(data.scheduledAt))
@@ -300,75 +311,91 @@ export class SchedulerService implements OnApplicationShutdown {
     this.isRunning = true;
     try {
       const now = new Date().toISOString();
-      const due = await this.schedulerModel.findDue(now);
-      for (const { id, botId } of due) {
-        const bot = this.pool.getBot(botId);
-        if (!bot) continue; // Bot offline; retry on next tick.
-        const post = await this.schedulerModel.getDuePost(id, now);
-        if (!post) continue;
-        try {
-          const config = await this.configFor(post.botId);
-          const offsetMs = config.timezoneOffsetMinutes * 60_000;
-          const localNow = new Date(Date.now() + offsetMs);
+      const botIds = this.pool.readyBotIds();
+      if (!botIds.length) return;
+      let after: { scheduledAt: string; id: string } | undefined;
+      while (true) {
+        const due = await this.schedulerModel.findDue(now, botIds, after);
+        if (!due.length) break;
+        after = due[due.length - 1];
+        const configs = new Map<string, Awaited<ReturnType<SchedulerService['configFor']>>>();
+        for (const { id, botId } of due) {
+          const bot = this.pool.getBot(botId);
+          if (!bot) continue; // Bot offline; retry on next tick.
+          const post = await this.schedulerModel.claimDuePost(id, now);
+          if (!post) continue;
+          let sending = false;
+          let accepted = false;
+          try {
+            const config = configs.get(botId) ?? (await this.configFor(post.botId));
+            configs.set(botId, config);
+            const offsetMs = config.timezoneOffsetMinutes * 60_000;
+            const localNow = new Date(Date.now() + offsetMs);
 
-          const body = renderTemplate(post.messageText, {
-            group_name: '',
-            bot_name: bot.botInfo?.first_name ?? '',
-            date: localNow.toISOString().slice(0, 10),
-            time: localNow.toISOString().slice(11, 16),
-          });
-          const text = config.watermarkText ? `${body}\n\n${config.watermarkText}` : body;
-          const buttons = post.buttonsJson
-            ? (JSON.parse(post.buttonsJson) as Array<{ text: string; url: string }>)
-            : [];
-          const keyboard = new InlineKeyboard(
-            buttons.map((button) => [InlineKeyboard.url(button.text, button.url)]),
-          );
-          const options = buttons.length > 0 ? { reply_markup: keyboard } : {};
-
-          const target = post.targetChatId;
-          const targetChat =
-            target.startsWith('@') || Number.isNaN(Number(target)) ? target : Number(target);
-
-          if (post.files.length) {
-            await this.sendUploadedFiles(
-              bot.api,
-              targetChat,
-              post.id,
-              post.files,
-              text,
-              keyboard,
-              buttons[0]?.text,
-            );
-          } else if (post.mediaUrl) {
-            const path = post.mediaUrl.split(/[?#]/, 1)[0];
-            const mediaOptions = {
-              caption: text,
-              parse_mode: 'HTML' as const,
-              ...options,
-            };
-            if (/\.(mp4|mov|webm)$/i.test(path)) {
-              await bot.api.sendVideo(targetChat, post.mediaUrl, mediaOptions);
-            } else if (/\.gif$/i.test(path)) {
-              await bot.api.sendAnimation(targetChat, post.mediaUrl, mediaOptions);
-            } else if (/^https?:\/\//i.test(path) && /\.(pdf|zip)$/i.test(path)) {
-              await bot.api.sendDocument(targetChat, post.mediaUrl, mediaOptions);
-            } else {
-              await bot.api.sendPhoto(targetChat, post.mediaUrl, mediaOptions);
-            }
-          } else {
-            await bot.api.sendMessage(targetChat, text, {
-              parse_mode: 'HTML',
-              ...options,
+            const body = renderTemplate(post.messageText, {
+              group_name: '',
+              bot_name: bot.botInfo?.first_name ?? '',
+              date: localNow.toISOString().slice(0, 10),
+              time: localNow.toISOString().slice(11, 16),
             });
+            const text = config.watermarkText ? `${body}\n\n${config.watermarkText}` : body;
+            const buttons = post.buttonsJson
+              ? (JSON.parse(post.buttonsJson) as Array<{ text: string; url: string }>)
+              : [];
+            const keyboard = new InlineKeyboard(
+              buttons.map((button) => [InlineKeyboard.url(button.text, button.url)]),
+            );
+            const options = buttons.length > 0 ? { reply_markup: keyboard } : {};
+
+            const target = post.targetChatId;
+            const targetChat =
+              target.startsWith('@') || Number.isNaN(Number(target)) ? target : Number(target);
+
+            sending = true;
+            if (post.files.length) {
+              await this.sendUploadedFiles(
+                bot.api,
+                targetChat,
+                post.id,
+                post.files,
+                text,
+                keyboard,
+                buttons[0]?.text,
+              );
+            } else if (post.mediaUrl) {
+              const path = post.mediaUrl.split(/[?#]/, 1)[0];
+              const mediaOptions = {
+                caption: text,
+                parse_mode: 'HTML' as const,
+                ...options,
+              };
+              if (/\.(mp4|mov|webm)$/i.test(path)) {
+                await bot.api.sendVideo(targetChat, post.mediaUrl, mediaOptions);
+              } else if (/\.gif$/i.test(path)) {
+                await bot.api.sendAnimation(targetChat, post.mediaUrl, mediaOptions);
+              } else if (/^https?:\/\//i.test(path) && /\.(pdf|zip)$/i.test(path)) {
+                await bot.api.sendDocument(targetChat, post.mediaUrl, mediaOptions);
+              } else {
+                await bot.api.sendPhoto(targetChat, post.mediaUrl, mediaOptions);
+              }
+            } else {
+              await bot.api.sendMessage(targetChat, text, {
+                parse_mode: 'HTML',
+                ...options,
+              });
+            }
+            accepted = true;
+            await this.schedulerModel.updateStatus(post.id, 'done');
+          } catch (error) {
+            const code = Number((error as { error_code?: number } | null)?.error_code);
+            const uncertain = accepted || (sending && !(code >= 400 && code < 500));
+            this.logger.warn(
+              `Scheduled post ${post.id}: ${uncertain ? 'confirmation required' : 'failed'}`,
+            );
+            await this.schedulerModel.updateStatus(post.id, uncertain ? 'unconfirmed' : 'failed');
           }
-          await this.schedulerModel.updateStatus(post.id, 'done');
-        } catch (error) {
-          this.logger.warn(
-            `Scheduled post ${post.id} failed: ${error instanceof Error ? error.message : String(error)}`,
-          );
-          await this.schedulerModel.updateStatus(post.id, 'failed');
         }
+        if (due.length < 100) break;
       }
     } finally {
       this.isRunning = false;

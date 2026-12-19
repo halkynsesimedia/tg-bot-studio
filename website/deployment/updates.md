@@ -5,6 +5,16 @@
 3. Check available disk and memory. A failed backup, image build or migration can leave temporary files. Keep the upgrade window free of large uploads and check any active broadcasts before stopping.
 4. If validating on staging, use a separate volume, separate bot tokens and isolated outgoing integrations. A copy of production data can contain active bot tokens, scheduled jobs, payment-related settings and webhook destinations.
 
+## Before the first delivery and storage migration
+
+On a disposable copy, run `bun run storage preflight` with the new CLI and the old database. Follow the [key migration and backup drill](#guide/deploy/backups). Keep existing keys and the original volume intact. Review unsigned webhooks, interrupted legacy broadcasts and historical exports. Legacy campaigns without a reproducible recipient plan cannot resume automatically. Recheck outstanding charges before retrying fulfillment.
+
+## Recover a missing Stars receipt
+
+Use **Mini Apps → Stars → Compare with Telegram** for a running bot after an outage. Start with the first page and continue to the end. Each request reads up to 100 [Star transactions](https://core.telegram.org/bots/api#getstartransactions). Only incoming invoice payments with an `order:` payload belonging to a local, unpaid Stars order can create a new review row. Repeating the comparison preserves the original receipt. It never fulfills an order or issues a refund by itself.
+
+Before rechecking a recovered payment, compare the charge, buyer and amount with your order. Check all available records for previous fulfillment or refunds. A [refund can reuse the charge ID](https://core.telegram.org/bots/api#startransaction). Studio records the bot and charge ID for an observed refund. It blocks unresolved receipts even if the refund arrived before the original payment on another page or in a separate Telegram update. It does not reverse previous deliveries. An absent payload, an incomplete history, a chargeback or a delivery outside Studio may need separate investigation. Keep those records under review.
+
 ## Update Docker Compose
 
 The example uses the Compose files from the VPS guide. Omit the override file if you deploy only with `docker-compose.yml`. Replace the example tag with your chosen release.
@@ -12,7 +22,7 @@ The example uses the Compose files from the VPS guide. Omit the override file if
 ```bash
 git status --short
 git fetch --tags origin
-git switch --detach v1.0.5
+git switch --detach v1.0.6
 
 compose=(docker compose -f docker-compose.yml -f compose.override.yml)
 "${compose[@]}" config --quiet
@@ -33,7 +43,11 @@ Build before replacing the running container when possible. Take the final pre-m
 
 ## Keep migration state consistent
 
-The container entrypoint and `bun run start` apply versioned Prisma migrations before the application starts. They use the same `DB_PATH` as the live server. If you need to examine migration status in a running Compose container:
+The container entrypoint and `bun run start` apply versioned Prisma migrations before the application starts. For an existing versioned database with pending migrations, keep the previous process stopped. Studio saves an encrypted snapshot in `STUDIO_BACKUP_DIR/upgrades`, restores it to private staging, checks its bytes and rehearses Prisma migrations there first. An unsuccessful rehearsal stops startup before applying changes to the source. The real upgrade also checks SQLite integrity, foreign keys and core record counts. Keep enough free disk for the extra copies and allow time for two passes when configuring startup timeouts. This check is skipped for a new or current database. Running the Prisma CLI directly bypasses the rehearsal.
+
+Upgrade snapshots stay outside the rolling set of ten backups. Preserve their matching keys and the rest of the data directory separately. Review old recovery points after a successful rollout. Use the [restore command](#guide/deploy/backups) on a new path to recover one.
+
+Migration and application processes use the same `DB_PATH` as the live server. If you need to examine migration status in a running Compose container:
 
 ```bash
 docker compose exec studio bun node_modules/prisma/build/index.js migrate status

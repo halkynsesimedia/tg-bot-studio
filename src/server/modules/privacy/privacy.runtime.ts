@@ -7,6 +7,8 @@ import { BotI18nService } from '../../bot-engine/bot-i18n.service';
 import { GameMemory } from '../ai-assistant/game-memory';
 import { markMemberHistoryDeleted } from '../ai-assistant/member-memory';
 
+const personalEvents = ['form_submitted', 'points_updated', 'support_message'];
+
 /**
  * Runtime for the Privacy module (reference /privacy parity): a PM command that
  * shows users everything this bot stores about them and offers a
@@ -89,22 +91,35 @@ export class PrivacyRuntime extends BotModuleHandler {
    */
   private async collectSummary(botId: string, telegramId: number): Promise<string | null> {
     const memoryScope = { botId, userId: String(telegramId) };
+    const scope = { botId, telegramId: BigInt(telegramId) };
     const [
       profile,
       warns,
       aiHistory,
+      topics,
       support,
       activity,
       memberState,
       aiProfiles,
       aiMessages,
       gameConversations,
+      forms,
+      rewards,
+      quizzes,
+      answers,
+      reactions,
+      entries,
+      flows,
+      receipts,
+      orders,
+      deliveries,
     ] = await Promise.all([
       this.prisma.botUser.findUnique({
         where: { botId_telegramId: { botId, telegramId: BigInt(telegramId) } },
       }),
       this.prisma.chatWarn.count({ where: { botId, telegramId: BigInt(telegramId) } }),
       this.prisma.aiChatHistory.count({ where: { botId, telegramId: BigInt(telegramId) } }),
+      this.prisma.supportTopic.count({ where: scope }),
       this.prisma.supportMessage.count({ where: { botId, telegramId: BigInt(telegramId) } }),
       this.prisma.chatActivity.count({
         where: { botId, telegramId: BigInt(telegramId) },
@@ -113,18 +128,45 @@ export class PrivacyRuntime extends BotModuleHandler {
       this.prisma.aiMemberProfile.count({ where: memoryScope }),
       this.prisma.aiChatMessage.count({ where: memoryScope }),
       GameMemory.count(botId, memoryScope.userId),
+      this.prisma.formSubmission.count({ where: { telegramId: scope.telegramId, app: { botId } } }),
+      this.prisma.rewardClaim.count({ where: scope }),
+      this.prisma.quizScore.count({ where: scope }),
+      this.prisma.quizAnswer.count({ where: scope }),
+      this.prisma.reactionCredit.count({ where: scope }),
+      this.prisma.giveawayParticipant.count({
+        where: { telegramId: scope.telegramId, giveaway: { botId } },
+      }),
+      this.prisma.flowState.count({ where: scope }),
+      this.prisma.starsPayment.count({ where: scope }),
+      this.prisma.miniAppOrder.count({ where: scope }),
+      this.prisma.webhookDelivery.count({
+        where: { botId, subjectId: scope.telegramId, event: { in: personalEvents } },
+      }),
     ]);
 
     if (
       !profile &&
       warns === 0 &&
       aiHistory === 0 &&
+      topics === 0 &&
       support === 0 &&
       activity === 0 &&
       memberState === 0 &&
       aiProfiles === 0 &&
       aiMessages === 0 &&
-      gameConversations === 0
+      gameConversations === 0 &&
+      !(
+        forms +
+        rewards +
+        quizzes +
+        answers +
+        reactions +
+        entries +
+        flows +
+        receipts +
+        orders +
+        deliveries
+      )
     ) {
       return null;
     }
@@ -133,11 +175,22 @@ export class PrivacyRuntime extends BotModuleHandler {
       profile
         ? `• <b>Profile</b>: @${profile.username ?? '—'}, points ${profile.points}, first seen ${profile.firstSeenAt ?? '—'}`
         : null,
+      forms ? `• Form submissions · ${forms}` : null,
+      rewards ? `• Daily claims · ${rewards}` : null,
+      quizzes + answers + reactions + entries
+        ? `• Quiz answers and scores, reaction credits and giveaway entries · ${quizzes + answers + reactions + entries}`
+        : null,
+      deliveries ? `• Pending or failed notifications · ${deliveries}` : null,
+      flows ? `• Flow sessions · ${flows}` : null,
+      receipts + orders
+        ? `• Orders and payment records retained for reconciliation · ${receipts + orders}`
+        : null,
       warns > 0 ? `• <b>Warnings</b>: ${warns}` : null,
       aiHistory > 0 ? `• <b>AI chat history</b>: ${aiHistory} message(s)` : null,
       aiProfiles > 0 ? `• <b>AI member profiles</b>: ${aiProfiles}` : null,
       aiMessages > 0 ? `• <b>AI group chat context</b>: ${aiMessages} message(s)` : null,
       gameConversations > 0 ? `• <b>AI game conversations</b>: ${gameConversations}` : null,
+      topics ? `• Support topic links · ${topics}` : null,
       support > 0 ? `• <b>Support messages</b>: ${support}` : null,
       activity > 0 ? `• <b>Activity records</b>: ${activity}` : null,
       memberState > 0 ? `• <b>Group state</b> (captcha/verification): ${memberState}` : null,
@@ -161,10 +214,34 @@ export class PrivacyRuntime extends BotModuleHandler {
         this.prisma.chatWarn.deleteMany({ where: scope }),
         this.prisma.aiChatHistory.deleteMany({ where: scope }),
         this.prisma.supportMessage.deleteMany({ where: scope }),
+        this.prisma.supportTopic.deleteMany({ where: scope }),
+        this.prisma.botSetting.deleteMany({
+          where: {
+            botId,
+            OR: [
+              { key: { in: [`support_topic_${telegramId}`, `support_last_auto_${telegramId}`] } },
+              { key: { startsWith: 'support_topic_user_' }, value: String(telegramId) },
+            ],
+          },
+        }),
         this.prisma.chatActivity.deleteMany({ where: scope }),
         this.prisma.chatMemberState.deleteMany({ where: scope }),
         this.prisma.chatApproval.deleteMany({ where: scope }),
         this.prisma.dripSubscriber.deleteMany({ where: scope }),
+        this.prisma.flowState.deleteMany({ where: scope }),
+        this.prisma.formSubmission.deleteMany({
+          where: { telegramId: scope.telegramId, app: { botId } },
+        }),
+        this.prisma.rewardClaim.deleteMany({ where: scope }),
+        this.prisma.quizAnswer.deleteMany({ where: scope }),
+        this.prisma.quizScore.deleteMany({ where: scope }),
+        this.prisma.reactionCredit.deleteMany({ where: scope }),
+        this.prisma.giveawayParticipant.deleteMany({
+          where: { telegramId: scope.telegramId, giveaway: { botId } },
+        }),
+        this.prisma.webhookDelivery.deleteMany({
+          where: { botId, subjectId: scope.telegramId, event: { in: personalEvents } },
+        }),
       ]);
       return true;
     });

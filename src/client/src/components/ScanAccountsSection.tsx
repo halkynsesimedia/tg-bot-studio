@@ -156,6 +156,11 @@ export default function ScanAccountsSection({ botId }: { botId: string }): React
           </Button>
         </Stack>
 
+        {rows.some((row) => row.status === 'key_unavailable') && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            {t('errors.SESSION_KEY_UNAVAILABLE')}
+          </Alert>
+        )}
         {error && (
           <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
             {error}
@@ -219,7 +224,9 @@ export default function ScanAccountsSection({ botId }: { botId: string }): React
                             label={
                               row.status === 'active'
                                 ? t('scanAccounts.statusActive')
-                                : t('scanAccounts.statusExpired')
+                                : row.status === 'key_unavailable'
+                                  ? t('scanAccounts.keyMissing')
+                                  : t('scanAccounts.statusExpired')
                             }
                           />
                         </TableCell>

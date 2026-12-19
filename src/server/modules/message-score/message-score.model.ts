@@ -1,6 +1,6 @@
 import { SIMULATOR_GROUP_ID } from '../../common/utils/chat-targets.util';
 import { Injectable } from '@nestjs/common';
-import type { ScoreSchedule } from '@prisma/client';
+import { Prisma, type ScoreSchedule } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { LeaderboardEntryEntity } from './message-score.entity';
 
@@ -23,51 +23,15 @@ export class MessageScoreModel {
     const day = new Date().toISOString().slice(0, 10);
     const tid = BigInt(telegramId);
 
-    const existing = await this.prisma.chatActivity.findUnique({
-      where: {
-        botId_chatId_telegramId_day: {
-          botId,
-          chatId,
-          telegramId: tid,
-          day,
-        },
-      },
-    });
-
-    if (existing) {
-      await this.prisma.chatActivity.update({
-        where: {
-          botId_chatId_telegramId_day: {
-            botId,
-            chatId,
-            telegramId: tid,
-            day,
-          },
-        },
-        data: {
-          messageCount: existing.messageCount + 1,
-          replyCount: existing.replyCount + (flags.reply ? 1 : 0),
-          mediaCount: existing.mediaCount + (flags.media ? 1 : 0),
-        },
-      });
-    } else {
-      await this.prisma.chatActivity.create({
-        data: {
-          botId,
-          chatId,
-          telegramId: tid,
-          day,
-          messageCount: 1,
-          replyCount: flags.reply ? 1 : 0,
-          mediaCount: flags.media ? 1 : 0,
-        },
-      });
-    }
+    await this.prisma.$executeRaw`
+      INSERT INTO chat_activity (bot_id,chat_id,telegram_id,day,message_count,reply_count,media_count)
+      VALUES (${botId},${chatId},${tid},${day},1,${Number(flags.reply)},${Number(flags.media)})
+      ON CONFLICT(bot_id,chat_id,telegram_id,day) DO UPDATE SET
+        message_count=message_count+1,reply_count=reply_count+excluded.reply_count,media_count=media_count+excluded.media_count
+    `;
   }
 
-  /**
-   * Computes the weighted activity leaderboard using Prisma groupBy.
-   */
+  /** Rank aggregates in SQLite, then enrich only the winners. */
   async getLeaderboard(
     botId: string,
     chatId: string | undefined,
@@ -77,19 +41,25 @@ export class MessageScoreModel {
   ): Promise<LeaderboardEntryEntity[]> {
     const safeLimit = Math.min(Math.max(Math.trunc(limit) || 10, 1), 50);
 
-    const groups = await this.prisma.chatActivity.groupBy({
-      by: ['telegramId'],
-      where: {
-        botId,
-        day: { gte: sinceDay },
-        chatId: chatId ?? { not: String(SIMULATOR_GROUP_ID) },
-      },
-      _sum: {
-        messageCount: true,
-        replyCount: true,
-        mediaCount: true,
-      },
-    });
+    const chat =
+      chatId === undefined
+        ? Prisma.sql`chat_id <> ${String(SIMULATOR_GROUP_ID)}`
+        : Prisma.sql`chat_id = ${chatId}`;
+    const groups = await this.prisma.$queryRaw<
+      Array<{
+        telegramId: bigint;
+        messages: bigint;
+        replies: bigint;
+        media: bigint;
+        score: number | bigint;
+      }>
+    >`
+      SELECT telegram_id AS telegramId, SUM(message_count) AS messages, SUM(reply_count) AS replies,
+          SUM(media_count) AS media,
+          (SUM(message_count)*${weights.message}+SUM(reply_count)*${weights.reply}+SUM(media_count)*${weights.media}) AS score
+      FROM chat_activity WHERE bot_id=${botId} AND day>=${sinceDay} AND ${chat}
+      GROUP BY telegram_id ORDER BY score DESC, messages DESC, telegram_id ASC LIMIT ${safeLimit}
+    `;
 
     if (groups.length === 0) return [];
 
@@ -109,11 +79,11 @@ export class MessageScoreModel {
 
     const userMap = new Map(users.map((u) => [u.telegramId.toString(), u]));
 
-    const results: LeaderboardEntryEntity[] = groups.map((g) => {
-      const messages = g._sum.messageCount ?? 0;
-      const replies = g._sum.replyCount ?? 0;
-      const media = g._sum.mediaCount ?? 0;
-      const score = messages * weights.message + replies * weights.reply + media * weights.media;
+    return groups.map((g) => {
+      const messages = Number(g.messages);
+      const replies = Number(g.replies);
+      const media = Number(g.media);
+      const score = Number(g.score);
       const user = userMap.get(g.telegramId.toString());
 
       return {
@@ -127,13 +97,6 @@ export class MessageScoreModel {
         score,
       };
     });
-
-    results.sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      return b.messages - a.messages;
-    });
-
-    return results.slice(0, safeLimit);
   }
 
   /**

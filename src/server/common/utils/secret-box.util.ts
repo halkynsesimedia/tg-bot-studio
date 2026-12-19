@@ -1,8 +1,7 @@
 /**
  * AES-256-GCM secret box for payloads that must never live in the database
- * or API responses in plaintext (MTProto session strings). The key is
- * derived from the studio's JWT secret so no extra secret has to be
- * managed, and tampering/wrong-key decryption fails loudly.
+ * or API responses in plaintext (MTProto session strings). The caller supplies a versioned data key. Only legacy
+ * records use the previous JWT material during migration.
  * @module common/utils/secret-box
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
@@ -12,7 +11,7 @@ const SEALED_PREFIX = 'v1';
 
 /**
  * Derives the 256-bit box key from the studio secret material.
- * @param {string} keyMaterial - Secret (JWT secret) to derive from.
+ * @param {string} keyMaterial - Secret material to derive from.
  * @returns {Buffer} Raw AES-256 key.
  */
 function deriveKey(keyMaterial: string): Buffer {

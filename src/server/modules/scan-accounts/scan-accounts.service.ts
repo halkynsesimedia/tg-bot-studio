@@ -3,9 +3,6 @@ import { ScanAccountModel } from './scan-account.model';
 import { MtprotoAuthService } from './mtproto-auth.service';
 import { toScanAccountRow, type ScanAccountRow } from './scan-account.entity';
 import { loadGramjs } from './gramjs-loader';
-import { openSecret } from '../../common/utils/secret-box.util';
-import { DEFAULT_JWT_SECRET } from '../../auth/auth-defaults';
-
 /**
  * Scan account management: listing, renaming, removal (with a best-effort
  * MTProto logout), and the studio-wide MTProto credential surface.
@@ -28,7 +25,15 @@ export class ScanAccountsService {
    */
   async list(botId: string): Promise<ScanAccountRow[]> {
     const rows = await this.scanModel.list(botId);
-    return rows.map(toScanAccountRow);
+    return rows.map((row) => {
+      const view = toScanAccountRow(row);
+      try {
+        this.mtproto.openSession(row.sessionEnc);
+      } catch {
+        view.status = 'key_unavailable';
+      }
+      return view;
+    });
   }
 
   /**
@@ -95,6 +100,6 @@ export class ScanAccountsService {
     const rows = await this.scanModel.list(botId);
     const row = rows.find((entry) => entry.phone === phone);
     if (!row) throw new NotFoundException(`Scan account ${phone} not found`);
-    openSecret(row.sessionEnc, process.env.JWT_SECRET ?? DEFAULT_JWT_SECRET);
+    this.mtproto.openSession(row.sessionEnc);
   }
 }

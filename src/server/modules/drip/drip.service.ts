@@ -4,6 +4,7 @@ import { ModuleHandlerRegistry } from '../../bot-engine/module-handler-registry'
 import { BotModuleHandler, type ModuleRuntimeContext } from '../../bot-engine/bot-module-handler';
 import { renderTemplate } from '../../common/utils/template.util';
 import { safeJsonParse } from '../../common/utils/json.util';
+import type { DripSubscriberEntity } from './drip.entity';
 import { DripModel } from './drip.model';
 import { BotUserModel } from '../users-crm/bot-user.model';
 
@@ -220,6 +221,10 @@ export class DripService extends BotModuleHandler implements OnApplicationShutdo
     await this.dripModel.unsubscribe(campaignId, telegramId);
   }
 
+  private async pace() {
+    await new Promise((resolve) => setTimeout(resolve, SEND_PACE_MS));
+  }
+
   /**
    * Delivers every due step and schedules the next one. Sends are paced
    * (unlike the old fire-hose) and failures are classified: a 403 means the
@@ -232,84 +237,77 @@ export class DripService extends BotModuleHandler implements OnApplicationShutdo
     this.isRunning = true;
     try {
       const now = new Date().toISOString();
-      const due = await this.dripModel.findDueSubscribers(now);
-
-      for (const subscriber of due) {
-        const campaign = await this.dripModel.findCampaignById(subscriber.campaign_id);
-        if (!campaign || !campaign.isActive) {
-          await this.unsubscribe(subscriber.bot_id, subscriber.campaign_id, subscriber.telegram_id);
-          continue;
-        }
-        const steps = safeJsonParse<DripStep[]>(campaign.stepsJson, [], 'drip:steps');
-        const step = steps[subscriber.current_step];
-        if (!step) {
-          await this.unsubscribe(subscriber.bot_id, subscriber.campaign_id, subscriber.telegram_id);
-          continue;
-        }
-        const bot = this.pool.getBot(subscriber.bot_id);
-        if (!bot) continue;
-
-        try {
-          const user = await this.botUserModel.findByTelegramId(
-            subscriber.bot_id,
-            subscriber.telegram_id,
-          );
-          const text = renderTemplate(step.text, {
-            first_name: user?.firstName ?? '',
-            username: user?.username ?? '',
-            user_id: subscriber.telegram_id,
-            bot_name: bot.botInfo?.first_name ?? '',
-            date: new Date().toISOString().slice(0, 10),
-          });
-          await bot.api.sendMessage(subscriber.telegram_id, text, { parse_mode: 'HTML' });
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          this.logger.warn(`Drip step failed for ${subscriber.telegram_id}: ${message}`);
-          if (message.includes('403') || message.toLowerCase().includes('forbidden')) {
-            // Bot blocked / account deleted — the sequence is undeliverable.
-            await this.unsubscribe(
-              subscriber.bot_id,
-              subscriber.campaign_id,
-              subscriber.telegram_id,
-            );
-          } else {
-            const attempts = await this.dripModel.recordTransientFailure(
-              subscriber.campaign_id,
-              subscriber.telegram_id,
-            );
-            if (attempts >= MAX_TRANSIENT_ATTEMPTS) {
-              this.logger.warn(
-                `Drip subscriber ${subscriber.telegram_id} dropped after ${attempts} transient failures`,
-              );
-              await this.unsubscribe(
-                subscriber.bot_id,
-                subscriber.campaign_id,
-                subscriber.telegram_id,
-              );
-            }
+      const botIds = this.pool.readyBotIds();
+      if (!botIds.length) return;
+      let after: DripSubscriberEntity | undefined;
+      while (true) {
+        const due = await this.dripModel.findDueSubscribers(now, botIds, after);
+        if (!due.length) break;
+        after = due[due.length - 1];
+        const rows = await this.dripModel.campaignsForPage(due.map((s) => s.campaign_id));
+        const campaigns = new Map(
+          rows.map((c) => [
+            c.id,
+            {
+              botId: c.botId,
+              steps: c.isActive ? safeJsonParse<DripStep[]>(c.stepsJson, [], 'drip:steps') : [],
+            },
+          ]),
+        );
+        const users = await this.botUserModel.findNamesForPage(due);
+        for (const subscriber of due) {
+          const {
+            bot_id: botId,
+            campaign_id: campaignId,
+            telegram_id: telegramId,
+            current_step: current,
+          } = subscriber;
+          const bot = this.pool.getBot(botId);
+          if (!bot) continue;
+          const campaign = campaigns.get(campaignId);
+          if (!campaign || campaign.botId !== botId) continue;
+          if (!(await this.dripModel.claim(subscriber))) continue;
+          const step = campaign.steps[current];
+          if (!step) {
+            await this.dripModel.finish(subscriber);
+            continue;
           }
-          continue;
+          const user = users.get(`${botId}:${telegramId}`);
+          try {
+            const text = renderTemplate(step.text, {
+              first_name: user?.firstName ?? '',
+              username: user?.username ?? '',
+              user_id: telegramId,
+              bot_name: bot.botInfo?.first_name ?? '',
+              date: new Date().toISOString().slice(0, 10),
+            });
+            await bot.api.sendMessage(telegramId, text, { parse_mode: 'HTML' });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.warn(`Drip step failed for ${telegramId}`);
+            if (
+              message.includes('403') ||
+              message.toLowerCase().includes('forbidden') ||
+              subscriber.attempts + 1 >= MAX_TRANSIENT_ATTEMPTS
+            ) {
+              await this.dripModel.finish(subscriber);
+            } else {
+              await this.dripModel.recordTransientFailure(campaignId, telegramId);
+            }
+            await this.pace();
+            continue;
+          }
+          const next = campaign.steps[current + 1];
+          if (!next) await this.dripModel.finish(subscriber);
+          else {
+            const nextRunAt = new Date(
+              Math.max(Date.parse(now) + 1, Date.now() + Number(next.delayMinutes) * 60_000),
+            ).toISOString();
+            await this.dripModel.advanceSubscriber(campaignId, telegramId, current + 1, nextRunAt);
+          }
+          await this.pace();
         }
-
-        const nextIndex = subscriber.current_step + 1;
-        const nextStep = steps[nextIndex];
-        if (!nextStep) {
-          await this.unsubscribe(subscriber.bot_id, subscriber.campaign_id, subscriber.telegram_id);
-        } else {
-          const nextRunAt = new Date(
-            Date.now() + Number(nextStep.delayMinutes) * 60_000,
-          ).toISOString();
-          await this.dripModel.advanceSubscriber(
-            subscriber.campaign_id,
-            subscriber.telegram_id,
-            nextIndex,
-            nextRunAt,
-          );
-        }
-
-        // Pace the backlog: after downtime, all due subscribers used to fire in
-        // one tight sequential burst against Telegram's limits.
-        await new Promise((resolve) => setTimeout(resolve, SEND_PACE_MS));
+        if (due.length < 100) break;
       }
     } finally {
       this.isRunning = false;

@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BotModuleHandler, type ModuleRuntimeContext } from '../../bot-engine/bot-module-handler';
 import { ModuleHandlerRegistry } from '../../bot-engine/module-handler-registry';
-import { EngineHelpersService } from '../../bot-engine/engine-helpers.service';
 import { ChatSettingsService } from '../../bot-engine/chat-settings.service';
 import { EngagementService } from './engagement.service';
 import { escapeHtml } from '../../common/utils/telegram-text.util';
@@ -18,18 +17,13 @@ export class QuizzesRuntime extends BotModuleHandler {
   /** Registry key of the module. */
   readonly moduleKey = 'quizzes';
 
-  /** Telegram poll id -> quiz id, scoped per bot (`botId:pollId` keys). */
-  private readonly activePolls = new Map<string, string>();
-
   /**
    * @param {EngagementService} service - Engagement service.
-   * @param {EngineHelpersService} helpers - Shared audience operations.
    * @param {ChatSettingsService} chatSettings - Per-chat config layer.
    * @param {ModuleHandlerRegistry} registry - Handler registry (self sign-up).
    */
   constructor(
     private readonly service: EngagementService,
-    private readonly helpers: EngineHelpersService,
     private readonly chatSettings: ChatSettingsService,
     registry: ModuleHandlerRegistry,
   ) {
@@ -53,7 +47,7 @@ export class QuizzesRuntime extends BotModuleHandler {
     bot.command(String(ctx.config.defaultCommand ?? 'quiz'), async (update, next) => {
       try {
         if (!(await targeted(update.chat.id))) return;
-        const quizzes = this.service.listQuizzes(ctx.botId);
+        const quizzes = await this.service.listQuizzes(ctx.botId);
         if (quizzes.length === 0) {
           await update.reply('No quizzes are configured yet.');
           return;
@@ -64,7 +58,7 @@ export class QuizzesRuntime extends BotModuleHandler {
           correct_option_ids: [quiz.correctOptionId],
           is_anonymous: false,
         });
-        this.activePolls.set(`${ctx.botId}:${sent.poll.id}`, quiz.id);
+        await this.service.trackPoll(ctx.botId, quiz.id, sent.poll.id);
       } finally {
         await next();
       }
@@ -73,10 +67,10 @@ export class QuizzesRuntime extends BotModuleHandler {
     bot.command('scoreboard', async (update, next) => {
       try {
         if (!(await targeted(update.chat.id))) return;
-        const quizzes = this.service.listQuizzes(ctx.botId);
+        const quizzes = await this.service.listQuizzes(ctx.botId);
         const blocks: string[] = [];
         for (const quiz of quizzes) {
-          const scores = this.service.getScoreboard(ctx.botId, quiz.id);
+          const scores = await this.service.getScoreboard(ctx.botId, quiz.id, 10);
           const entries = Object.entries(scores)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 10)
@@ -97,14 +91,8 @@ export class QuizzesRuntime extends BotModuleHandler {
 
     bot.on('poll_answer', async (update, next) => {
       try {
-        const quizId = this.activePolls.get(`${ctx.botId}:${update.pollAnswer.poll_id}`);
-        if (!quizId) return;
-        const quiz = this.service.listQuizzes(ctx.botId).find((entry) => entry.id === quizId);
-        if (!quiz || !update.pollAnswer.user) return;
-        const [chosen] = update.pollAnswer.option_ids;
-        if (chosen === undefined || chosen !== quiz.correctOptionId) return;
-        this.service.recordCorrectAnswer(ctx.botId, quizId, update.pollAnswer.user.id);
-        this.helpers.addPoints(ctx.botId, update.pollAnswer.user.id, quiz.points);
+        const { user, poll_id, option_ids } = update.pollAnswer;
+        if (user) await this.service.recordAnswer(ctx.botId, poll_id, user.id, option_ids);
       } catch (err) {
         this.logger.warn(
           `Quizzes poll_answer error for bot ${ctx.botId}: ${err instanceof Error ? err.message : String(err)}`,

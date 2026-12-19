@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { WebhookOutboxService } from './webhook-outbox.service';
+import {
+  Body,
+  Header,
+  Query,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import { WebhooksService } from './webhooks.service';
 import { CreateWebhookEndpointDto } from './dto/webhooks.dto';
@@ -14,7 +26,10 @@ export class WebhooksController {
   /**
    * @param {WebhooksService} service - Webhooks hub service.
    */
-  constructor(private readonly service: WebhooksService) {}
+  constructor(
+    private readonly service: WebhooksService,
+    private readonly outbox: WebhookOutboxService,
+  ) {}
 
   /**
    * Lists outgoing endpoints.
@@ -32,6 +47,7 @@ export class WebhooksController {
    * @param {CreateWebhookEndpointDto} body - url, secret, events.
    * @returns {object} Created endpoint.
    */
+  @Header('Cache-Control', 'no-store')
   @Post('bots/:botId/webhooks/endpoints')
   create(@Param('botId') botId: string, @Body() body: CreateWebhookEndpointDto) {
     return this.service.create(botId, body as unknown as Record<string, unknown>);
@@ -45,8 +61,7 @@ export class WebhooksController {
    */
   @Delete('bots/:botId/webhooks/endpoints/:id')
   remove(@Param('botId') botId: string, @Param('id') id: string) {
-    this.service.remove(botId, id);
-    return { success: true };
+    return this.service.change(botId, 'endpoints', id);
   }
 
   /**
@@ -55,8 +70,27 @@ export class WebhooksController {
    * @returns {object[]} Delivery entries.
    */
   @Get('bots/:botId/webhooks/log')
-  log(@Param('botId') botId: string) {
-    return this.service.deliveryLog(botId);
+  log(
+    @Param('botId') botId: string,
+    @Query('failed') failed?: string,
+    @Query('page') page?: string,
+  ) {
+    return this.outbox.log(
+      botId,
+      failed === '1',
+      Math.max(0, Math.min(1000000, Math.floor(Number(page) || 0))),
+    );
+  }
+
+  @Post('bots/:botId/webhooks/log/:id/retry')
+  retry(@Param('botId') botId: string, @Param('id') id: string) {
+    return this.outbox.retry(botId, id);
+  }
+
+  @Post('bots/:botId/webhooks/:kind/:id/rotate')
+  @Header('Cache-Control', 'no-store')
+  rotate(@Param('botId') botId: string, @Param('kind') kind: string, @Param('id') id: string) {
+    return this.service.change(botId, kind, id, true);
   }
 
   /**
@@ -75,6 +109,7 @@ export class WebhooksController {
    * @param {Record<string, unknown>} body - targetChatId, template.
    * @returns {object} Created action with its receiver URL.
    */
+  @Header('Cache-Control', 'no-store')
   @Post('bots/:botId/webhooks/inbound')
   createInbound(@Param('botId') botId: string, @Body() body: Record<string, unknown>) {
     return this.service.createInbound(botId, body);
@@ -88,8 +123,7 @@ export class WebhooksController {
    */
   @Delete('bots/:botId/webhooks/inbound/:hookId')
   removeInbound(@Param('botId') botId: string, @Param('hookId') hookId: string) {
-    this.service.removeInbound(botId, hookId);
-    return { success: true };
+    return this.service.change(botId, 'inbound', hookId);
   }
 
   /**
@@ -112,14 +146,15 @@ export class WebhooksController {
     @Req() req: Request,
   ) {
     if (!this.service.inboundRateAllowed(hookId)) {
-      throw new StudioException('HOOK_THROTTLED', 'Too many requests for this hook');
+      throw new StudioException('HOOK_THROTTLED', 'Too many requests for this hook', 429);
     }
     const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
-    const verification = this.service.verifyInboundAction(
+    const verification = await this.service.receive(
       botId,
       hookId,
       rawBody,
       req.headers['x-webhook-signature'] as string | undefined,
+      (req.body ?? {}) as Record<string, unknown>,
     );
     if (verification === 'unknown') {
       throw new StudioException('HOOK_UNKNOWN', 'Unknown hook');
@@ -130,12 +165,6 @@ export class WebhooksController {
         'Missing or invalid X-Webhook-Signature — sign the raw body with the hook secret',
       );
     }
-    const handled = await this.service.handleInbound(
-      botId,
-      hookId,
-      (req.body ?? {}) as Record<string, unknown>,
-    );
-    if (!handled) throw new StudioException('HOOK_UNKNOWN', 'Unknown hook');
     return { success: true };
   }
 }

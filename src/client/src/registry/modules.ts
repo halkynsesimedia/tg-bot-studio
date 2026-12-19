@@ -1199,7 +1199,7 @@ export const MODULES: ModuleEntry[] = [
     key: 'vip-subs',
     name: 'VIP Subscriptions',
     category: 'Automation & Monetization',
-    description: 'Star-priced channel invites with expiry enforcement.',
+    description: 'Star-priced 30-day invites with Telegram membership checks.',
     pageType: 'monetization',
     configFields: [
       {
@@ -1209,24 +1209,23 @@ export const MODULES: ModuleEntry[] = [
         connectionTypes: ['channel'],
         help: 'Private channel the bot administrates; manage the list in Chat Connections',
       },
-      { key: 'subscriptionPeriodDays', label: 'Period (days)', type: 'number' },
       { key: 'starPrice', label: 'Price (Stars)', type: 'number' },
     ],
     docs: {
       overview: [
         'createChatSubscriptionInviteLink generates Star-billed invite links.',
-        'Expired members are removed automatically by the sweep timer.',
+        'Only a Telegram membership with a future subscription expiry counts as active.',
         'Username-only connections cannot host VIP subscriptions — a numeric channel id from Chat Connections is required.',
       ],
       setup: [
         'Create a private channel and add the bot as an administrator.',
-        'Set the channel id, period, and Star price, then grant subscriptions.',
-        'Grant subscriptions from the Monetization tab; the expiry sweeper removes lapsed members every minute.',
+        'Select the channel and enter a price of 1 to 10,000 Stars for 30 days.',
+        'Send the invite and check delivery and membership separately.',
       ],
       troubleshooting: [
         'The channel must allow the bot to manage invite links.',
-        'Removal uses ban + unban, so the member can rejoin after renewing.',
-        'If removal fails, re-check that the bot still has ban rights in the VIP channel.',
+        'If a DM fails, share the invitation privately with the recipient.',
+        'If the bot is offline, check the membership again after reconnecting.',
       ],
     },
   },

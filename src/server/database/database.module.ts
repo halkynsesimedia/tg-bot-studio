@@ -23,6 +23,7 @@ import { FlowModel } from '../modules/flows/flow.model';
 import { HealthModel } from '../modules/health-monitor/health.model';
 import { BotTemplateModel } from '../templates/bot-template.model';
 
+import { DataKeysService } from './data-keys.service';
 import { BackupService } from './backup.service';
 import { BackupController } from './backup.controller';
 import { RetentionService } from './retention.service';
@@ -66,6 +67,7 @@ const MODELS = [
   providers: [
     PrismaService,
     SystemSettingsService,
+    DataKeysService,
     BackupService,
     RetentionService,
     AuditService,
@@ -75,6 +77,7 @@ const MODELS = [
   exports: [
     PrismaService,
     SystemSettingsService,
+    DataKeysService,
     BackupService,
     AuditService,
     LiveEventsService,

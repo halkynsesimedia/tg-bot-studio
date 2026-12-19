@@ -922,14 +922,11 @@
   },
   "vip-subs": {
     "name": "Ücretli kanal üyeliği",
-    "description": "Telegram Yıldızları ile süreli kanal üyeliği sun.",
+    "description": "Telegram üyelik kontrollü, 30 günlük Stars davetleri.",
     "fields": {
       "channelChatId": {
         "label": "VIP kanalı",
         "help": "Botun yönettiği özel kanal; listeyi Sohbet Bağlantıları'nda yönetin"
-      },
-      "subscriptionPeriodDays": {
-        "label": "Süre (gün)"
       },
       "starPrice": {
         "label": "Fiyat (Stars)"
@@ -938,18 +935,18 @@
     "docs": {
       "overview": [
         "createChatSubscriptionInviteLink, Stars faturalı davet bağlantıları üretir.",
-        "Süresi biten üyeler tarama zamanlayıcısı tarafından otomatik çıkarılır.",
+        "Yalnız Telegram’ın abonelik bitiş tarihini gelecekte gösterdiği üyeler aktif sayılır.",
         "Yalnızca @kullanıcı adı olan bağlantılar VIP aboneliği barındıramaz — Chat Connections'tan sayısal kanal id gerekir."
       ],
       "setup": [
         "Özel bir kanal oluşturun ve botu yönetici olarak ekleyin.",
-        "Kanal kimliğini, süreyi ve Stars fiyatını ayarlayın, ardından abonelik tanımlayın.",
-        "Abonelikleri Monetization sekmesinden verin; süre tarayıcısı süresi biten üyeleri her dakika çıkarır."
+        "Kanalı seçip 30 gün için 1 ile 10.000 Stars arasında fiyat gir.",
+        "Davet gönderimini ve üyeliği ayrı ayrı kontrol et."
       ],
       "troubleshooting": [
         "Kanal, botun davet bağlantılarını yönetmesine izin vermelidir.",
-        "Çıkarma ban + unban ile yapılır; üye yeniledikten sonra tekrar katılabilir.",
-        "Çıkarma başarısızsa botun VIP kanalında hâlâ ban yetkisi olduğunu kontrol edin."
+        "Özel mesaj ulaşmazsa daveti alıcıyla özelden paylaş.",
+        "Bot çevrimdışıysa bağlandıktan sonra üyeliği tekrar kontrol et."
       ]
     },
     "searchTerms": "VIP Abonelikler abonelik sat vip"

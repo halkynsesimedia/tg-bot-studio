@@ -142,8 +142,9 @@ export class FileSearchRuntime extends BotModuleHandler {
       chat.id,
       detected.tokens,
       config.matchMode === 'any' ? 'any' : 'all',
+      Number(config.maxResults ?? 5),
     );
-    if (matches.length > 0) {
+    if (matches.shown.length > 0) {
       await this.sendAnswer(ctx, chat, msg.message_id, from, detected.query, matches, config);
       this.service.markAnswered(userKey);
       this.service.markAnswered(chatKey);
@@ -217,9 +218,10 @@ export class FileSearchRuntime extends BotModuleHandler {
             chat.id,
             tokens,
             config.matchMode === 'any' ? 'any' : 'all',
+            Number(config.maxResults ?? 5),
           )
-        : [];
-    if (matches.length > 0) {
+        : { shown: [], total: 0 };
+    if (matches.shown.length > 0) {
       await this.sendAnswer(ctx, chat, msg.message_id, from, query, matches, config);
     } else {
       const lang = await this.i18n.getChatLanguage(ctx.botId, chat.id);
@@ -253,7 +255,7 @@ export class FileSearchRuntime extends BotModuleHandler {
    * @param {number} askMessageId - Message id being replied to.
    * @param {import('grammy/types').User} from - Asking user.
    * @param {string} query - Display query.
-   * @param {import('@prisma/client').GroupFileIndex[]} matches - Full match list.
+   * @param matches - Visible results and total count.
    * @param {Record<string, unknown>} config - Effective chat config.
    * @returns {Promise<void>} Resolves once the answer is out.
    */
@@ -263,17 +265,11 @@ export class FileSearchRuntime extends BotModuleHandler {
     askMessageId: number,
     from: import('grammy/types').User,
     query: string,
-    matches: Array<{
-      messageId: number;
-      fileName: string | null;
-      caption: string | null;
-      kind: string;
-    }>,
+    matches: Awaited<ReturnType<FileSearchService['search']>>,
     config: Record<string, unknown>,
   ): Promise<void> {
     const lang = await this.i18n.getChatLanguage(ctx.botId, chat.id);
-    const maxResults = Math.max(1, Number(config.maxResults ?? 5));
-    const shown = matches.slice(0, maxResults);
+    const { shown, total } = matches;
 
     const lines: string[] = [
       this.i18n.t(lang, 'fileSearch.foundHeader', {
@@ -302,10 +298,8 @@ export class FileSearchRuntime extends BotModuleHandler {
       }
       lines.push(`• ${escapeHtml(label)}`);
     }
-    if (matches.length > shown.length) {
-      lines.push(
-        this.i18n.t(lang, 'fileSearch.moreCount', { count: matches.length - shown.length }),
-      );
+    if (total > shown.length) {
+      lines.push(this.i18n.t(lang, 'fileSearch.moreCount', { count: total - shown.length }));
     }
 
     await ctx.bot.api

@@ -7,6 +7,7 @@ test('group prompts separate project facts, ownership and the current sender pro
   const profileReads: string[] = [];
   const service = new AiAssistantService(
     {
+      knowledgeVersion: async () => null,
       listDocs: async () => [],
       groupProfile: async (_bot: string, _chat: string, user: string) => {
         profileReads.push(user);
@@ -44,7 +45,7 @@ test('group prompts separate project facts, ownership and the current sender pro
 
 test('routes conversation, programming and artwork through the appropriate configured model', async () => {
   const service = new AiAssistantService(
-    { listDocs: async () => [] } as unknown as AiModel,
+    { knowledgeVersion: async () => null, listDocs: async () => [] } as unknown as AiModel,
     {} as never,
     {} as never,
   );
@@ -91,6 +92,7 @@ test('a complete requested HTML game gets a play button even with a FILE header'
 test('uses the selected member, local progress and name even for a fresh-sounding question', async () => {
   const service = new AiAssistantService(
     {
+      knowledgeVersion: async () => null,
       listDocs: async () => [],
       groupProfile: async (_b: string, _c: string, id: string) => {
         expect(id).toBe('18');
