@@ -51,8 +51,8 @@ export function toChatConnectionRow(item: ChatConnection): ChatConnectionRow {
 /** Allowed connection type values. */
 const CHAT_TYPES: readonly string[] = ['channel', 'group', 'supergroup'];
 
-/** Auto-sync interval for discovered chats (30 seconds). */
-const AUTO_SYNC_INTERVAL_MS = 30_000;
+/** Retry interval for manually entered usernames (30 seconds). */
+const RESOLVE_INTERVAL_MS = 30_000;
 
 /** Minimum delay between @username resolution attempts for one chat (10 minutes). */
 const USERNAME_RESOLVE_RETRY_MS = 10 * 60_000;
@@ -85,6 +85,14 @@ function normalizeType(type: unknown): string {
   return CHAT_TYPES.includes(String(type)) ? String(type) : 'group';
 }
 
+function activeFlag(data: Record<string, unknown>, fallback: number): number {
+  const value = data.isActive !== undefined ? data.isActive : data.is_active;
+  if (value === undefined) return fallback;
+  if (value === 1 || value === true) return 1;
+  if (value === 0 || value === false) return 0;
+  throw new BadRequestException('Expected a boolean or numeric active flag');
+}
+
 /**
  * Chat Connections: the shared group/channel address book backing every
  * target-chat dropdown in the studio. Backed by ChatConnectionModel and Prisma.
@@ -108,17 +116,17 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
     private readonly pool: BotPoolService,
   ) {
     this.ticker = setInterval(() => {
-      void this.autoSyncAll().catch((error: Error) =>
-        this.logger.error(`Auto-sync failed: ${error.message}`),
+      void this.resolveAllUsernames().catch((error: Error) =>
+        this.logger.error(`Username resolution failed: ${error.message}`),
       );
-    }, AUTO_SYNC_INTERVAL_MS);
+    }, RESOLVE_INTERVAL_MS);
   }
 
   /**
-   * Runs one auto-sync pass right after boot so the address book is fresh.
+   * Resolves manually entered usernames at startup.
    */
   async onApplicationBootstrap(): Promise<void> {
-    await this.autoSyncAll().catch(() => undefined);
+    await this.resolveAllUsernames().catch(() => undefined);
   }
 
   /**
@@ -129,10 +137,9 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
   }
 
   /**
-   * Lists every connection of a bot, ensuring any discovered groups are synced.
+   * Reading the address book never grants access.
    */
   async list(botId: string): Promise<ChatConnectionRow[]> {
-    await this.syncFromBot(botId, false).catch(() => undefined);
     const list = await this.connectionModel.listConnections(botId);
     return list.map(toChatConnectionRow);
   }
@@ -146,7 +153,7 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
     // Resolve @username refs to numeric ids via the live bot: per-chat module
     // settings only accept numeric ids, so an unresolved ref would stay
     // unconfigurable. Unresolvable refs (bot not in the chat yet) are kept
-    // as-is and retried by the auto-sync pass.
+    // as-is and retried by the username resolver.
     let resolvedInfo: DiscoveredChatInfo | null = null;
     if (chatId.startsWith('@')) {
       resolvedInfo = await this.fetchChatInfo(botId, chatId);
@@ -160,16 +167,7 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
       throw new StudioException('CHAT_ALREADY_CONNECTED', `${chatId} is already connected`);
     }
 
-    const isActive =
-      data.isActive !== undefined
-        ? data.isActive === false || data.isActive === 0
-          ? 0
-          : 1
-        : data.is_active !== undefined
-          ? data.is_active === false || data.is_active === 0
-            ? 0
-            : 1
-          : 1;
+    const isActive = activeFlag(data, 1);
 
     const row = await this.connectionModel.createConnection({
       botId,
@@ -181,30 +179,6 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
         : (resolvedInfo?.username ?? (chatId.startsWith('@') ? chatId.slice(1) : null)),
       isActive,
     });
-
-    if (/^-?\d+$/.test(chatId)) {
-      try {
-        await this.prisma.botGroup.upsert({
-          where: { botId_chatId: { botId, chatId: BigInt(chatId) } },
-          create: {
-            botId,
-            chatId: BigInt(chatId),
-            title,
-            type,
-            memberCount: 0,
-            isActive,
-            createdAt: new Date().toISOString(),
-          },
-          update: {
-            title,
-            type,
-            isActive,
-          },
-        });
-      } catch {
-        // Ignore
-      }
-    }
 
     return toChatConnectionRow(row);
   }
@@ -222,7 +196,7 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
     let chatId = rawChatId === undefined ? existing.chatId : normalizeChatId(rawChatId);
     if (chatId !== existing.chatId && chatId.startsWith('@')) {
       // Same numeric-id requirement as create: resolve when the live bot
-      // knows the chat, otherwise keep the ref for the auto-sync retry.
+      // knows the chat, otherwise keep the ref for the username resolver.
       const info = await this.fetchChatInfo(botId, chatId);
       if (info?.id) chatId = info.id;
     }
@@ -241,16 +215,7 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
           : null
         : existing.username;
 
-    const isActive =
-      data.isActive !== undefined
-        ? data.isActive
-          ? 1
-          : 0
-        : data.is_active !== undefined
-          ? data.is_active
-            ? 1
-            : 0
-          : existing.isActive;
+    const isActive = activeFlag(data, existing.isActive);
 
     const targetType = data.type === undefined ? existing.type : normalizeType(data.type);
     const targetTitle =
@@ -264,22 +229,6 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
       isActive,
     });
 
-    const idsToSync = new Set([chatId, existing.chatId].filter((cid) => /^-?\d+$/.test(cid)));
-    for (const cid of idsToSync) {
-      try {
-        await this.prisma.botGroup.updateMany({
-          where: { botId, chatId: BigInt(cid) },
-          data: {
-            type: targetType,
-            title: targetTitle,
-            isActive,
-          },
-        });
-      } catch {
-        // Ignore if not present in bot_groups
-      }
-    }
-
     return toChatConnectionRow(row);
   }
 
@@ -287,101 +236,49 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
    * Deletes a connection.
    */
   async remove(botId: string, id: string): Promise<void> {
-    const existing = await this.getOrFail(botId, id);
+    await this.getOrFail(botId, id);
     await this.connectionModel.deleteConnection(id);
-    if (/^-?\d+$/.test(existing.chatId)) {
-      try {
-        await this.prisma.botGroup.deleteMany({
-          where: { botId, chatId: BigInt(existing.chatId) },
-        });
-      } catch {
-        // Ignore
-      }
+  }
+
+  discoveries(botId: string) {
+    return this.connectionModel.discoveries(botId);
+  }
+
+  review(botId: string, chatId: string, approve: unknown) {
+    if (
+      !/^-[1-9]\d{0,18}$/.test(chatId) ||
+      BigInt(chatId) < -(2n ** 63n) ||
+      typeof approve !== 'boolean'
+    ) {
+      throw new BadRequestException('Expected a numeric group id and a boolean approval decision');
     }
+    return this.connectionModel.review(botId, chatId, approve);
   }
 
-  /**
-   * Reads the per-bot auto-sync flag from the connections module config.
-   */
-  private async autoSyncEnabled(botId: string): Promise<boolean> {
-    const row = await this.prisma.botModule.findUnique({
-      where: {
-        botId_moduleKey: { botId, moduleKey: 'connections' },
-      },
-    });
-    if (!row?.configJson) return true;
-    const config = JSON.parse(row.configJson) as Record<string, unknown>;
-    return config.autoSync !== false;
+  /** Refreshing the picker or dashboard must not approve pending discoveries. */
+  async syncFromBot(botId: string): Promise<{ synced: number }> {
+    await this.resolveUsernameConnections(botId);
+    const rows = await this.connectionModel.discoveries(botId);
+    return { synced: rows.filter((row) => !row.rejected).length };
   }
 
-  /**
-   * Imports discovered chats for every bot whose auto-sync stays enabled.
-   */
-  private async autoSyncAll(): Promise<void> {
+  private async resolveAllUsernames(): Promise<void> {
     if (this.isRunning) return;
     this.isRunning = true;
     try {
-      const bots = await this.prisma.bot.findMany({ select: { id: true } });
-      for (const bot of bots) {
-        if (!(await this.autoSyncEnabled(bot.id))) continue;
-        await this.syncFromBot(bot.id, true).catch((error: Error) =>
-          this.logger.warn(`Auto-sync skipped for bot ${bot.id}: ${error.message}`),
+      const bots = await this.prisma.chatConnection.findMany({
+        where: { chatId: { startsWith: '@' } },
+        select: { botId: true },
+        distinct: ['botId'],
+      });
+      for (const { botId } of bots) {
+        await this.resolveUsernameConnections(botId).catch((error: Error) =>
+          this.logger.warn(`Username resolution skipped for bot ${botId}: ${error.message}`),
         );
       }
     } finally {
       this.isRunning = false;
     }
-  }
-
-  /**
-   * Imports every chat the bot runtime auto-discovered into the connection list.
-   */
-  async syncFromBot(botId: string, enrich = false): Promise<{ synced: number }> {
-    const groups = await this.prisma.botGroup.findMany({
-      where: { botId },
-      orderBy: [{ isActive: 'desc' }, { title: 'asc' }],
-    });
-    for (const group of groups) {
-      const chatId = group.chatId.toString();
-      const known = await this.connectionModel.findConnectionByChatId(botId, chatId);
-      let title = group.title;
-      let type = normalizeType(group.type);
-      let username: string | null = null;
-      if (!known && enrich) {
-        const info = await this.fetchChatInfo(botId, chatId);
-        if (info) {
-          title = info.title || title;
-          type = normalizeType(info.type ?? type);
-          username = info.username ?? null;
-        }
-      }
-
-      if (known) {
-        // Chat is already connected; preserve user-configured type, title, and isActive.
-        // Enrich username only if missing.
-        if (enrich && !known.username && username) {
-          await this.prisma.chatConnection.update({
-            where: { id: known.id },
-            data: { username },
-          });
-        }
-        continue;
-      }
-
-      await this.connectionModel.addDiscoveredConnection({
-        botId,
-        chatId,
-        title,
-        type,
-        username,
-        isActive: group.isActive ? 1 : 0,
-      });
-    }
-
-    if (enrich) {
-      await this.resolveUsernameConnections(botId);
-    }
-    return { synced: groups.length };
   }
 
   /**
@@ -391,7 +288,9 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
    * throttled per chat ref; a numeric twin row absorbs the duplicate.
    */
   private async resolveUsernameConnections(botId: string): Promise<void> {
-    const rows = await this.prisma.chatConnection.findMany({ where: { botId } });
+    const rows = await this.prisma.chatConnection.findMany({
+      where: { botId, chatId: { startsWith: '@' } },
+    });
     for (const row of rows) {
       if (!row.chatId.startsWith('@')) continue;
       const attemptKey = `${botId}:${row.chatId}`;
@@ -404,12 +303,25 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
       try {
         const twin = await this.connectionModel.findConnectionByChatId(botId, info.id);
         if (twin && twin.id !== row.id) {
-          await this.connectionModel.deleteConnection(row.id);
-        } else {
-          await this.connectionModel.updateConnection(row.id, {
-            chatId: info.id,
-            username: row.username ?? info.username ?? null,
+          await this.prisma.chatConnection.deleteMany({
+            where: { botId, id: row.id, chatId: row.chatId },
           });
+        } else {
+          // A delayed lookup must not override a pending or rejected discovery,
+          // or move a connection the operator has since edited to another chat.
+          const chatId = info.id;
+          const resolved = await this.prisma.$transaction(async (tx) => {
+            const discovery = await tx.botGroup.findUnique({
+              where: { botId_chatId: { botId, chatId: BigInt(chatId) } },
+            });
+            if (discovery) return false;
+            await tx.chatConnection.updateMany({
+              where: { botId, id: row.id, chatId: row.chatId },
+              data: { chatId, username: row.username ?? info.username ?? null },
+            });
+            return true;
+          });
+          if (!resolved) continue;
         }
         this.usernameAttempts.delete(attemptKey);
       } catch (error) {

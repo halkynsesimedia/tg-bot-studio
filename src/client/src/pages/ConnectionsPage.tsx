@@ -76,10 +76,191 @@ function typeLabel(type: string, t: TFunction): string {
   return t('connections.typeGroup');
 }
 
+interface Discovery {
+  chatId: string;
+  title: string;
+  type: string;
+  rejected: boolean;
+}
+
+function ChatApprovals({ botId }: { botId: string }) {
+  const { t } = useTranslation();
+  const { connections, refresh } = useConnections();
+  const [preference, setPreference] = useState<{ isEnabled: boolean; autoApprove: boolean } | null>(
+    null,
+  );
+  const [rows, setRows] = useState<Discovery[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    apiFetch<Array<{ key: string; isEnabled: boolean; config: Record<string, unknown> }>>(
+      `/api/bots/${botId}/modules`,
+      { signal: abort.signal },
+    )
+      .then((modules) => {
+        const found = modules.find((entry) => entry.key === 'connections');
+        if (!abort.signal.aborted)
+          setPreference({
+            isEnabled: found?.isEnabled ?? false,
+            autoApprove: found?.config.autoApprove === true,
+          });
+      })
+      .catch((err: Error) => {
+        if (!abort.signal.aborted) setError(localizedErrorMessage(err));
+      });
+    return () => abort.abort();
+  }, [botId]);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    async function load() {
+      try {
+        const result = await apiFetch<Discovery[]>(`/api/bots/${botId}/connections/discoveries`, {
+          signal: abort.signal,
+        });
+        if (!abort.signal.aborted) {
+          setRows(result);
+          setFailed(false);
+        }
+      } catch {
+        if (!abort.signal.aborted) setFailed(true);
+      }
+    }
+    void load();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30000);
+    return () => {
+      abort.abort();
+      window.clearInterval(timer);
+    };
+  }, [botId, connections]);
+
+  async function toggle(autoApprove: boolean) {
+    if (!preference || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/bots/${botId}/modules/connections`, {
+        method: 'PUT',
+        body: JSON.stringify({ isEnabled: preference.isEnabled, config: { autoApprove } }),
+      });
+      setPreference({ ...preference, autoApprove });
+    } catch (err) {
+      setError(localizedErrorMessage(err as Error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function review(chatId: string, approve: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/bots/${botId}/connections/discoveries/${chatId}`, {
+        method: 'POST',
+        body: JSON.stringify({ approve }),
+      });
+      setRows((current) =>
+        approve
+          ? current.filter((row) => row.chatId !== chatId)
+          : current.map((row) => (row.chatId === chatId ? { ...row, rejected: true } : row)),
+      );
+    } catch (err) {
+      setError(localizedErrorMessage(err as Error));
+    } finally {
+      await refresh(botId);
+      setBusy(false);
+    }
+  }
+
+  const pending = rows.filter((row) => !row.rejected);
+  const rejected = rows.filter((row) => row.rejected);
+  function renderRow(row: Discovery) {
+    return (
+      <Stack
+        key={row.chatId}
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1}
+        sx={{ py: 1.5, borderTop: 1, borderColor: 'divider', alignItems: { sm: 'center' } }}
+      >
+        <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+          <Typography variant="subtitle2" dir="auto">
+            {row.title}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {typeLabel(row.type, t)} · {row.chatId}
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={1}>
+          {!row.rejected && (
+            <Button
+              size="small"
+              color="error"
+              disabled={busy}
+              onClick={() => void review(row.chatId, false)}
+            >
+              {t('connections.reject')}
+            </Button>
+          )}
+          <Button
+            size="small"
+            variant={row.rejected ? 'outlined' : 'contained'}
+            disabled={busy}
+            onClick={() => void review(row.chatId, true)}
+          >
+            {t('connections.approve')}
+          </Button>
+        </Stack>
+      </Stack>
+    );
+  }
+
+  return (
+    <Card sx={{ p: 2, mb: 2 }}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 1 }}>
+        <Box sx={{ flex: 1 }}>
+          <Typography variant="subtitle1">{t('connections.autoApprove')}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {t('connections.approvalHint')}
+          </Typography>
+        </Box>
+        <Switch
+          checked={preference?.autoApprove ?? false}
+          disabled={!preference || busy}
+          onChange={(event) => void toggle(event.target.checked)}
+          slotProps={{ input: { 'aria-label': t('connections.autoApprove') } }}
+        />
+      </Stack>
+      {error && <Alert severity="error">{error}</Alert>}
+      {failed && <Alert severity="error">{t('ux.groupsFailed')}</Alert>}
+      {pending.length > 0 && (
+        <Typography variant="subtitle2" color="warning.main" sx={{ py: 1 }}>
+          {t('connections.pending')} ({pending.length})
+        </Typography>
+      )}
+      {pending.map(renderRow)}
+      {rejected.length > 0 && (
+        <Box
+          component="details"
+          sx={{ mt: 1, '& summary': { cursor: 'pointer', color: 'text.secondary' } }}
+        >
+          <summary>
+            {t('connections.rejected')} ({rejected.length})
+          </summary>
+          {rejected.map(renderRow)}
+        </Box>
+      )}
+    </Card>
+  );
+}
+
 /**
- * Chat Connections page: the shared group/channel address book. Connections
- * added here power every target-chat dropdown across the studio; the Sync
- * action imports chats the bot runtime already discovered.
+ * Chat Connections page: approved targets and discoveries awaiting review.
  * @param {object} props - Component props.
  * @param {number} props.botId - Active bot id.
  * @param {ModuleEntry} props.module - Connections catalog entry.
@@ -124,9 +305,6 @@ export default function ConnectionsPage({
   const [deleting, setDeleting] = useState<ChatConnection | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const [autoSync, setAutoSync] = useState(true);
-  const [moduleEnabled, setModuleEnabled] = useState(false);
-  const [moduleConfig, setModuleConfig] = useState<Record<string, unknown>>({});
   const theme = useTheme();
   const [mobileActions, setMobileActions] = useState<{
     anchor: HTMLElement;
@@ -135,35 +313,8 @@ export default function ConnectionsPage({
   const compactDialogs = useMediaQuery(theme.breakpoints.down('sm'));
 
   useEffect(() => {
-    apiFetch<Array<{ key: string; isEnabled: boolean; config: Record<string, unknown> }>>(
-      `/api/bots/${botId}/modules`,
-    )
-      .then((modules) => {
-        const found = modules.find((entry) => entry.key === 'connections');
-        setModuleEnabled(found?.isEnabled ?? false);
-        setModuleConfig(found?.config ?? {});
-        if (found && found.config.autoSync !== undefined) {
-          setAutoSync(Boolean(found.config.autoSync));
-        }
-      })
-      .catch(() => undefined);
+    void refresh(botId);
   }, [botId, refresh]);
-
-  /**
-   * Persists the auto-sync preference in the connections module config.
-   * @param {boolean} next - Next auto-sync state.
-   * @returns {void}
-   */
-  function toggleAutoSync(next: boolean): void {
-    setAutoSync(next);
-    apiFetch(`/api/bots/${botId}/modules/connections`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        isEnabled: moduleEnabled,
-        config: { ...moduleConfig, autoSync: next },
-      }),
-    }).catch((err: Error) => setError(localizedErrorMessage(err)));
-  }
 
   /**
    * Opens the create dialog.
@@ -228,7 +379,7 @@ export default function ConnectionsPage({
   }
 
   /**
-   * Imports chats the bot runtime auto-discovered.
+   * Refreshes the list without approving any chats.
    * @returns {void}
    */
   function sync(): void {
@@ -278,43 +429,9 @@ export default function ConnectionsPage({
         onDocs={() => openDocs(module)}
         actions={
           tab === 'chats' ? (
-            <Stack
-              direction="row"
-              spacing={1}
-              sx={{
-                alignItems: 'center',
-              }}
-            >
-              <Tooltip title={t('connections.autoSyncTooltip')}>
-                <Stack
-                  direction="row"
-                  spacing={0.5}
-                  sx={{
-                    alignItems: 'center',
-                  }}
-                >
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: 'text.secondary',
-                    }}
-                  >
-                    {t('connections.autoSync')}
-                  </Typography>
-                  <Switch
-                    size="small"
-                    checked={autoSync}
-                    onChange={(event) => toggleAutoSync(event.target.checked)}
-                    slotProps={{
-                      input: { 'aria-label': t('connections.autoSyncAria') },
-                    }}
-                  />
-                </Stack>
-              </Tooltip>
-              <Button variant="contained" startIcon={<SyncIcon />} onClick={sync}>
-                {t('guide.findGroups')}
-              </Button>
-            </Stack>
+            <Button variant="contained" startIcon={<SyncIcon />} onClick={sync}>
+              {t('guide.findGroups')}
+            </Button>
           ) : undefined
         }
       />
@@ -370,6 +487,8 @@ export default function ConnectionsPage({
       </Tabs>
 
       {tab === 'scan-accounts' && <ScanAccountsSection botId={botId} />}
+
+      {tab === 'chats' && <ChatApprovals key={botId} botId={botId} />}
 
       {tab === 'chats' && (
         <Card>

@@ -16,6 +16,21 @@ export class ConnectionsController {
     private readonly profiles: ConnectionProfileService,
   ) {}
 
+  @Get('discoveries')
+  @Header('Cache-Control', 'private, no-store')
+  discoveries(@Param('botId') botId: string) {
+    return this.service.discoveries(botId);
+  }
+
+  @Post('discoveries/:chatId')
+  review(
+    @Param('botId') botId: string,
+    @Param('chatId') chatId: string,
+    @Body('approve') approve: unknown,
+  ) {
+    return this.service.review(botId, chatId, approve);
+  }
+
   @Get(':id/profile')
   @Header('Cache-Control', 'private, no-store')
   async profile(@Param('botId') botId: string, @Param('id') id: string) {
@@ -44,13 +59,13 @@ export class ConnectionsController {
   }
 
   /**
-   * Imports chats the bot runtime already discovered.
+   * Refreshes manually supplied references and counts pending discoveries.
    * @param {number} botId - Owning bot id.
-   * @returns {Promise<{synced: number}>} Number of chats processed.
+   * @returns {Promise<{synced: number}>} Number of chats waiting for review.
    */
   @Post('sync')
   sync(@Param('botId') botId: string) {
-    return this.service.syncFromBot(botId, true);
+    return this.service.syncFromBot(botId);
   }
 
   /**

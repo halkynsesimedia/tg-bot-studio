@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
-import type { BotGroup, ChatConnection } from '@prisma/client';
+import { safeJsonObjectParse } from '../../common/utils/json.util';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import type { ChatConnection } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { BotGroupEntity } from './chat-connection.entity';
 
@@ -72,23 +72,6 @@ export class ChatConnectionModel {
     });
   }
 
-  /** Discovery and manual sync may observe the same Telegram update concurrently. */
-  async addDiscoveredConnection(data: {
-    botId: string;
-    chatId: string;
-    title: string;
-    type: string;
-    username?: string | null;
-    isActive?: number;
-  }): Promise<void> {
-    await this.prisma.$executeRaw`
-      INSERT INTO chat_connections (id, bot_id, chat_id, title, type, username, is_active, created_at)
-      VALUES (${randomUUID()}, ${data.botId}, ${data.chatId}, ${data.title}, ${data.type},
-              ${data.username ?? null}, ${data.isActive ?? 1}, ${new Date().toISOString()})
-      ON CONFLICT(bot_id, chat_id) DO NOTHING
-    `;
-  }
-
   /**
    * Updates a chat connection.
    */
@@ -114,12 +97,24 @@ export class ChatConnectionModel {
     });
   }
 
-  /**
-   * Deletes a chat connection.
-   */
+  /** Remember removals so that even auto-approval cannot undo them. */
   async deleteConnection(id: string): Promise<void> {
-    await this.prisma.chatConnection.delete({
-      where: { id },
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.chatConnection.delete({ where: { id } });
+      if (!/^-\d+$/.test(row.chatId) || BigInt(row.chatId) < -(2n ** 63n)) return;
+      const key = { botId: row.botId, chatId: BigInt(row.chatId) };
+      await tx.botGroup.upsert({
+        where: { botId_chatId: key },
+        create: {
+          ...key,
+          title: row.title,
+          type: row.type,
+          isActive: 0,
+          rejected: true,
+          createdAt: new Date().toISOString(),
+        },
+        update: { rejected: true },
+      });
     });
   }
 
@@ -132,69 +127,120 @@ export class ChatConnectionModel {
     });
   }
 
-  /**
-   * Lists discovered bot groups for a bot.
-   */
+  /** Only approved destinations belong in the moderation picker. */
   async listGroups(botId: string): Promise<BotGroupEntity[]> {
-    const rows = await this.prisma.botGroup.findMany({
-      where: { botId },
-      orderBy: [{ isActive: 'desc' }, { title: 'asc' }],
+    const rows = await this.prisma.chatConnection.findMany({
+      where: { botId, isActive: 1 },
+      orderBy: { title: 'asc' },
     });
-    return rows.map((r) => ({
-      chat_id: Number(r.chatId),
-      title: r.title,
-      type: r.type,
-      is_active: r.isActive,
-    }));
+    return rows
+      .filter((row) => /^-\d+$/.test(row.chatId))
+      .map((row) => ({
+        chat_id: Number(row.chatId),
+        title: row.title,
+        type: row.type,
+        is_active: row.isActive,
+      }));
   }
 
-  /**
-   * Upserts a discovered bot group and mirrors it to ChatConnection.
-   */
-  async upsertGroup(data: {
+  /** A BotGroup records discovery. Only an active ChatConnection authorizes work. */
+  async observeChat(data: {
     botId: string;
-    chatId: number | bigint | string;
+    chatId: string;
     title: string;
     type: string;
-    username?: string | null;
-    isActive?: number;
-  }): Promise<BotGroup> {
-    const chatId = BigInt(data.chatId);
-    const chatIdStr = data.chatId.toString();
-
-    // Check if connection already exists in chatConnection to preserve user customization
-    const existingConn = await this.prisma.chatConnection.findUnique({
-      where: {
-        botId_chatId: { botId: data.botId, chatId: chatIdStr },
-      },
-    });
-
-    const effectiveTitle = existingConn ? existingConn.title : data.title;
-    const effectiveType = existingConn ? existingConn.type : data.type;
-
-    const group = await this.prisma.botGroup.upsert({
-      where: {
-        botId_chatId: { botId: data.botId, chatId },
-      },
-      create: {
-        botId: data.botId,
-        chatId,
-        title: effectiveTitle,
-        type: effectiveType,
-        memberCount: 0,
-        isActive: data.isActive ?? 1,
-        createdAt: new Date().toISOString(),
-      },
-      update: {
-        title: effectiveTitle,
-        type: effectiveType,
-        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-      },
-    });
-
-    if (!existingConn) {
-      await this.addDiscoveredConnection({ ...data, chatId: chatIdStr });
+    username?: string;
+    member?: boolean;
+  }): Promise<boolean> {
+    const { botId, chatId, title, type, member } = data;
+    const key = { botId, chatId: BigInt(chatId) };
+    const connection = await this.findConnectionByChatId(botId, chatId);
+    if (connection && member === undefined) return connection.isActive === 1;
+    const group = await this.prisma.botGroup.findUnique({ where: { botId_chatId: key } });
+    const isActive = member === false ? 0 : 1;
+    if (group) {
+      if (
+        group.isActive !== isActive ||
+        (member !== undefined && (group.title !== title || group.type !== type))
+      ) {
+        await this.prisma.botGroup.updateMany({ where: key, data: { isActive, title, type } });
+      }
+      return member !== false && connection?.isActive === 1;
     }
-    return group;
+
+    // Only the first successful insert can auto-approve. Repeated updates, a restart
+    // or switching the preference on must never promote pending or rejected chats.
+    return this.prisma.$transaction(async (tx) => {
+      const createdAt = new Date().toISOString();
+      const inserted = await tx.$executeRaw`
+        INSERT INTO bot_groups (bot_id, chat_id, title, type, member_count, is_active, created_at)
+        VALUES (${botId}, ${key.chatId}, ${title}, ${type}, 0, ${isActive}, ${createdAt})
+        ON CONFLICT(bot_id, chat_id) DO NOTHING
+      `;
+      if (!isActive) return false;
+      const where = { botId_chatId: { botId, chatId } };
+      const existing = await tx.chatConnection.findUnique({ where });
+      if (existing || !inserted) return existing?.isActive === 1;
+      const config = await tx.botModule.findUnique({
+        where: { botId_moduleKey: { botId, moduleKey: 'connections' } },
+      });
+      // The former autoSync default was true, and did not grant runtime access.
+      if (safeJsonObjectParse(config?.configJson).autoApprove !== true) return false;
+      await tx.chatConnection.create({
+        data: { botId, chatId, title, type, username: data.username, isActive: 1, createdAt },
+      });
+      return true;
+    });
+  }
+
+  async discoveries(botId: string) {
+    const [groups, connected] = await Promise.all([
+      this.prisma.botGroup.findMany({
+        where: {
+          botId,
+          isActive: 1,
+          chatId: { lt: 0n },
+          type: { in: ['group', 'supergroup', 'channel'] },
+        },
+        orderBy: [{ rejected: 'asc' }, { createdAt: 'desc' }],
+      }),
+      this.prisma.chatConnection.findMany({ where: { botId }, select: { chatId: true } }),
+    ]);
+    const ids = new Set(connected.map((row) => row.chatId));
+    return groups
+      .filter((row) => !ids.has(String(row.chatId)))
+      .map((row) => ({
+        chatId: String(row.chatId),
+        title: row.title,
+        type: row.type,
+        rejected: row.rejected,
+      }));
+  }
+
+  async review(botId: string, chatId: string, approve: boolean) {
+    return this.prisma.$transaction(async (tx) => {
+      const key = { botId, chatId: BigInt(chatId) };
+      const group = await tx.botGroup.findUnique({ where: { botId_chatId: key } });
+      if (!group?.isActive || !['group', 'supergroup', 'channel'].includes(group.type)) {
+        throw new NotFoundException('Chat no longer available');
+      }
+      if (await tx.chatConnection.findUnique({ where: { botId_chatId: { botId, chatId } } })) {
+        throw new ConflictException('Chat already connected');
+      }
+      await tx.botGroup.update({ where: { botId_chatId: key }, data: { rejected: !approve } });
+      if (approve) {
+        await tx.chatConnection.create({
+          data: {
+            botId,
+            chatId,
+            title: group.title,
+            type: group.type,
+            isActive: 1,
+            createdAt: new Date().toISOString(),
+          },
+        });
+      }
+      return { approved: approve };
+    });
   }
 }

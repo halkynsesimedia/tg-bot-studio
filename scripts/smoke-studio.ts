@@ -30,6 +30,7 @@ const env = {
   ADMIN_MASTER_KEY: key,
   JWT_SECRET: randomBytes(48).toString('hex'),
   APP_URL: origin,
+  TELEGRAM_BOT_API_ROOT: origin,
   LISTEN_HOST: host,
   PORT: String(port),
 };
@@ -51,6 +52,7 @@ try {
   const sql = new Database(dbPath);
   try {
     sql.exec(`INSERT INTO bots(id,name,token,is_active) VALUES ('smoke','Smoke Studio','fixture-offline',0);
+    INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('smoke',-10042,'Reading Club','supergroup');
     INSERT INTO bot_modules(bot_id,module_key,is_enabled,config_json) VALUES ('smoke','webhooks',1,'{}'),('smoke','broadcast',1,'{}');
     INSERT INTO mini_apps(id,bot_id,name,slug,title,template_type,config_json) VALUES
       ('help','smoke','Help QA','help','Support QA','support','{}'),
@@ -109,6 +111,9 @@ try {
   await ctx.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
+    if (url.pathname.endsWith('/avatar')) return route.fulfill({ status: 404, body: '' });
+    if (url.pathname.startsWith(root + '/connections/') && url.pathname.endsWith('/profile'))
+      return route.fulfill({ json: { success: true, data: { profile: null } } });
     if (url.pathname === '/api/updates')
       return route.fulfill({
         json: { success: true, data: { status: 'current', currentVersion: '1.0.6' } },
@@ -323,6 +328,25 @@ try {
   assert.equal(await page.locator('html').getAttribute('lang'), 'tr');
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2))
     throw new Error('Mobile overflow');
+  phase = 'mobile chat approval';
+  await page.goto(origin + '/bots/smoke/m/connections', { waitUntil: 'domcontentloaded' });
+  const autoApprove = page.getByLabel(tr.connections.autoApprove);
+  await page.getByText(tr.connections.pending, { exact: false }).waitFor();
+  assert.equal(await autoApprove.isChecked(), false);
+  await page.getByRole('button', { name: tr.connections.reject, exact: true }).click();
+  await page.locator('summary').filter({ hasText: tr.connections.rejected }).click();
+  assert.deepEqual((await (await ctx.request.get(origin + root + '/connections')).json()).data, []);
+  await page.getByRole('button', { name: tr.connections.approve, exact: true }).click();
+  await page.locator('table').getByText('Reading Club', { exact: true }).first().waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+  const saved = page.waitForResponse(
+    (r) => r.url() === origin + root + '/modules/connections' && r.request().method() === 'PUT',
+  );
+  await autoApprove.click();
+  assert.ok((await saved).ok());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('switch', { name: tr.connections.autoApprove, checked: true }).waitFor();
+
   phase = 'encrypted backup';
   const backup = await ctx.request.post(origin + '/api/backup');
   assert.ok(backup.ok(), 'Backup returned HTTP ' + backup.status());
@@ -334,7 +358,7 @@ try {
   assert.ok(bytes.length > 1000 && !bytes.includes(Buffer.from('SQLite format 3')));
   assert.equal(issues.length, 0, issues.join(', '));
   console.log(
-    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, Turkish mobile layout and encrypted download.',
+    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, Turkish mobile layout, chat approval and encrypted download.',
   );
 } catch (error) {
   // Never echo generated keys, API bodies or DOM text.

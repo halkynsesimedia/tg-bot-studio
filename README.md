@@ -172,7 +172,9 @@ Every module ships with an integrated Documentation & Setup Guide dialog (Overvi
 
 ### Chat Connections
 
-Register groups and channels once in the Connections module; every target-chat field across the studio (Scheduler, Support Desk, Giveaways, VIP Subscriptions, Paid Media, Webhooks) becomes a dropdown powered by that shared list. Chats the bot is added to are learned automatically — the engine records every group/channel the bot operates in and a 30-second auto-sync imports them into the address book (titles and usernames enriched via `getChat`), so the Connections list stays current without any manual action. Auto-sync can be turned off per bot from the Connections page, and numeric ids (`-100…`) as well as public `@usernames` are supported. Modules without any matching connection show an inline notice linking straight to the Connections page while still allowing manual id entry.
+New groups, supergroups and channels appear under **Awaiting approval** in Chat Connections. Check the Telegram chat ID before approving. Until approved, the bot ignores updates from that chat and blocks outgoing actions, including scheduled sends. Refreshing the list never approves a chat. Rejected chats can be approved later, and active connections can be disabled or re-enabled at any time. Adding a connection manually also grants access once its numeric ID is known.
+
+**Automatically approve new groups and channels** is off by default for each bot. Turning it on only affects future discoveries. Existing connections keep their active or disabled state on upgrade. The old auto-sync preference does not grant automatic approval. Private conversations are unaffected by the approval check.
 
 ### Group File Search
 

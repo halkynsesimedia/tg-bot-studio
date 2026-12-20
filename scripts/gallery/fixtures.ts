@@ -249,6 +249,9 @@ const routes: Record<string, unknown> = {
   '/bots': bots,
   '/modules': modules,
   '/connections': connections,
+  '/connections/discoveries': [
+    { chatId: '-100100003', title: 'Workshop Reading Club', type: 'supergroup', rejected: false },
+  ],
   '/settings': { timezone: 'UTC' },
   '/mini-apps': apps,
   '/templates': [

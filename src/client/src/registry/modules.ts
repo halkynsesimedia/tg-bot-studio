@@ -176,20 +176,20 @@ export const MODULES: ModuleEntry[] = [
     docs: {
       overview: [
         'Register each group, supergroup, and channel the bot operates in once — every target-chat field in the studio then offers them as a dropdown.',
-        'Chats the bot is added to are discovered automatically; Sync imports them with their titles and types.',
+        'By default, the bot waits for approval before working in a new chat. Automatic approval only applies to chats discovered after you enable it.',
         'Connections accept numeric ids (-100…) or public @usernames, and can be deactivated without deletion.',
         'Every chat-targeting module (scheduler, broadcast, giveaways, VIP subscriptions, paid media, webhooks) picks its targets from this list — keeping it current keeps every picker accurate.',
       ],
       setup: [
         'Add the bot to the target group or channel as an administrator (posting rights are enough for channels).',
-        'Press Sync to import chats the bot already discovered, or add entries manually with their chat id or @username.',
+        'Add the bot to a group or channel in Telegram. Select Find my groups, check the chat ID and approve the connection.',
         'Reference the same list from the Scheduler, Support Desk, Giveaways, VIP Subscriptions, Paid Media, and Webhooks modules.',
         'Forum-enabled supergroups additionally unlock the Support Desk and Topics modules.',
       ],
       troubleshooting: [
         'A numeric chat id is required for private chats; @usernames only work for public channels and groups.',
         'Sync only knows chats where the bot received at least one update (my_chat_member events).',
-        'Removing a connection never kicks the bot; it only removes the studio-side shortcut.',
+        'Disabling or deleting a connection stops the bot in that chat without removing it from Telegram.',
         'Discovery needs the bot to receive at least one update from a chat; channels need posting rights, groups only membership.',
       ],
     },

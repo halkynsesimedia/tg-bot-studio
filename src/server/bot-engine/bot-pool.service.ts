@@ -1,3 +1,4 @@
+import { attachChatApproval } from './chat-approval';
 import { CaptchaRuntime } from '../modules/moderation/captcha.runtime';
 import { replyInCommandThread } from './reply-in-command-thread';
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
@@ -81,7 +82,6 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
   private readonly logger = new Logger(BotPoolService.name);
   private readonly runtimes = new Map<string, BotRuntime>();
   private readonly volume = new Map<string, number>();
-  private readonly discoveredChats = new Set<string>();
   private readonly volumeFlushTimer: ReturnType<typeof setInterval>;
   private flushingVolume = false;
 
@@ -156,6 +156,12 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
     return 'unknown';
   }
 
+  private createRuntimeBot(row: BotRow): Bot {
+    const bot = createTelegramBot(row.token);
+    attachChatApproval(bot, row.id, this.chatConnectionModel);
+    return bot;
+  }
+
   /**
    * Builds and launches a bot instance with engine + module middleware.
    * @param {BotRow} row - Database row of the bot.
@@ -170,7 +176,7 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
       // concurrent getUpdates for the same token — that race used to burn a
       // retry attempt on an avoidable 409 Conflict.
       await this.stopExisting(row.id);
-      const bot = createTelegramBot(row.token);
+      const bot = this.createRuntimeBot(row);
       // A lost response to a send may mean the message already arrived.
       // Limit automatic replays of non-idempotent calls to Telegram's explicit retry_after.
       const polling = autoRetry();
@@ -258,7 +264,7 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
   private handleBotCrash(row: BotRow, error: Error): void {
     const reason = this.parseErrorReason(error.message);
     const runtime = this.runtimes.get(row.id) ?? {
-      bot: createTelegramBot(row.token),
+      bot: this.createRuntimeBot(row),
       status: 'failed' as const,
       retryCount: 0,
     };
@@ -336,7 +342,7 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
 
   /**
    * Attaches engine-level middleware: audience upsert, volume counting,
-   * group bookkeeping, and blocked-user filtering for private chats.
+   * admin cache invalidation, and blocked-user filtering for private chats.
    * @param {Bot} bot - Target grammY instance.
    * @param {number} botId - Studio bot identifier.
    * @returns {void}
@@ -358,30 +364,6 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
       if (ctx.msg) {
         this.volume.set(botId, (this.volume.get(botId) ?? 0) + 1);
       }
-      // Learn every group/supergroup/channel the bot operates in.
-      const chat = ctx.chat;
-      if (
-        chat &&
-        (chat.type === 'group' || chat.type === 'supergroup' || chat.type === 'channel')
-      ) {
-        const key = `${botId}:${chat.id}`;
-        if (!this.discoveredChats.has(key)) {
-          this.discoveredChats.add(key);
-          this.chatConnectionModel
-            .upsertGroup({
-              botId,
-              chatId: chat.id,
-              title: chat.title || String(chat.id),
-              type: chat.type,
-              isActive: 1,
-            })
-            .catch((error: unknown) => {
-              this.logger.warn(
-                `upsertGroup failed for bot ${botId}: ${error instanceof Error ? error.message : String(error)}`,
-              );
-            });
-        }
-      }
       // Private chats from banned users are dropped entirely.
       if (
         ctx.chat?.type === 'private' &&
@@ -391,34 +373,6 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
         return;
       }
       await next();
-    });
-
-    bot.on('my_chat_member', async (ctx, next) => {
-      try {
-        const chat = ctx.myChatMember.chat;
-        const active = ['member', 'administrator', 'creator'].includes(
-          ctx.myChatMember.new_chat_member.status,
-        );
-        void this.chatConnectionModel
-          .upsertGroup({
-            botId,
-            chatId: chat.id,
-            title: chat.title ?? String(chat.id),
-            type: chat.type,
-            isActive: active ? 1 : 0,
-          })
-          .catch((error: unknown) => {
-            this.logger.warn(
-              `upsertGroup (my_chat_member) failed for bot ${botId}: ${error instanceof Error ? error.message : String(error)}`,
-            );
-          });
-      } catch (err) {
-        this.logger.warn(
-          `my_chat_member update handling error for bot ${botId}: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      } finally {
-        await next();
-      }
     });
   }
 

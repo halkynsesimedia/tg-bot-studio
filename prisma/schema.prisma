@@ -873,6 +873,7 @@ model BotGroup {
   title       String
   type        String
   memberCount Int     @default(0) @map("member_count")
+  rejected    Boolean @default(false)
   isActive    Int     @default(1) @map("is_active")
   createdAt   String? @map("created_at")
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.8
+
+### Chat approval
+
+- New groups, supergroups and channels now wait for approval in **Chat Connections**. Check the Telegram chat ID, then approve or reject the chat. You can revisit rejected chats and disable or re-enable approved connections at any time.
+- The bot ignores updates from unapproved chats and blocks outgoing actions, including scheduled posts and webhook messages. Refreshing the list does not grant access. Private messages are unaffected.
+- **Automatically approve new groups and channels** is off by default for every bot. Turning it on applies only to future discoveries. Pending and rejected chats keep their status.
+
+### Upgrade notes
+
+- Existing active and disabled connections keep their settings. The previous auto-sync preference does not enable automatic approval. Check that every group or channel used by a scheduled post or webhook has an active connection, especially if you entered its ID manually.
+- Back up the data directory and keys, then stop the old instance before upgrading. The additive SQLite migration records rejected chats. Docker and `bun run start` apply the migration at startup.
+
 ## 1.0.7
 
 - Scheduled posts track file delivery separately from follow-up text and buttons. Rate-limited follow-ups are retried without uploading the files again. Check the chat before retrying an uncertain message or confirming delivery.

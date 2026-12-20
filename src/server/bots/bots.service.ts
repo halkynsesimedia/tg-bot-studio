@@ -359,6 +359,13 @@ export class BotsService {
       {},
       `bot_modules:${botId}:${moduleKey}`,
     );
+    if (
+      moduleKey === 'connections' &&
+      dto.config?.autoApprove !== undefined &&
+      typeof dto.config.autoApprove !== 'boolean'
+    ) {
+      throw new BadRequestException('Invalid autoApprove');
+    }
     if (moduleKey === 'ai-assistant') {
       for (const field of [
         'groupRequestLimit',
@@ -398,7 +405,8 @@ export class BotsService {
     );
     this.chatSettings.invalidate(botId);
 
-    await this.pool.restartBot(botId);
+    // Discovery reads the approval preference at first contact. No poller restart needed.
+    if (moduleKey !== 'connections') await this.pool.restartBot(botId);
     this.audit.log('module.update', { botId, moduleKey, isEnabled: dto.isEnabled });
     const modules = await this.listModules(botId);
     return modules.find((module) => module.key === moduleKey)!;

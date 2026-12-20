@@ -38,7 +38,7 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
     category: 'Directory & Content',
     description:
       'Central address book of the groups and channels the bot operates in; every target-chat picker across the studio is powered from this list.',
-    defaultConfig: { autoSync: true },
+    defaultConfig: { autoApprove: false },
   },
   {
     key: 'start-menu',
