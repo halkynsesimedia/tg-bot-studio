@@ -829,6 +829,9 @@ model ScheduledPost {
 
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
   files ScheduledPostFile[]
+  followUpText String? @map("follow_up_text")
+  retryAt String? @map("retry_at")
+  retryCount Int @default(0) @map("retry_count")
 
   /// Serves the dispatcher's due-post scan on every tick.
   @@index([status, scheduledAt, id])

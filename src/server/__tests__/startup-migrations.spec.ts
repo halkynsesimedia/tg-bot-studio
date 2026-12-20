@@ -10,7 +10,7 @@ import { studioDb } from './helpers/studio-db';
 import { StudioKeys } from '../database/studio-keys';
 
 const repo = resolve(__dirname, '../../..');
-const release = '20261219000100_reliable_delivery';
+const release = '20261220000100_scheduler_followup';
 
 async function legacy(check: (path: string, dir: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'studio-legacy-'));
@@ -26,7 +26,8 @@ async function legacy(check: (path: string, dir: string) => Promise<void>) {
     Object.assign(process.env, env);
     cpSync(join(repo, 'prisma'), join(dir, 'prisma'), {
       recursive: true,
-      filter: (from) => !from.includes(release),
+      filter: (from) =>
+        !from.includes(release) && !from.includes('20261219000100_reliable_delivery'),
     });
     copyFileSync(join(repo, 'prisma.config.ts'), join(dir, 'prisma.config.ts'));
     symlinkSync(join(repo, 'node_modules'), join(dir, 'node_modules'), 'junction');

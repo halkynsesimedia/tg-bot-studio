@@ -427,6 +427,8 @@ Unified /start menu: chat folder (addlist), channel, group, and web buttons with
 
 #### Channel Post Scheduler
 
+For uploaded albums with buttons or uploads with long captions, the scheduler sends a separate message. After files are accepted, only this message can be retried. Telegram rate limits schedule up to three additional attempts respecting the requested delay. Refresh the table to see delivery progress. On rejection, correct the underlying problem before retrying. On timeout or interrupted dispatch, check the chat before choosing **Mark message delivered** or **Retry message only**. An uncertain file upload requires manual inspection.
+
 Timed channel posts with inline buttons and caption watermark.
 
 ![Channel Post Scheduler](website/public/screens/scheduler.jpg)

@@ -85,6 +85,12 @@
     "discard": "Discard"
   },
   "status": {
+    "partial_retry": "Files sent · message queued for retry",
+    "partial_failed": "Files sent · message rejected",
+    "partial_unknown": "Files sent · check message delivery",
+    "retryMessage": "Retry message only",
+    "confirmMessage": "Mark message delivered",
+    "checkMessage": "Check the chat first. Resending can duplicate the message. Files will not be resent.",
     "active": "Active",
     "starting": "Starting",
     "failed": "Failed",

@@ -12,6 +12,8 @@ export interface ScheduledPostRow {
   buttons_json: string | null;
   scheduled_at: string;
   status: string;
+  retryAt: string | null;
+  retryCount: number;
   botId: string;
   targetChatId: string;
   messageText: string;

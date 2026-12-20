@@ -418,6 +418,16 @@ export default function CrudPage({
       .finally(() => setReorderBusy(false));
   }
 
+  function resolveFollowUp(row: Record<string, unknown>, action: 'retry' | 'confirm') {
+    if (action === 'retry' && !window.confirm(t('status.checkMessage'))) return;
+    apiFetch(`/api${endpoint}/${row.id}/follow-up`, {
+      method: 'POST',
+      body: JSON.stringify({ action, attempt: row.retryCount }),
+    })
+      .then(reload)
+      .catch((err: Error) => showError(localizedErrorMessage(err)));
+  }
+
   /** DataTable column set: registry columns plus a trailing actions column. */
   const columns: Column<Record<string, unknown>>[] = useMemo(
     () => [
@@ -448,6 +458,27 @@ export default function CrudPage({
                 dateStyle: 'medium',
                 timeStyle: 'long',
               });
+            if (column.key === 'status' && value.startsWith('partial_'))
+              return (
+                <Stack sx={{ alignItems: 'flex-start' }}>
+                  <Typography variant="body2" color="warning.main">
+                    {t('status.' + value)}
+                  </Typography>
+                  {typeof row.retryAt === 'string' && (
+                    <time dateTime={row.retryAt}>{new Date(row.retryAt).toLocaleString()}</time>
+                  )}
+                  {value !== 'partial_retry' && (
+                    <Button size="small" onClick={() => resolveFollowUp(row, 'retry')}>
+                      {t('status.retryMessage')}
+                    </Button>
+                  )}
+                  {value === 'partial_unknown' && (
+                    <Button size="small" onClick={() => resolveFollowUp(row, 'confirm')}>
+                      {t('status.confirmMessage')}
+                    </Button>
+                  )}
+                </Stack>
+              );
             if (column.key === 'status')
               return value === 'done'
                 ? t('ux.sent')

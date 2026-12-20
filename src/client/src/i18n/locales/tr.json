@@ -85,6 +85,12 @@
     "discard": "Geri al"
   },
   "status": {
+    "partial_retry": "Dosyalar gitti · mesaj tekrar denenecek",
+    "partial_failed": "Dosyalar gitti · mesaj reddedildi",
+    "partial_unknown": "Dosyalar gitti · mesajı kontrol et",
+    "retryMessage": "Yalnızca mesajı tekrar gönder",
+    "confirmMessage": "Mesajı teslim edildi işaretle",
+    "checkMessage": "Önce sohbeti kontrol et. Mesaj iki kez gidebilir. Dosyalar tekrar gönderilmeyecek.",
     "active": "Aktif",
     "starting": "Başlatılıyor",
     "failed": "Hata",

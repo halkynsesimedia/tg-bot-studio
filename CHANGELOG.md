@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7
+
+- Scheduled posts track file delivery separately from follow-up text and buttons. Rate-limited follow-ups are retried without uploading the files again. Check the chat before retrying an uncertain message or confirming delivery.
+- Back up the data directory and keys before upgrading. Stop the previous dispatcher before starting this version. The additive SQLite migration preserves existing posts. Previously completed posts have no historical follow-up receipts.
+
 ## 1.0.6
 
 ### Before upgrading

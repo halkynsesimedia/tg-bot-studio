@@ -63,7 +63,7 @@ async function setup(name: string, watermarkText = '') {
     new UploadsService(prisma as PrismaService),
   );
   scheduler.onApplicationShutdown();
-  return { botId: owner.id, scheduler, calls };
+  return { botId: owner.id, scheduler, calls, bot };
 }
 
 test('rejects past and empty times without queuing any deliveries', async () => {
@@ -179,4 +179,76 @@ test('serves only the owning bot’s previews and keeps existing video URL posts
   });
   await scheduler['dispatchDue']();
   expect(calls.map((call) => call.method).sort()).toEqual(['sendPhoto', 'sendVideo']);
+});
+
+for (const code of [400, 429, 0]) {
+  test(`follow-up error ${code} never replays uploaded media`, async () => {
+    const { botId, scheduler, bot, calls } = await setup('partial-' + code);
+    let attempts = 0;
+    bot.api.config.use(async (prev, method, payload, signal) => {
+      if (method === 'sendMessage' && ++attempts === 1) {
+        if (!code) throw new Error('timeout');
+        return {
+          ok: false,
+          error_code: code,
+          description: 'mock rejection',
+          parameters: { retry_after: 90 },
+        };
+      }
+      return prev(method, payload, signal);
+    });
+    const [row] = await scheduler.create(botId, {
+      targetChatId: '@target',
+      sendNow: true,
+      ...(code === 400
+        ? { mediaFileName: 'test.pdf', mediaData: files[0].data, messageText: 'a'.repeat(1025) }
+        : {
+            albumFiles: files,
+            messageText: 'Follow up',
+            buttons: [{ text: 'Go', url: 'https://example.com' }],
+          }),
+    });
+    await scheduler['dispatchDue']();
+    const [partial] = await scheduler.list(botId);
+    expect(partial.status).toBe(
+      code === 429 ? 'partial_retry' : code ? 'partial_failed' : 'partial_unknown',
+    );
+    await scheduler.onModuleInit();
+    await scheduler['dispatchDue']();
+    expect(attempts).toBe(1);
+    if (code === 429) {
+      expect(Date.parse(partial.retryAt!)).toBeGreaterThan(Date.now() + 80000);
+      await prisma.scheduledPost.update({ where: { id: row.id }, data: { retryAt: due } });
+    } else {
+      await expect(scheduler.resolveFollowUp('another', row.id, 'retry', 0)).rejects.toThrow();
+      await scheduler.resolveFollowUp(botId, row.id, 'retry', 0);
+      await expect(scheduler.resolveFollowUp(botId, row.id, 'retry', 0)).rejects.toThrow();
+    }
+    await scheduler['dispatchDue']();
+    expect((await scheduler.list(botId))[0].status).toBe('done');
+    expect(calls.map((c) => c.method)).toEqual([
+      code === 400 ? 'sendDocument' : 'sendMediaGroup',
+      'sendMessage',
+    ]);
+    expect(calls[1].payload.text).toBe(code === 400 ? 'a'.repeat(1025) : 'Follow up');
+  });
+}
+
+test('interrupted follow-up requires explicit confirmation and sends nothing on recovery', async () => {
+  const { botId, scheduler, calls } = await setup('interrupted');
+  const [row] = await scheduler.create(botId, {
+    targetChatId: '@target',
+    sendNow: true,
+    albumFiles: files,
+  });
+  await prisma.scheduledPost.update({
+    where: { id: row.id },
+    data: { status: 'sending', followUpText: 'ready' },
+  });
+  await scheduler.onModuleInit();
+  expect((await scheduler.list(botId))[0].status).toBe('partial_unknown');
+  await scheduler.resolveFollowUp(botId, row.id, 'confirm', 0);
+  await scheduler['dispatchDue']();
+  expect(calls).toHaveLength(0);
+  expect((await scheduler.list(botId))[0].status).toBe('done');
 });

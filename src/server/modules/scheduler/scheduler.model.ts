@@ -145,7 +145,8 @@ export class SchedulerModel {
   async findDue(nowIso: string, botIds: string[], after?: { scheduledAt: string; id: string }) {
     return this.prisma.scheduledPost.findMany({
       where: {
-        status: 'pending',
+        status: { in: ['pending', 'partial_retry'] },
+        AND: [{ OR: [{ retryAt: null }, { retryAt: { lte: nowIso } }] }],
         botId: { in: botIds },
         scheduledAt: { lte: nowIso },
         ...(after
@@ -164,16 +165,27 @@ export class SchedulerModel {
   }
 
   recoverInterrupted() {
-    return this.prisma.scheduledPost.updateMany({
-      where: { status: 'sending' },
-      data: { status: 'unconfirmed' },
-    });
+    return this.prisma.$transaction([
+      this.prisma.scheduledPost.updateMany({
+        where: { status: 'sending', followUpText: null },
+        data: { status: 'unconfirmed' },
+      }),
+      this.prisma.scheduledPost.updateMany({
+        where: { status: 'sending', followUpText: { not: null } },
+        data: { status: 'partial_unknown' },
+      }),
+    ]);
   }
 
   async claimDuePost(id: string, nowIso: string) {
     return this.prisma.$transaction(async (tx) => {
       const claimed = await tx.scheduledPost.updateMany({
-        where: { id, status: 'pending', scheduledAt: { lte: nowIso } },
+        where: {
+          id,
+          status: { in: ['pending', 'partial_retry'] },
+          scheduledAt: { lte: nowIso },
+          OR: [{ retryAt: null }, { retryAt: { lte: nowIso } }],
+        },
         data: { status: 'sending' },
       });
       if (!claimed.count) return null;
@@ -189,16 +201,52 @@ export class SchedulerModel {
     });
   }
 
+  // Persist the rendered message before the second Telegram call. Once set,
+  // this job must never upload its files again, even after a process restart.
+  recordUpload(id: string, followUpText: string) {
+    return this.prisma.scheduledPost.update({
+      where: { id, status: 'sending' },
+      data: { followUpText },
+    });
+  }
+
+  async resolveFollowUp(botId: string, id: string, action: 'retry' | 'confirm', attempt: number) {
+    const result = await this.prisma.scheduledPost.updateMany({
+      where: {
+        id,
+        botId,
+        retryCount: attempt,
+        followUpText: { not: null },
+        status:
+          action === 'confirm' ? 'partial_unknown' : { in: ['partial_unknown', 'partial_failed'] },
+      },
+      data: {
+        status: action === 'confirm' ? 'done' : 'partial_retry',
+        retryAt: null,
+        retryCount: { increment: 1 },
+      },
+    });
+    if (!result.count) throw new ConflictException('Refresh and check delivery status');
+    return { success: true };
+  }
+
+  retryLater(id: string, retryAt: string) {
+    return this.prisma.scheduledPost.update({
+      where: { id, status: 'sending', followUpText: { not: null } },
+      data: { status: 'partial_retry', retryAt, retryCount: { increment: 1 } },
+    });
+  }
+
   /**
    * Updates the status of a post.
    */
   async updateStatus(
     id: string,
-    status: 'done' | 'failed' | 'unconfirmed',
+    status: 'done' | 'failed' | 'unconfirmed' | 'partial_failed' | 'partial_unknown',
   ): Promise<ScheduledPost> {
     return this.prisma.scheduledPost.update({
       where: { id, status: 'sending' },
-      data: { status },
+      data: { status, retryAt: null },
     });
   }
 }

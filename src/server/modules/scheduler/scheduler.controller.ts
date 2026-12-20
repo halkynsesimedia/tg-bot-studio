@@ -35,6 +35,15 @@ export class SchedulerController {
     return this.service.list(botId);
   }
 
+  @Post(':id/follow-up')
+  resolveFollowUp(
+    @Param('botId') botId: string,
+    @Param('id') id: string,
+    @Body() body: { action?: unknown; attempt?: unknown },
+  ) {
+    return this.service.resolveFollowUp(botId, id, body?.action, body?.attempt);
+  }
+
   @Get(':id/album/:position/preview')
   async getAttachmentPreview(
     @Param('botId') botId: string,

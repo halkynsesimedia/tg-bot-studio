@@ -235,10 +235,20 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
     return toScheduledPostRow(row);
   }
 
+  resolveFollowUp(botId: string, id: string, action: unknown, attempt: unknown) {
+    if (
+      (action !== 'retry' && action !== 'confirm') ||
+      typeof attempt !== 'number' ||
+      !Number.isSafeInteger(attempt) ||
+      attempt < 0
+    )
+      throw new BadRequestException('Invalid follow-up action');
+    return this.schedulerModel.resolveFollowUp(botId, id, action, attempt);
+  }
+
   private async sendUploadedFiles(
     api: Api,
     chatId: number | string,
-    postId: string,
     files: Array<{
       data: Uint8Array;
       fileName: string;
@@ -248,7 +258,7 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
     text: string,
     keyboard: InlineKeyboard,
     firstButtonText?: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const hasAlbum = files.length > 1;
     const sendTextSeparately = text.length > 1024 || (hasAlbum && Boolean(firstButtonText));
     const caption = sendTextSeparately ? undefined : text || undefined;
@@ -289,18 +299,7 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
       else await api.sendDocument(chatId, input, options);
     }
 
-    if (sendTextSeparately) {
-      // Albums have no inline keyboard parameter. A failed follow-up should
-      // not mark already uploaded attachments as failed.
-      await api
-        .sendMessage(chatId, text.trim() ? text : (firstButtonText ?? ''), {
-          parse_mode: text.trim() ? 'HTML' : undefined,
-          reply_markup: firstButtonText ? keyboard : undefined,
-        })
-        .catch((error) => {
-          this.logger.warn(`Scheduled post ${postId} follow-up failed: ${error}`);
-        });
-    }
+    return sendTextSeparately;
   }
 
   /**
@@ -326,6 +325,7 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
           if (!post) continue;
           let sending = false;
           let accepted = false;
+          let followUp = post.followUpText !== null;
           try {
             const config = configs.get(botId) ?? (await this.configFor(post.botId));
             configs.set(botId, config);
@@ -352,17 +352,24 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
               target.startsWith('@') || Number.isNaN(Number(target)) ? target : Number(target);
 
             sending = true;
-            if (post.files.length) {
-              await this.sendUploadedFiles(
+            let remaining = post.followUpText;
+            if (remaining === null && post.files.length) {
+              const separate = await this.sendUploadedFiles(
                 bot.api,
                 targetChat,
-                post.id,
                 post.files,
                 text,
                 keyboard,
                 buttons[0]?.text,
               );
-            } else if (post.mediaUrl) {
+              if (separate) {
+                accepted = true;
+                remaining = text;
+                await this.schedulerModel.recordUpload(post.id, remaining);
+                followUp = true;
+                accepted = false;
+              }
+            } else if (remaining === null && post.mediaUrl) {
               const path = post.mediaUrl.split(/[?#]/, 1)[0];
               const mediaOptions = {
                 caption: text,
@@ -378,21 +385,52 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
               } else {
                 await bot.api.sendPhoto(targetChat, post.mediaUrl, mediaOptions);
               }
-            } else {
+            } else if (remaining === null) {
               await bot.api.sendMessage(targetChat, text, {
                 parse_mode: 'HTML',
                 ...options,
               });
             }
+            if (remaining !== null) {
+              await bot.api.sendMessage(
+                targetChat,
+                remaining.trim() ? remaining : (buttons[0]?.text ?? ''),
+                {
+                  parse_mode: remaining.trim() ? 'HTML' : undefined,
+                  ...options,
+                },
+              );
+            }
             accepted = true;
             await this.schedulerModel.updateStatus(post.id, 'done');
           } catch (error) {
             const code = Number((error as { error_code?: number } | null)?.error_code);
+            if (followUp && sending && !accepted && code === 429 && post.retryCount < 3) {
+              const delay = Number(
+                (error as { parameters?: { retry_after?: number } }).parameters?.retry_after ?? 30,
+              );
+              if (Number.isFinite(delay) && delay >= 0 && delay <= 86400) {
+                await this.schedulerModel.retryLater(
+                  post.id,
+                  new Date(Date.now() + Math.max(1, delay) * 1000).toISOString(),
+                );
+                continue;
+              }
+            }
             const uncertain = accepted || (sending && !(code >= 400 && code < 500));
             this.logger.warn(
               `Scheduled post ${post.id}: ${uncertain ? 'confirmation required' : 'failed'}`,
             );
-            await this.schedulerModel.updateStatus(post.id, uncertain ? 'unconfirmed' : 'failed');
+            await this.schedulerModel.updateStatus(
+              post.id,
+              followUp
+                ? uncertain
+                  ? 'partial_unknown'
+                  : 'partial_failed'
+                : uncertain
+                  ? 'unconfirmed'
+                  : 'failed',
+            );
           }
         }
         if (due.length < 100) break;

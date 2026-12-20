@@ -85,6 +85,12 @@
     "discard": "Verwerfen"
   },
   "status": {
+    "partial_retry": "Dateien gesendet · erneuter Versuch geplant",
+    "partial_failed": "Dateien gesendet · Nachricht abgelehnt",
+    "partial_unknown": "Dateien gesendet · Nachricht prüfen",
+    "retryMessage": "Nur Nachricht erneut senden",
+    "confirmMessage": "Zustellung bestätigen",
+    "checkMessage": "Prüfe zuerst den Chat. Die Nachricht könnte doppelt ankommen. Dateien werden nicht erneut gesendet.",
     "active": "Aktiv",
     "starting": "Startet",
     "failed": "Fehlgeschlagen",
