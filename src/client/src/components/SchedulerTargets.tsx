@@ -35,8 +35,24 @@ export function SchedulerTargets({
   const [error, setError] = useState('');
   const [discoveryFailed, setDiscoveryFailed] = useState(false);
   const base = '/api/bots/' + botId + '/connections';
-  const active = connections.filter((row) => (row.is_active ?? row.isActive) === 1);
+  const active = connections.filter(
+    (row) =>
+      (row.is_active ?? row.isActive) === 1 &&
+      ['group', 'supergroup', 'channel'].includes(row.type),
+  );
   const options = new Map(active.map((row) => [String(row.chat_id ?? row.chatId), row]));
+  const all = [...options.keys()];
+  const selections = [
+    { label: t('connections.selectAll'), ids: all },
+    {
+      label: t('connections.selectAllGroups'),
+      ids: all.filter((id) => options.get(id)?.type !== 'channel'),
+    },
+    {
+      label: t('connections.selectAllChannels'),
+      ids: all.filter((id) => options.get(id)?.type === 'channel'),
+    },
+  ];
   useEffect(() => {
     const controller = new AbortController();
     apiFetch<Discovery[]>(base + '/discoveries', { signal: controller.signal })
@@ -88,13 +104,32 @@ export function SchedulerTargets({
 
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }}>
+        {selections.map(({ label, ids }) => (
+          <Button
+            key={label}
+            size="small"
+            variant="outlined"
+            disabled={busy || loading || loadError || ids.length === 0}
+            onClick={() => onChange(ids)}
+          >
+            {label}
+          </Button>
+        ))}
+        <Typography variant="caption" color="text.secondary" role="status">
+          {t('connections.selectedTargets', { total: value.length })}
+        </Typography>
+      </Stack>
       <Autocomplete
+        limitTags={2}
+        clearText={t('connections.clearTargets')}
+        sx={{ '& .MuiAutocomplete-inputRoot': { maxHeight: 180, overflowY: 'auto' } }}
         multiple
         disableCloseOnSelect
         size="small"
         disabled={busy}
         loading={loading}
-        options={[...options.keys()]}
+        options={all}
         value={value}
         onChange={(_, selected) => onChange(selected)}
         getOptionLabel={(id) => {

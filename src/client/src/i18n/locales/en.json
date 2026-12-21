@@ -247,9 +247,14 @@
     "usernameOptional": "Username (optional)",
     "usernamePlaceholder": "mychannel",
     "recordsAria": "{{name}} records",
-    "scheduleHint": "Select groups and channels together. Give the bot permission to post in each channel. Approving a channel adds it to the bot’s connections.",
+    "scheduleHint": "Bulk selection replaces the current list. Add or remove individual destinations afterwards. The bot needs permission to post in each channel.",
     "addChannel": "Connect a channel",
-    "approveSelect": "Approve and select"
+    "approveSelect": "Approve and select",
+    "selectAll": "Select all",
+    "selectAllGroups": "Select all groups",
+    "selectAllChannels": "Select all channels",
+    "selectedTargets": "Selected ({{total}})",
+    "clearTargets": "Clear selection"
   },
   "help": {
     "open": "Documentation & Setup Guide",

@@ -169,11 +169,7 @@ async function prepare(page: Page, screen: Screen) {
       .click();
   }
   if (screen.id === 'schedule-editor') {
-    const picker = page.getByRole('dialog').getByRole('combobox', { name: 'Groups and channels' });
-    await picker.click();
-    await page.getByRole('option', { name: /Workshop Commons/ }).click();
-    await page.getByRole('option', { name: /Atlas Bulletin/ }).click();
-    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').getByRole('button', { name: 'Select all', exact: true }).click();
   }
   const examples: Record<string, [string, string][]> = {
     'form-builder': [['Name', 'Summer workshop registration']],

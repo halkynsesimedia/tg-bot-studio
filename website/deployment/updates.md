@@ -28,7 +28,7 @@ The example uses the Compose files from the VPS guide. Omit the override file if
 ```bash
 git status --short
 git fetch --tags origin
-git switch --detach v1.0.11
+git switch --detach v1.0.12
 
 compose=(docker compose -f docker-compose.yml -f compose.override.yml)
 "${compose[@]}" config --quiet

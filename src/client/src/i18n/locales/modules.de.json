@@ -113,13 +113,13 @@
       "overview": [
         "Gruppen und Kanäle zusammen wählen. Jedes Ziel erhält einen eigenen Beitrag.",
         "Das Wasserzeichen gilt für geplanten Text und Bildunterschriften dieses Bots.",
-        "Ziele stammen aus Chat-Verbindungen und sind mehrfach wählbar: jeder gewählte Chat erhält seinen eigenen Beitrag.",
+        "Alle auswählen markiert alle aktiven Gruppen und Kanäle dieses Bots. Alle Gruppen auswählen oder Alle Kanäle auswählen beschränkt die Auswahl auf diesen Typ. Prüfe die Liste vor dem Speichern.",
         "Der Versatz gilt beim Versand für {date} und {time}. Vor dem Speichern die Gerätezeitzone prüfen."
       ],
       "setup": [
         "Dem Bot Senderechte in Gruppen und als Kanaladmin Veröffentlichungsrechte geben.",
         "Gruppen in den Chatverbindungen bestätigen. Im Editor einen Kanal freigeben oder mit ID oder @Benutzername verbinden.",
-        "Plane Beiträge; der Dispatcher prüft alle 30 Sekunden.",
+        "Für alle Ziele gilt dieselbe geplante Uhrzeit. Der Bot prüft alle 30 Sekunden und sendet nacheinander. Die Zustellzeiten können abweichen.",
         "Neue Beiträge mit Sofort senden einreihen. Nur ausstehende Beiträge lassen sich bearbeiten."
       ],
       "troubleshooting": [
@@ -139,7 +139,7 @@
       },
       "targetChatId": {
         "label": "Gruppen und Kanäle",
-        "help": "Jeder gewählte Chat erhält seinen eigenen geplanten Beitrag; Liste in Chat-Verbindungen verwalten"
+        "help": "Die Schnellauswahl umfasst nur aktive Verbindungen. Jedes Ziel hat einen eigenen Zustellstatus."
       },
       "messageText": {
         "label": "Nachrichtentext",

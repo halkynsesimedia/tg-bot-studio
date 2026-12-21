@@ -247,9 +247,14 @@
     "usernameOptional": "Kullanıcı Adı (isteğe bağlı)",
     "usernamePlaceholder": "kanalim",
     "recordsAria": "{{name}} kayıtları",
-    "scheduleHint": "Grup ve kanalları birlikte seçebilirsin. Kanalda bota gönderi yayınlama yetkisi ver. Onayladığın kanal botun bağlantılarına eklenir.",
+    "scheduleHint": "Toplu seçim mevcut listenin yerini alır. Sonra tek tek hedef ekleyip çıkarabilirsin. Kanalda botun gönderi yayınlama izni olmalı.",
     "addChannel": "Kanal bağla",
-    "approveSelect": "Onayla ve seç"
+    "approveSelect": "Onayla ve seç",
+    "selectAll": "Tümünü seç",
+    "selectAllGroups": "Tüm grupları seç",
+    "selectAllChannels": "Tüm kanalları seç",
+    "selectedTargets": "{{total}} hedef seçili",
+    "clearTargets": "Seçimi temizle"
   },
   "help": {
     "open": "Dokümantasyon & Kurulum Rehberi",

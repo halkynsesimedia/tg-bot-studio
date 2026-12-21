@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.12
+
+### Schedule one post for multiple chats
+
+- Use **Select all**, **Select all groups** (including supergroups) or **Select all channels** in the post editor. Each shortcut replaces the current selection with active connections for this bot. Pending and disabled chats stay out.
+- Review the selected count and add or remove individual chats before saving. All destinations share one scheduled time. Telegram deliveries run in sequence and each has its own status.
+- Updated the English, Turkish, German and Russian help, GitHub Pages guides and screenshot gallery. The documentation build now checks module coverage, links and image availability.
+- No database migration is required from 1.0.11.
+
 ## 1.0.11
 
 ### Sidebar shortcuts

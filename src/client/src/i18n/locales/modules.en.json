@@ -113,13 +113,13 @@
       "overview": [
         "Select one or more groups and channels together. Each destination gets a separate post.",
         "A watermark applies to the scheduled text or media caption for this bot.",
-        "Targets come from Chat Connections and are multi-selectable: every selected chat gets its own post.",
+        "Choose Select all for all active groups and channels of this bot. Select all groups or Select all channels replaces the selection with just that type. Review the list before saving.",
         "The offset changes {date} and {time} at dispatch. Review the device time zone shown before saving."
       ],
       "setup": [
         "Give the bot permission to send in each group or publish as a channel administrator.",
         "Approve groups in Chat Connections. In the editor you can also approve a pending channel or connect one by ID or @username.",
-        "Schedule posts; the dispatcher checks every 30 seconds.",
+        "All destinations share one scheduled time. The bot checks every 30 seconds and sends in sequence, so delivery times may differ.",
         "For a new post, confirm Send now to queue it immediately. Only pending posts can be edited."
       ],
       "troubleshooting": [
@@ -139,7 +139,7 @@
       },
       "targetChatId": {
         "label": "Groups and channels",
-        "help": "Every selected chat receives its own scheduled post; manage the list in Chat Connections"
+        "help": "Bulk selection includes active connections only. Each destination has its own delivery record."
       },
       "messageText": {
         "label": "Message text",

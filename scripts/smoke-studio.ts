@@ -597,11 +597,17 @@ try {
   } finally {
     seed.close();
   }
+  const targetShortcut = (name: string) => dialog.getByRole('button', { name, exact: true });
+  const selectedCount = (n: number) =>
+    dialog
+      .getByText(tr.connections.selectedTargets.replace('{{total}}', String(n)), { exact: true })
+      .waitFor();
   await page.goto(origin + '/bots/smoke/m/scheduler');
   await page.getByRole('button', { name: tr.ux.add.scheduler, exact: true }).click();
   await dialog
     .getByRole('combobox', { name: modulesTr.scheduler.fields.targetChatId.label })
     .click();
+  assert.ok(await targetShortcut(tr.connections.selectAllChannels).isDisabled());
   await page.getByRole('option', { name: /Reading Club/ }).click();
   await page.keyboard.press('Escape');
   await dialog
@@ -651,6 +657,73 @@ try {
   await dialog.waitFor({ state: 'hidden' });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
 
+  phase = 'mobile bulk scheduling for active groups, supergroups and channels';
+  const extra = new Database(dbPath);
+  try {
+    extra.exec(`INSERT INTO chat_connections(id,bot_id,chat_id,title,type,is_active) VALUES
+      ('writing','smoke','-77','Writing Club','group',1),
+      ('events','smoke','-10094','Club Events','channel',1),
+      ('archived','smoke','-10095','Archived','channel',0),
+      ('inactive','smoke','-78','Inactive','group',0);
+      INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('smoke',-10096,'Unapproved','channel');`);
+  } finally {
+    extra.close();
+  }
+  await page.reload();
+  await page.getByRole('button', { name: tr.ux.add.scheduler, exact: true }).click();
+  const allChats = targetShortcut(tr.connections.selectAll);
+  await selectedCount(0);
+  await allChats.click();
+  await selectedCount(4);
+  await targetShortcut(tr.connections.selectAllGroups).click();
+  await selectedCount(2);
+  await dialog.getByText(/Reading Club · -10042/).waitFor();
+  await dialog.getByText(/Writing Club · -77/).waitFor();
+  await targetShortcut(tr.connections.selectAllChannels).click();
+  await selectedCount(2);
+  await dialog.getByText(/Club News · -10093/).waitFor();
+  await dialog.getByText(/Club Events · -10094/).waitFor();
+  const targetsInput = dialog.getByRole('combobox', {
+    name: modulesTr.scheduler.fields.targetChatId.label,
+  });
+  await targetsInput.click();
+  await page.getByRole('option', { name: /Club Events/ }).click();
+  await page.keyboard.press('Escape');
+  await selectedCount(1);
+  await targetShortcut(tr.connections.clearTargets).click();
+  await selectedCount(0);
+  await allChats.click();
+  await allChats.click();
+  await selectedCount(4);
+  assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
+  await dialog
+    .getByLabel(modulesTr.scheduler.fields.messageText.label, { exact: true })
+    .fill('Toplu duyuru');
+  await dialog.getByText(tr.common.plus1h, { exact: true }).click();
+  const bulkRequest = page.waitForResponse(
+    (r) => r.url().endsWith('/scheduler/posts') && r.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: tr.actions.save, exact: true }).click();
+  const bulkResponse = await bulkRequest;
+  assert.ok(bulkResponse.ok());
+  const posts: {
+    targetChatId: string;
+    scheduledAt: string;
+    messageText: string;
+    status: string;
+  }[] = (await bulkResponse.json()).data;
+  assert.deepEqual(posts.map((p) => p.targetChatId).sort(), ['-10042', '-10093', '-10094', '-77']);
+  assert.ok(
+    posts.every(
+      (p) =>
+        p.status === 'pending' &&
+        p.messageText === 'Toplu duyuru' &&
+        p.scheduledAt === posts[0].scheduledAt &&
+        Date.parse(p.scheduledAt) > Date.now(),
+    ),
+  );
+  await dialog.waitFor({ state: 'hidden' });
+
   phase = 'encrypted backup';
   const backup = await ctx.request.post(origin + '/api/backup');
   assert.ok(backup.ok(), 'Backup returned HTTP ' + backup.status());
@@ -662,7 +735,7 @@ try {
   assert.ok(bytes.length > 1000 && !bytes.includes(Buffer.from('SQLite format 3')));
   assert.equal(issues.length, 0, issues.join(', '));
   console.log(
-    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, responsive bot cards, fixed workspace links, keyboard, search, compact rail, mobile and chat pins, Turkish mobile layout, chat approval, moderation settings, usage guides, lock presets and saved exceptions, night mode, mixed and channel-only scheduling and encrypted download.',
+    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, responsive bot cards, fixed workspace links, keyboard, search, compact rail, mobile and chat pins, Turkish mobile layout, chat approval, moderation settings, usage guides, lock presets and saved exceptions, night mode, mixed, channel-only and bulk scheduling and encrypted download.',
   );
 } catch (error) {
   // Never echo generated keys, API bodies or DOM text.

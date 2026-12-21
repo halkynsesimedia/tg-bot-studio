@@ -120,7 +120,7 @@
       },
       "targetChatId": {
         "label": "Gruplar ve kanallar",
-        "help": "Seçilen her sohbet kendi zamanlanmış gönderisini alır; listeyi Sohbet Bağlantıları'nda yönetin"
+        "help": "Toplu seçim yalnızca etkin bağlantıları kapsar. Her hedefin gönderisi ayrı izlenir."
       },
       "messageText": {
         "label": "Mesaj metni",
@@ -150,13 +150,13 @@
       "overview": [
         "Bir veya daha fazla grup ve kanalı birlikte seç. Her hedef için ayrı gönderi oluşturulur.",
         "Filigran bu botun planlı mesaj metnine veya medya açıklamasına eklenir.",
-        "Hedefler Sohbet Bağlantıları'ndan gelir ve çoklu seçilebilir: seçilen her sohbet kendi gönderisini alır.",
+        "Tümünü seç ile bu botun etkin gruplarını ve kanallarını seç. Tüm grupları seç veya Tüm kanalları seç yalnızca o türü seçer. Seçimi kaydetmeden önce kontrol et.",
         "Saat farkı gönderim anındaki {date} ve {time} değerlerini etkiler. Kaydetmeden önce cihazın saat dilimini kontrol et."
       ],
       "setup": [
         "Bota gruplarda mesaj gönderme, kanallarda yönetici olarak gönderi yayımlama izni ver.",
         "Grupları sohbet bağlantılarında onayla. Düzenleyicide bekleyen bir kanalı onaylayabilir veya kanal kimliği ya da @kullanıcıadı ile bağlayabilirsin.",
-        "Gönderileri zamanlayın; dağıtıcı 30 saniyede bir kontrol eder.",
+        "Tüm hedefler için aynı saat kaydedilir. Bot 30 saniyede bir kontrol edip sırayla gönderir. Teslim zamanları farklı olabilir.",
         "Yeni gönderiyi hemen sıraya almak için Şimdi gönder’i onayla. Yalnızca bekleyen gönderiler düzenlenebilir."
       ],
       "troubleshooting": [

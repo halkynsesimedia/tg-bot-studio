@@ -247,9 +247,14 @@
     "usernameOptional": "Benutzername (optional)",
     "usernamePlaceholder": "meinkanal",
     "recordsAria": "Einträge von {{name}}",
-    "scheduleHint": "Wähle Gruppen und Kanäle zusammen aus. Der Bot benötigt Veröffentlichungsrechte. Bestätigte Kanäle werden den Verbindungen des Bots hinzugefügt.",
+    "scheduleHint": "Die Schnellauswahl ersetzt die bisherige Liste. Danach kannst du einzelne Ziele hinzufügen oder entfernen. Der Bot braucht in jedem Kanal das Recht zum Veröffentlichen.",
     "addChannel": "Kanal verbinden",
-    "approveSelect": "Bestätigen und auswählen"
+    "approveSelect": "Bestätigen und auswählen",
+    "selectAll": "Alle auswählen",
+    "selectAllGroups": "Alle Gruppen auswählen",
+    "selectAllChannels": "Alle Kanäle auswählen",
+    "selectedTargets": "Ausgewählt ({{total}})",
+    "clearTargets": "Auswahl aufheben"
   },
   "help": {
     "open": "Dokumentation & Einrichtungsleitfaden",

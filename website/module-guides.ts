@@ -118,11 +118,12 @@ export const moduleGuides = {
       'Connect each destination. Give the bot permission to publish in the target channel or to send the selected message type in a group.',
     setup: [
       'Open Channel Post Scheduler → Schedule post. Select active groups and channels together, or select just one channel. For a pending channel use Approve and select. Approve groups in Chat Connections.',
+      'Use Select all for every active group and channel connected to this bot. Select all groups includes supergroups. Select all channels selects channels only. Each shortcut replaces the current selection. Pending and disabled chats are excluded. Review the count and remove exceptions before saving.',
       'For a missing channel, enter its @username or private numeric ID under Connect a channel. Approve and select verifies the channel and the running bot’s posting rights, then saves its numeric ID. The connection stays approved even if you close the draft.',
       'Write the message and use Add files or buttons if needed. Choose a future time on your device, verify the displayed time zone and save. For a new post you can also confirm Send now to queue it immediately.',
     ],
     operation: [
-      'Studio stores UTC times and checks due posts every 30 seconds for running bots. Each target gets a separate row. Only pending posts can be edited. Adding destinations to a pending row creates additional rows.',
+      'Studio stores UTC times and checks due posts every 30 seconds for running bots. All targets get the same scheduled time. Delivery runs in sequence, so messages may arrive at different times. Each target gets a separate row. Only pending posts can be edited. Adding destinations to a pending row creates additional rows.',
       'The bot’s watermark is appended to text and captions. The minute offset changes {date} and {time} at dispatch. The dashboard date picker uses the device’s local time zone.',
       'For uploaded albums with buttons or uploaded captions over 1,024 characters, the text goes in a separate message. If that follow-up is rate limited, Studio can retry it up to three times without sending the files again.',
     ],
