@@ -163,6 +163,7 @@ function parseBoolFlag(value: unknown, fallback: boolean): number {
 export class YoutubeRssService implements OnApplicationShutdown {
   private readonly logger = new Logger(YoutubeRssService.name);
   private readonly ticker: ReturnType<typeof setInterval>;
+  private readonly startupTimer: ReturnType<typeof setTimeout>;
   private isTicking = false;
 
   constructor(
@@ -171,6 +172,11 @@ export class YoutubeRssService implements OnApplicationShutdown {
     private readonly pool: BotPoolService,
     private readonly scheduler: SchedulerService,
   ) {
+    this.startupTimer = setTimeout(() => {
+      void this.tickDueFeeds().catch((error: Error) =>
+        this.logger.error(`YouTube RSS startup tick failed: ${error.message}`),
+      );
+    }, 10_000);
     this.ticker = setInterval(() => {
       void this.tickDueFeeds().catch((error: Error) =>
         this.logger.error(`YouTube RSS tick failed: ${error.message}`),
@@ -179,6 +185,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
   }
 
   onApplicationShutdown(): void {
+    clearTimeout(this.startupTimer);
     clearInterval(this.ticker);
   }
 
@@ -275,6 +282,13 @@ export class YoutubeRssService implements OnApplicationShutdown {
       if (shouldCreateDraft) {
         await this.sendNewVideoAlert(botId, created, draftRow);
       }
+    }
+
+    // Auto-enable the youtube-rss module if not yet configured so inline buttons
+    // and background polling work immediately when a user adds their first feed.
+    const existingMod = await this.botModel.getModule(botId, 'youtube-rss');
+    if (!existingMod) {
+      await this.botModel.upsertModule(botId, 'youtube-rss', 1, '{}');
     }
 
     return toFeedDto(created);
@@ -533,7 +547,8 @@ export class YoutubeRssService implements OnApplicationShutdown {
         let enabled = enabledCache.get(feed.botId);
         if (enabled === undefined) {
           const mod = await this.botModel.getModule(feed.botId, 'youtube-rss');
-          enabled = mod?.isEnabled === 1;
+          // Poll unless the user explicitly disabled the module (isEnabled === 0).
+          enabled = mod ? mod.isEnabled === 1 : true;
           enabledCache.set(feed.botId, enabled);
         }
         if (!enabled) continue;
