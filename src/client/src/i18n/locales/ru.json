@@ -1581,6 +1581,9 @@
     "imageCaptionLabel": "Подпись (необязательно)",
     "mathDialogTitle": "Вставить формулу (LaTeX)",
     "mathLatexLabel": "Выражение LaTeX",
-    "mathBlockLabel": "Показать отдельным блоком"
+    "mathBlockLabel": "Показать отдельным блоком",
+    "visualMode": "Визуально",
+    "htmlSource": "HTML",
+    "slashHint": "Введите / для заголовков, таблиц, списков, изображений или формул..."
   }
 }

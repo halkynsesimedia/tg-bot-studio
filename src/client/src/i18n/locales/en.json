@@ -1581,6 +1581,9 @@
     "imageCaptionLabel": "Caption (optional)",
     "mathDialogTitle": "Insert math formula (LaTeX)",
     "mathLatexLabel": "LaTeX expression",
-    "mathBlockLabel": "Display as centered block"
+    "mathBlockLabel": "Display as centered block",
+    "visualMode": "Visual",
+    "htmlSource": "HTML",
+    "slashHint": "Type / for headings, tables, lists, images, or formulas..."
   }
 }

@@ -1581,6 +1581,9 @@
     "imageCaptionLabel": "Bildunterschrift (optional)",
     "mathDialogTitle": "Matheformel einfügen (LaTeX)",
     "mathLatexLabel": "LaTeX-Ausdruck",
-    "mathBlockLabel": "Als zentrierten Block anzeigen"
+    "mathBlockLabel": "Als zentrierten Block anzeigen",
+    "visualMode": "Visuell",
+    "htmlSource": "HTML",
+    "slashHint": "Tippe / für Überschriften, Tabellen, Listen, Bilder oder Formeln..."
   }
 }

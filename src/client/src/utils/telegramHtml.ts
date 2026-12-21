@@ -364,7 +364,182 @@ export function sanitizeTelegramPreviewHtml(input: string): string {
         return /\bopen\b/i.test(attrs) ? '<details open>' : '<details>';
       }
 
+      if (tagName === 'blockquote') {
+        if (isClosing) return '</blockquote>';
+        return /\bexpandable\b/i.test(attrs) ? '<blockquote expandable>' : '<blockquote>';
+      }
+
       return isClosing ? `</${tagName}>` : `<${tagName}>`;
     })
     .join('');
+}
+
+/**
+ * Converts stored Telegram HTML into safe visual editor HTML for `contentEditable`.
+ * Plain newlines outside block tags become `<br>` so line breaks render naturally.
+ */
+export function telegramHtmlToEditorHtml(telegramHtml: string): string {
+  if (!telegramHtml) return '';
+  const safe = sanitizeTelegramPreviewHtml(telegramHtml);
+  // Preserve explicit newlines between inline text as <br>, avoiding extra <br> right after block boundaries
+  return safe
+    .replace(/(<\/(?:h[1-6]|p|ul|ol|li|table|tr|th|td|blockquote|aside|footer|details|figure|pre|div)>|<hr\/>)\n/gi, '$1')
+    .replace(/\n(<(?:h[1-6]|p|ul|ol|li|table|tr|th|td|blockquote|aside|footer|details|figure|pre|div|hr)\b)/gi, '$1')
+    .replace(/\n/g, '<br/>');
+}
+
+function escapeTextNode(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function serializeChildNodes(node: Node): string {
+  let out = '';
+  node.childNodes.forEach((child) => {
+    out += serializeNodeToTelegramHtml(child);
+  });
+  return out;
+}
+
+/**
+ * Serializes a live `contentEditable` DOM subtree into clean, valid Telegram
+ * Bot API HTML (normal HTML or Bot API 10.1+ `sendRichMessage` HTML).
+ */
+export function serializeNodeToTelegramHtml(node: Node): string {
+  if (node.nodeType === 3) {
+    // TEXT_NODE
+    return escapeTextNode(node.textContent ?? '');
+  }
+  if (node.nodeType !== 1) return '';
+
+  const el = node as HTMLElement;
+  const tag = el.tagName.toLowerCase();
+
+  if (tag === 'br') return '\n';
+  if (tag === 'hr') return '\n<hr/>\n';
+
+  if (tag === 'img') {
+    const src = (el.getAttribute('src') ?? '').trim();
+    if (!/^https?:\/\//i.test(src)) return '';
+    return `<img src="${src.replace(/"/g, '&quot;')}"/>`;
+  }
+
+  if (tag === 'input') {
+    if (el.getAttribute('type') === 'checkbox') {
+      const checked = (el as HTMLInputElement).checked || el.hasAttribute('checked');
+      return checked ? '<input type="checkbox" checked>' : '<input type="checkbox">';
+    }
+    return '';
+  }
+
+  if (tag === 'span') {
+    const inner = serializeChildNodes(el);
+    if (el.classList.contains('tg-preview-spoiler')) {
+      return inner ? `<tg-spoiler>${inner}</tg-spoiler>` : '';
+    }
+    if (el.classList.contains('tg-preview-math')) {
+      return inner ? `<tg-math>${inner}</tg-math>` : '';
+    }
+    // Map browser-generated inline styles (e.g. from execCommand) to Telegram tags
+    const fw = el.style?.fontWeight;
+    const fs = el.style?.fontStyle;
+    const td = el.style?.textDecoration || el.style?.textDecorationLine;
+    let wrapped = inner;
+    if (fw === 'bold' || Number(fw) >= 600) wrapped = `<b>${wrapped}</b>`;
+    if (fs === 'italic') wrapped = `<i>${wrapped}</i>`;
+    if (td?.includes('underline')) wrapped = `<u>${wrapped}</u>`;
+    if (td?.includes('line-through')) wrapped = `<s>${wrapped}</s>`;
+    return wrapped;
+  }
+
+  if (tag === 'div') {
+    if (el.classList.contains('tg-preview-math-block')) {
+      const inner = (el.textContent ?? '').trim();
+      return inner ? `<tg-math-block>${escapeTextNode(inner)}</tg-math-block>` : '';
+    }
+    const inner = serializeChildNodes(el);
+    if (!inner) return '\n';
+    // Browser inserts <div> on Enter in contentEditable -> separate lines cleanly
+    const prev = el.previousSibling;
+    const prefix = prev && !(prev.nodeType === 1 && (prev as HTMLElement).tagName.toLowerCase() === 'br') ? '\n' : '';
+    return `${prefix}${inner}`;
+  }
+
+  const inner = serializeChildNodes(el);
+
+  switch (tag) {
+    case 'b':
+    case 'strong':
+      return inner ? `<b>${inner}</b>` : '';
+    case 'i':
+    case 'em':
+      return inner ? `<i>${inner}</i>` : '';
+    case 'u':
+    case 'ins':
+      return inner ? `<u>${inner}</u>` : '';
+    case 's':
+    case 'strike':
+    case 'del':
+      return inner ? `<s>${inner}</s>` : '';
+    case 'mark':
+    case 'sub':
+    case 'sup':
+    case 'code':
+    case 'pre':
+    case 'aside':
+    case 'footer':
+    case 'summary':
+    case 'figcaption':
+    case 'cite':
+    case 'h1':
+    case 'h2':
+    case 'h3':
+    case 'h4':
+    case 'h5':
+    case 'h6':
+      return inner ? `<${tag}>${inner}</${tag}>` : '';
+    case 'p': {
+      const trimmed = inner.replace(/^\n+|\n+$/g, '');
+      return trimmed ? `${el.previousSibling ? '\n' : ''}${trimmed}` : '';
+    }
+    case 'blockquote': {
+      if (!inner) return '';
+      return el.hasAttribute('expandable')
+        ? `<blockquote expandable>${inner}</blockquote>`
+        : `<blockquote>${inner}</blockquote>`;
+    }
+    case 'details':
+      return inner ? (el.hasAttribute('open') ? `<details open>${inner}</details>` : `<details>${inner}</details>`) : '';
+    case 'figure':
+      return inner ? `<figure>${inner}</figure>` : '';
+    case 'ul':
+    case 'ol':
+      return inner ? `<${tag}>\n${inner}</${tag}>` : '';
+    case 'li':
+      return `<li>${inner.trim()}</li>\n`;
+    case 'table':
+      return inner ? `<table bordered striped>\n${inner}</table>` : '';
+    case 'thead':
+    case 'tbody':
+      return inner;
+    case 'tr':
+      return inner ? `<tr>${inner}</tr>\n` : '';
+    case 'th':
+    case 'td':
+      return `<${tag}>${inner.trim()}</${tag}>`;
+    case 'a': {
+      const href = (el.getAttribute('href') ?? '').trim();
+      if (!href || !/^(https?:\/\/|tg:\/\/|mailto:|#)/i.test(href)) return inner;
+      return `<a href="${href.replace(/"/g, '&quot;')}">${inner || href}</a>`;
+    }
+    default:
+      return inner;
+  }
+}
+
+/**
+ * Serializes the root `contentEditable` element into clean Telegram HTML.
+ */
+export function serializeEditorRootToTelegramHtml(root: HTMLElement): string {
+  const raw = serializeChildNodes(root);
+  return raw.replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
 }

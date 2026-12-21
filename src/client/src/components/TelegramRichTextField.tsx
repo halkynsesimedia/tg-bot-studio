@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -10,8 +10,12 @@ import {
   Divider,
   FormControlLabel,
   IconButton,
+  List,
+  ListItemButton,
+  ListItemText,
   Menu,
   MenuItem,
+  Paper,
   Stack,
   Switch,
   TextField,
@@ -34,7 +38,7 @@ import CodeIcon from '@mui/icons-material/Code';
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import FormatQuoteIcon from '@mui/icons-material/FormatQuote';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
-import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import HtmlIcon from '@mui/icons-material/Html';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
 import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 import { useTranslation } from 'react-i18next';
@@ -46,7 +50,8 @@ import {
   insertTelegramSnippet,
   insertTelegramTable,
   isRichArticleHtml,
-  sanitizeTelegramPreviewHtml,
+  serializeEditorRootToTelegramHtml,
+  telegramHtmlToEditorHtml,
   toggleTelegramTag,
   type SelectionEditResult,
   type TelegramFormatTag,
@@ -64,21 +69,31 @@ export interface TelegramRichTextFieldProps {
   disabled?: boolean;
 }
 
-const PREVIEW_SX = {
-  fontSize: '0.92rem',
-  lineHeight: 1.6,
-  whiteSpace: 'pre-wrap',
+const VISUAL_CANVAS_SX = {
+  fontSize: '0.94rem',
+  lineHeight: 1.65,
   wordBreak: 'break-word',
-  '& h1': { fontSize: '1.45rem', fontWeight: 700, my: 1 },
-  '& h2': { fontSize: '1.22rem', fontWeight: 700, my: 0.85 },
-  '& h3': { fontSize: '1.05rem', fontWeight: 700, my: 0.7 },
+  outline: 'none',
+  '&:empty::before': {
+    content: 'attr(data-placeholder)',
+    color: 'text.disabled',
+    pointerEvents: 'none',
+  },
+  '& h1': { fontSize: '1.5rem', fontWeight: 700, my: 1 },
+  '& h2': { fontSize: '1.25rem', fontWeight: 700, my: 0.85 },
+  '& h3': { fontSize: '1.08rem', fontWeight: 700, my: 0.7 },
   '& p': { my: 0.5 },
   '& hr': { border: 0, borderTop: '1px solid', borderColor: 'divider', my: 1.5 },
   '& footer': { display: 'block', fontSize: '0.8rem', color: 'text.secondary', mt: 1 },
   '& ul, & ol': { my: 0.75, pl: 3 },
   '& li': { my: 0.25 },
   '& a': { color: 'primary.main', textDecoration: 'underline' },
-  '& mark': { bgcolor: 'warning.light', color: 'warning.contrastText', px: 0.35, borderRadius: 0.5 },
+  '& mark': {
+    bgcolor: 'warning.light',
+    color: 'warning.contrastText',
+    px: 0.35,
+    borderRadius: 0.5,
+  },
   '& code': {
     fontFamily: 'monospace',
     px: 0.5,
@@ -118,18 +133,19 @@ const PREVIEW_SX = {
     width: '100%',
     borderCollapse: 'collapse',
     my: 1,
-    fontSize: '0.85rem',
+    fontSize: '0.88rem',
   },
   '& th, & td': {
     border: '1px solid',
     borderColor: 'divider',
     px: 1,
-    py: 0.5,
+    py: 0.6,
     textAlign: 'left',
+    minWidth: 64,
   },
   '& th': { bgcolor: 'action.hover', fontWeight: 600 },
   '& figure': { m: 0, my: 1 },
-  '& figcaption': { fontSize: '0.8rem', color: 'text.secondary', mt: 0.5 },
+  '& figcaption': { fontSize: '0.82rem', color: 'text.secondary', mt: 0.5 },
   '& img': { maxWidth: '100%', borderRadius: 1, display: 'block' },
   '& .tg-preview-math': {
     fontFamily: 'monospace',
@@ -147,23 +163,41 @@ const PREVIEW_SX = {
     textAlign: 'center',
   },
   '& .tg-preview-spoiler': {
-    bgcolor: 'text.primary',
-    color: 'transparent',
+    bgcolor: 'action.selected',
+    borderBottom: '2px dotted',
+    borderColor: 'text.secondary',
     borderRadius: 0.5,
     px: 0.4,
-    cursor: 'pointer',
-    transition: 'all 0.15s ease',
-    '&:hover': {
-      bgcolor: 'action.selected',
-      color: 'inherit',
-    },
   },
 } as const;
 
+interface SlashCommandDef {
+  id: string;
+  keywords: string;
+  labelKey: string;
+}
+
+const SLASH_COMMAND_DEFS: readonly SlashCommandDef[] = [
+  { id: 'h1', keywords: 'h1 baslik heading 1', labelKey: 'richText.heading1' },
+  { id: 'h2', keywords: 'h2 baslik heading 2', labelKey: 'richText.heading2' },
+  { id: 'h3', keywords: 'h3 baslik heading 3', labelKey: 'richText.heading3' },
+  { id: 'ul', keywords: 'liste bullet ul madde', labelKey: 'richText.bulletList' },
+  { id: 'ol', keywords: 'numara ordered ol liste', labelKey: 'richText.numberedList' },
+  { id: 'check', keywords: 'gorev checklist checkbox kontrol', labelKey: 'richText.checklist' },
+  { id: 'table', keywords: 'tablo table', labelKey: 'richText.table' },
+  { id: 'image', keywords: 'gorsel resim image foto', labelKey: 'richText.image' },
+  { id: 'math', keywords: 'formul math latex sigma', labelKey: 'richText.math' },
+  { id: 'quote', keywords: 'alinti quote', labelKey: 'richText.quote' },
+  { id: 'details', keywords: 'detay acilir details', labelKey: 'richText.detailsBox' },
+  { id: 'hr', keywords: 'cizgi divider hr', labelKey: 'richText.divider' },
+  { id: 'code', keywords: 'kod code pre', labelKey: 'richText.codeBlock' },
+];
+
 /**
- * Telegram HTML & Bot API 10.1+ Native Rich Message (Article) editor with
- * undo/redo, headings, lists/checklists, tables, links, inline images, LaTeX
- * math formulas, live preview, and fullscreen split-pane Article mode.
+ * Visual WYSIWYG Telegram HTML & Bot API 10.1+ Native Rich Message (Article)
+ * editor. Editors write visually without seeing raw HTML tags, with slash
+ * commands (`/`), inline tables/lists/checklists/images/LaTeX math, fullscreen
+ * Article Zen mode, and an optional HTML source toggle.
  */
 export default function TelegramRichTextField({
   label,
@@ -177,10 +211,14 @@ export default function TelegramRichTextField({
   disabled = false,
 }: TelegramRichTextFieldProps): React.ReactElement {
   const { t } = useTranslation();
-  const inlineRef = useRef<HTMLTextAreaElement | null>(null);
-  const fullRef = useRef<HTMLTextAreaElement | null>(null);
+  const visualInlineRef = useRef<HTMLDivElement | null>(null);
+  const visualFullRef = useRef<HTMLDivElement | null>(null);
+  const htmlInlineRef = useRef<HTMLTextAreaElement | null>(null);
+  const htmlFullRef = useRef<HTMLTextAreaElement | null>(null);
+  const lastEmittedRef = useRef<string>(value);
+  const savedRangeRef = useRef<Range | null>(null);
 
-  const [showPreview, setShowPreview] = useState(false);
+  const [sourceMode, setSourceMode] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [redoStack, setRedoStack] = useState<string[]>([]);
@@ -189,8 +227,12 @@ export default function TelegramRichTextField({
   const [headingAnchor, setHeadingAnchor] = useState<HTMLElement | null>(null);
   const [listAnchor, setListAnchor] = useState<HTMLElement | null>(null);
 
+  // Slash command palette state
+  const [slashQuery, setSlashQuery] = useState<string | null>(null);
+  const [slashIndex, setSlashIndex] = useState(0);
+
   // Insert dialogs
-  const [savedSelection, setSavedSelection] = useState<{ start: number; end: number }>({
+  const [savedHtmlSelection, setSavedHtmlSelection] = useState<{ start: number; end: number }>({
     start: 0,
     end: 0,
   });
@@ -210,18 +252,52 @@ export default function TelegramRichTextField({
   const [mathLatex, setMathLatex] = useState('E = mc^2');
   const [mathBlock, setMathBlock] = useState(true);
 
-  const activeInput = (): HTMLTextAreaElement | null =>
-    fullscreen ? fullRef.current : inlineRef.current;
+  const activeVisualEl = (): HTMLDivElement | null =>
+    fullscreen ? visualFullRef.current : visualInlineRef.current;
 
-  function commitValue(nextValue: string, selStart?: number, selEnd?: number): void {
-    if (nextValue !== value) {
-      setUndoStack((prev) => [...prev.slice(-39), value]);
-      setRedoStack([]);
+  const activeHtmlEl = (): HTMLTextAreaElement | null =>
+    fullscreen ? htmlFullRef.current : htmlInlineRef.current;
+
+  // Keep visual DOM synced when external value changes, switching mode, or opening/closing fullscreen
+  useEffect(() => {
+    if (sourceMode) return;
+    const el = activeVisualEl();
+    if (!el) return;
+    if (value !== lastEmittedRef.current || el.innerHTML === '') {
+      const targetHtml = telegramHtmlToEditorHtml(value);
+      if (el.innerHTML !== targetHtml) {
+        el.innerHTML = targetHtml;
+      }
+      lastEmittedRef.current = value;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, sourceMode, fullscreen]);
+
+  function pushUndo(prev: string): void {
+    setUndoStack((s) => [...s.slice(-39), prev]);
+    setRedoStack([]);
+  }
+
+  function emitFromVisual(recordHistory = true): void {
+    const el = activeVisualEl();
+    if (!el) return;
+    const serialized = serializeEditorRootToTelegramHtml(el);
+    if (serialized !== value) {
+      if (recordHistory) pushUndo(value);
+      lastEmittedRef.current = serialized;
+      onChange(serialized);
+    }
+  }
+
+  function commitHtmlValue(nextValue: string, selStart?: number, selEnd?: number): void {
+    if (nextValue !== value) {
+      pushUndo(value);
+    }
+    lastEmittedRef.current = nextValue;
     onChange(nextValue);
     if (selStart !== undefined && selEnd !== undefined) {
       requestAnimationFrame(() => {
-        const el = activeInput();
+        const el = activeHtmlEl();
         if (!el) return;
         el.focus();
         el.setSelectionRange(selStart, selEnd);
@@ -229,16 +305,148 @@ export default function TelegramRichTextField({
     }
   }
 
-  function applyEdit(fn: (start: number, end: number) => SelectionEditResult): void {
-    const el = activeInput();
+  function saveVisualSelection(): void {
+    const sel = window.getSelection();
+    const root = activeVisualEl();
+    if (!sel || sel.rangeCount === 0 || !root) return;
+    const range = sel.getRangeAt(0);
+    if (root.contains(range.commonAncestorContainer)) {
+      savedRangeRef.current = range.cloneRange();
+    }
+  }
+
+  function restoreVisualSelection(): Range | null {
+    const root = activeVisualEl();
+    if (!root) return null;
+    root.focus();
+    const sel = window.getSelection();
+    if (!sel) return null;
+    if (savedRangeRef.current && root.contains(savedRangeRef.current.commonAncestorContainer)) {
+      sel.removeAllRanges();
+      sel.addRange(savedRangeRef.current);
+      return savedRangeRef.current;
+    }
+    const range = document.createRange();
+    range.selectNodeContents(root);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return range;
+  }
+
+  function insertVisualHtml(htmlFragment: string): void {
+    const root = activeVisualEl();
+    if (!root) return;
+    const range = restoreVisualSelection();
+    if (!range) return;
+    range.deleteContents();
+    const template = document.createElement('template');
+    template.innerHTML = htmlFragment;
+    const frag = template.content;
+    const lastNode = frag.lastChild;
+    range.insertNode(frag);
+    if (lastNode) {
+      const nextRange = document.createRange();
+      nextRange.setStartAfter(lastNode);
+      nextRange.collapse(true);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(nextRange);
+      savedRangeRef.current = nextRange.cloneRange();
+    }
+    emitFromVisual(true);
+  }
+
+  function removeCurrentSlashTrigger(): void {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (range.startContainer.nodeType !== 3) return;
+    const textNode = range.startContainer as Text;
+    const before = textNode.data.slice(0, range.startOffset);
+    const match = before.match(/(?:^|\s)(\/[^\s/]*)$/);
+    if (!match) return;
+    const tokenLen = match[1].length;
+    const startIdx = range.startOffset - tokenLen;
+    textNode.deleteData(startIdx, tokenLen);
+    const nextRange = document.createRange();
+    nextRange.setStart(textNode, startIdx);
+    nextRange.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(nextRange);
+    savedRangeRef.current = nextRange.cloneRange();
+  }
+
+  function applyVisualWrap(tagName: string, attrs?: Record<string, string>, fallbackText = ''): void {
+    const root = activeVisualEl();
+    if (!root) return;
+    const range = restoreVisualSelection();
+    if (!range) return;
+    const selectedText = range.toString();
+    const el = document.createElement(tagName);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+    }
+    el.textContent = selectedText || fallbackText || '\u200B';
+    range.deleteContents();
+    range.insertNode(el);
+    const nextRange = document.createRange();
+    nextRange.selectNodeContents(el);
+    nextRange.collapse(false);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(nextRange);
+    savedRangeRef.current = nextRange.cloneRange();
+    emitFromVisual(true);
+  }
+
+  function applyHtmlEdit(fn: (start: number, end: number) => SelectionEditResult): void {
+    const el = activeHtmlEl();
     const start = el?.selectionStart ?? value.length;
     const end = el?.selectionEnd ?? value.length;
     const next = fn(start, end);
-    commitValue(next.value, next.selectionStart, next.selectionEnd);
+    commitHtmlValue(next.value, next.selectionStart, next.selectionEnd);
   }
 
-  function applyTag(tag: TelegramFormatTag): void {
-    applyEdit((start, end) => toggleTelegramTag(value, start, end, tag));
+  function applyFormatTag(tag: TelegramFormatTag): void {
+    if (sourceMode) {
+      applyHtmlEdit((s, e) => toggleTelegramTag(value, s, e, tag));
+      return;
+    }
+    restoreVisualSelection();
+    if (tag === 'b') {
+      document.execCommand('bold');
+      emitFromVisual(true);
+    } else if (tag === 'i') {
+      document.execCommand('italic');
+      emitFromVisual(true);
+    } else if (tag === 'u') {
+      document.execCommand('underline');
+      emitFromVisual(true);
+    } else if (tag === 's') {
+      document.execCommand('strikeThrough');
+      emitFromVisual(true);
+    } else if (tag === 'tg-spoiler') {
+      applyVisualWrap('span', { class: 'tg-preview-spoiler' }, 'gizli metin');
+    } else if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
+      applyVisualWrap(tag, undefined, 'Başlık');
+    } else if (tag === 'blockquote') {
+      applyVisualWrap('blockquote', undefined, 'Alıntı');
+    } else if (tag === 'aside') {
+      applyVisualWrap('aside', undefined, 'Öne çıkan alıntı');
+    } else if (tag === 'footer') {
+      applyVisualWrap('footer', undefined, 'Dipnot');
+    } else if (tag === 'mark') {
+      applyVisualWrap('mark', undefined, 'vurgulu');
+    } else if (tag === 'code') {
+      applyVisualWrap('code', undefined, 'kod');
+    } else if (tag === 'pre') {
+      applyVisualWrap('pre', undefined, 'kod bloğu');
+    } else {
+      applyVisualWrap(tag);
+    }
   }
 
   function handleUndo(): void {
@@ -246,6 +454,7 @@ export default function TelegramRichTextField({
     const previous = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
     setRedoStack((s) => [...s.slice(-39), value]);
+    lastEmittedRef.current = '__force_sync__';
     onChange(previous);
   }
 
@@ -254,57 +463,74 @@ export default function TelegramRichTextField({
     const next = redoStack[redoStack.length - 1];
     setRedoStack((s) => s.slice(0, -1));
     setUndoStack((s) => [...s.slice(-39), value]);
+    lastEmittedRef.current = '__force_sync__';
     onChange(next);
   }
 
-  function captureSelection(): { start: number; end: number } {
-    const el = activeInput();
-    const sel = { start: el?.selectionStart ?? value.length, end: el?.selectionEnd ?? value.length };
-    setSavedSelection(sel);
-    return sel;
+  function captureAnySelection(): string {
+    if (sourceMode) {
+      const el = activeHtmlEl();
+      const sel = { start: el?.selectionStart ?? value.length, end: el?.selectionEnd ?? value.length };
+      setSavedHtmlSelection(sel);
+      return value.slice(sel.start, sel.end);
+    }
+    saveVisualSelection();
+    return savedRangeRef.current?.toString() ?? '';
   }
 
   function openLinkDialog(): void {
-    const sel = captureSelection();
-    setLinkText(value.slice(sel.start, sel.end));
+    const selected = captureAnySelection();
+    setLinkText(selected);
     setLinkUrl('');
     setLinkOpen(true);
   }
 
   function confirmInsertLink(): void {
     if (!linkUrl.trim()) return;
-    const next = insertTelegramLink(
-      value,
-      savedSelection.start,
-      savedSelection.end,
-      linkUrl,
-      linkText,
-    );
+    let href = linkUrl.trim();
+    if (!/^(https?:\/\/|tg:\/\/|mailto:|#)/i.test(href)) href = `https://${href}`;
     setLinkOpen(false);
-    commitValue(next.value, next.selectionStart, next.selectionEnd);
+    if (sourceMode) {
+      const next = insertTelegramLink(
+        value,
+        savedHtmlSelection.start,
+        savedHtmlSelection.end,
+        href,
+        linkText,
+      );
+      commitHtmlValue(next.value, next.selectionStart, next.selectionEnd);
+    } else {
+      const safeHref = href.replace(/"/g, '&quot;');
+      const labelText = (linkText || href).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      insertVisualHtml(`<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${labelText}</a>`);
+    }
   }
 
   function openTableDialog(): void {
-    captureSelection();
+    captureAnySelection();
     setTableRows(2);
     setTableCols(2);
     setTableOpen(true);
   }
 
   function confirmInsertTable(): void {
-    const next = insertTelegramTable(
-      value,
-      savedSelection.start,
-      savedSelection.end,
-      tableRows,
-      tableCols,
-    );
     setTableOpen(false);
-    commitValue(next.value, next.selectionStart, next.selectionEnd);
+    const snippet = insertTelegramTable('', 0, 0, tableRows, tableCols).value;
+    if (sourceMode) {
+      const next = insertTelegramSnippet(
+        value,
+        savedHtmlSelection.start,
+        savedHtmlSelection.end,
+        snippet,
+      );
+      commitHtmlValue(next.value, next.selectionStart, next.selectionEnd);
+    } else {
+      insertVisualHtml(`${snippet}<p><br/></p>`);
+    }
   }
 
   function openImageDialog(): void {
-    captureSelection();
+    captureAnySelection();
     setImageUrl('');
     setImageCaption('');
     setImageOpen(true);
@@ -312,63 +538,222 @@ export default function TelegramRichTextField({
 
   function confirmInsertImage(): void {
     if (!imageUrl.trim()) return;
-    const next = insertTelegramImage(
-      value,
-      savedSelection.start,
-      savedSelection.end,
-      imageUrl,
-      imageCaption,
-    );
     setImageOpen(false);
-    commitValue(next.value, next.selectionStart, next.selectionEnd);
+    const snippet = insertTelegramImage('', 0, 0, imageUrl, imageCaption).value;
+    if (sourceMode) {
+      const next = insertTelegramSnippet(
+        value,
+        savedHtmlSelection.start,
+        savedHtmlSelection.end,
+        snippet,
+      );
+      commitHtmlValue(next.value, next.selectionStart, next.selectionEnd);
+    } else {
+      insertVisualHtml(`${snippet}<p><br/></p>`);
+    }
   }
 
   function openMathDialog(): void {
-    const sel = captureSelection();
-    const selected = value.slice(sel.start, sel.end).trim();
+    const selected = captureAnySelection().trim();
     setMathLatex(selected || 'E = mc^2');
     setMathBlock(true);
     setMathOpen(true);
   }
 
   function confirmInsertMath(): void {
-    const next = insertTelegramMath(
-      value,
-      savedSelection.start,
-      savedSelection.end,
-      mathLatex,
-      mathBlock,
-    );
     setMathOpen(false);
-    commitValue(next.value, next.selectionStart, next.selectionEnd);
+    if (sourceMode) {
+      const next = insertTelegramMath(
+        value,
+        savedHtmlSelection.start,
+        savedHtmlSelection.end,
+        mathLatex,
+        mathBlock,
+      );
+      commitHtmlValue(next.value, next.selectionStart, next.selectionEnd);
+    } else {
+      const safeLatex = (mathLatex.trim() || 'E = mc^2').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      insertVisualHtml(
+        mathBlock
+          ? `<div class="tg-preview-math-block">${safeLatex}</div><p><br/></p>`
+          : `<span class="tg-preview-math">${safeLatex}</span>&nbsp;`,
+      );
+    }
   }
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
+  function insertListBlock(kind: 'ul' | 'ol' | 'checklist'): void {
+    if (sourceMode) {
+      applyHtmlEdit((s, e) => insertTelegramList(value, s, e, kind));
+      return;
+    }
+    const selected = captureAnySelection();
+    const snippet = insertTelegramList(selected, 0, selected.length, kind).value;
+    insertVisualHtml(`${snippet}<p><br/></p>`);
+  }
+
+  function insertExpandableQuote(): void {
+    if (sourceMode) {
+      applyHtmlEdit((s, e) => {
+        const sel = value.slice(s, e) || 'Alıntı metni';
+        return insertTelegramSnippet(value, s, e, `<blockquote expandable>${sel}</blockquote>`);
+      });
+      return;
+    }
+    applyVisualWrap('blockquote', { expandable: '' }, 'Katlanabilir alıntı metni');
+  }
+
+  function insertDetailsBlock(): void {
+    if (sourceMode) {
+      applyHtmlEdit((s, e) => {
+        const sel = value.slice(s, e) || 'Detay içeriği';
+        return insertTelegramSnippet(value, s, e, `<details><summary>Başlık</summary>${sel}</details>`);
+      });
+      return;
+    }
+    insertVisualHtml('<details open><summary>Başlık</summary><p>Detay içeriği</p></details><p><br/></p>');
+  }
+
+  function insertDividerBlock(): void {
+    if (sourceMode) {
+      applyHtmlEdit((s, e) => insertTelegramSnippet(value, s, e, '\n<hr/>\n'));
+      return;
+    }
+    insertVisualHtml('<hr/><p><br/></p>');
+  }
+
+  const filteredSlashCommands = useMemo(() => {
+    if (slashQuery === null) return [];
+    const q = slashQuery.trim().toLowerCase();
+    if (!q) return [...SLASH_COMMAND_DEFS];
+    return SLASH_COMMAND_DEFS.filter(
+      (cmd) => cmd.keywords.includes(q) || t(cmd.labelKey).toLowerCase().includes(q),
+    );
+  }, [slashQuery, t]);
+
+  function executeSlashCommand(cmd: SlashCommandDef): void {
+    removeCurrentSlashTrigger();
+    setSlashQuery(null);
+    setSlashIndex(0);
+    switch (cmd.id) {
+      case 'h1':
+        applyFormatTag('h1');
+        break;
+      case 'h2':
+        applyFormatTag('h2');
+        break;
+      case 'h3':
+        applyFormatTag('h3');
+        break;
+      case 'ul':
+        insertListBlock('ul');
+        break;
+      case 'ol':
+        insertListBlock('ol');
+        break;
+      case 'check':
+        insertListBlock('checklist');
+        break;
+      case 'table':
+        openTableDialog();
+        break;
+      case 'image':
+        openImageDialog();
+        break;
+      case 'math':
+        openMathDialog();
+        break;
+      case 'quote':
+        applyFormatTag('blockquote');
+        break;
+      case 'details':
+        insertDetailsBlock();
+        break;
+      case 'hr':
+        insertDividerBlock();
+        break;
+      case 'code':
+        applyFormatTag('pre');
+        break;
+    }
+  }
+
+  function detectSlashTrigger(): void {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) {
+      setSlashQuery(null);
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    if (!range.collapsed || range.startContainer.nodeType !== 3) {
+      setSlashQuery(null);
+      return;
+    }
+    const before = (range.startContainer as Text).data.slice(0, range.startOffset);
+    const match = before.match(/(?:^|\s)\/([^\s/]*)$/);
+    if (match) {
+      setSlashQuery(match[1]);
+      setSlashIndex(0);
+    } else {
+      setSlashQuery(null);
+    }
+  }
+
+  function handleVisualKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
     if (disabled) return;
+
+    if (slashQuery !== null && filteredSlashCommands.length > 0) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setSlashIndex((i) => (i + 1) % filteredSlashCommands.length);
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setSlashIndex((i) => (i - 1 + filteredSlashCommands.length) % filteredSlashCommands.length);
+        return;
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        executeSlashCommand(filteredSlashCommands[slashIndex] ?? filteredSlashCommands[0]);
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSlashQuery(null);
+        return;
+      }
+    }
+
     const mod = event.ctrlKey || event.metaKey;
     if (!mod || event.altKey) return;
     const key = event.key.toLowerCase();
     if (key === 'b') {
       event.preventDefault();
-      applyTag('b');
+      applyFormatTag('b');
     } else if (key === 'i') {
       event.preventDefault();
-      applyTag('i');
+      applyFormatTag('i');
     } else if (key === 'u') {
       event.preventDefault();
-      applyTag('u');
+      applyFormatTag('u');
     } else if (key === 'k') {
       event.preventDefault();
       openLinkDialog();
     } else if (key === 'z' && event.shiftKey) {
       event.preventDefault();
       handleRedo();
-    } else if (key === 'z') {
-      if (undoStack.length > 0) {
-        event.preventDefault();
-        handleUndo();
-      }
+    } else if (key === 'z' && undoStack.length > 0) {
+      event.preventDefault();
+      handleUndo();
     }
+  }
+
+  function handleVisualPaste(event: React.ClipboardEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    const plain = event.clipboardData.getData('text/plain');
+    if (!plain) return;
+    document.execCommand('insertText', false, plain);
+    emitFromVisual(true);
   }
 
   const richMode = isRichArticleHtml(value);
@@ -431,7 +816,10 @@ export default function TelegramRichTextField({
               <IconButton
                 size="small"
                 disabled={disabled}
-                onMouseDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  saveVisualSelection();
+                }}
                 onClick={(e) => setHeadingAnchor(e.currentTarget)}
                 sx={{ p: 0.5 }}
               >
@@ -446,7 +834,7 @@ export default function TelegramRichTextField({
                 size="small"
                 disabled={disabled}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyTag('b')}
+                onClick={() => applyFormatTag('b')}
                 sx={{ p: 0.5 }}
               >
                 <FormatBoldIcon fontSize="small" />
@@ -459,7 +847,7 @@ export default function TelegramRichTextField({
                 size="small"
                 disabled={disabled}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyTag('i')}
+                onClick={() => applyFormatTag('i')}
                 sx={{ p: 0.5 }}
               >
                 <FormatItalicIcon fontSize="small" />
@@ -472,7 +860,7 @@ export default function TelegramRichTextField({
                 size="small"
                 disabled={disabled}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyTag('u')}
+                onClick={() => applyFormatTag('u')}
                 sx={{ p: 0.5 }}
               >
                 <FormatUnderlinedIcon fontSize="small" />
@@ -485,7 +873,7 @@ export default function TelegramRichTextField({
                 size="small"
                 disabled={disabled}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyTag('s')}
+                onClick={() => applyFormatTag('s')}
                 sx={{ p: 0.5 }}
               >
                 <FormatStrikethroughIcon fontSize="small" />
@@ -498,7 +886,7 @@ export default function TelegramRichTextField({
                 size="small"
                 disabled={disabled}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyTag('code')}
+                onClick={() => applyFormatTag('code')}
                 sx={{ p: 0.5 }}
               >
                 <CodeIcon fontSize="small" />
@@ -511,7 +899,7 @@ export default function TelegramRichTextField({
                 size="small"
                 disabled={disabled}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyTag('pre')}
+                onClick={() => applyFormatTag('pre')}
                 sx={{ p: 0.5 }}
               >
                 <DataObjectIcon fontSize="small" />
@@ -524,7 +912,7 @@ export default function TelegramRichTextField({
                 size="small"
                 disabled={disabled}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyTag('blockquote')}
+                onClick={() => applyFormatTag('blockquote')}
                 sx={{ p: 0.5 }}
               >
                 <FormatQuoteIcon fontSize="small" />
@@ -537,7 +925,7 @@ export default function TelegramRichTextField({
                 size="small"
                 disabled={disabled}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyTag('tg-spoiler')}
+                onClick={() => applyFormatTag('tg-spoiler')}
                 sx={{ p: 0.5 }}
               >
                 <VisibilityOffOutlinedIcon fontSize="small" />
@@ -552,7 +940,10 @@ export default function TelegramRichTextField({
               <IconButton
                 size="small"
                 disabled={disabled}
-                onMouseDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  saveVisualSelection();
+                }}
                 onClick={(e) => setListAnchor(e.currentTarget)}
                 sx={{ p: 0.5 }}
               >
@@ -624,23 +1015,27 @@ export default function TelegramRichTextField({
           >
             {value.length}/{charLimit}
           </Typography>
-          {!isFullscreenBar && (
-            <Button
-              size="small"
-              variant={showPreview ? 'contained' : 'text'}
-              startIcon={<VisibilityOutlinedIcon sx={{ fontSize: 16 }} />}
-              onClick={() => setShowPreview((v) => !v)}
-              sx={{ py: 0.2, px: 0.9, minHeight: 26, fontSize: '0.75rem' }}
-            >
-              {t('richText.preview')}
-            </Button>
-          )}
+          <Button
+            size="small"
+            variant={sourceMode ? 'contained' : 'text'}
+            startIcon={<HtmlIcon sx={{ fontSize: 18 }} />}
+            onClick={() => {
+              setSlashQuery(null);
+              setSourceMode((v) => !v);
+            }}
+            sx={{ py: 0.2, px: 0.85, minHeight: 26, fontSize: '0.75rem' }}
+          >
+            {sourceMode ? t('richText.visualMode') : t('richText.htmlSource')}
+          </Button>
           <Tooltip
             title={isFullscreenBar ? t('richText.exitFullscreen') : t('richText.fullscreen')}
           >
             <IconButton
               size="small"
-              onClick={() => setFullscreen((v) => !v)}
+              onClick={() => {
+                setSlashQuery(null);
+                setFullscreen((v) => !v);
+              }}
               sx={{ p: 0.5 }}
             >
               {isFullscreenBar ? (
@@ -655,66 +1050,143 @@ export default function TelegramRichTextField({
     );
   }
 
-  function renderPreviewCard(): React.ReactElement {
-    return (
+  const visualEditorNode = (
+    <Box
+      sx={{
+        position: 'relative',
+        flex: fullscreen ? 1 : undefined,
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
       <Box
+        ref={fullscreen ? visualFullRef : visualInlineRef}
+        contentEditable={!disabled}
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        aria-label={label}
+        data-placeholder={placeholder || t('richText.slashHint')}
+        onInput={() => {
+          emitFromVisual(true);
+          detectSlashTrigger();
+        }}
+        onBlur={() => {
+          saveVisualSelection();
+          emitFromVisual(false);
+        }}
+        onKeyUp={() => {
+          saveVisualSelection();
+          detectSlashTrigger();
+        }}
+        onMouseUp={saveVisualSelection}
+        onKeyDown={handleVisualKeyDown}
+        onPaste={handleVisualPaste}
         sx={{
-          p: 1.5,
-          borderRadius: 1.5,
+          ...VISUAL_CANVAS_SX,
+          minHeight: fullscreen ? 480 : Math.max(108, minRows * 26),
+          flex: fullscreen ? 1 : undefined,
+          px: fullscreen ? 3 : 1.75,
+          py: fullscreen ? 2.5 : 1.25,
           border: '1px solid',
           borderColor: 'divider',
+          borderBottomLeftRadius: 8,
+          borderBottomRightRadius: 8,
+          borderTopLeftRadius: fullscreen ? 8 : 0,
+          borderTopRightRadius: fullscreen ? 8 : 0,
           bgcolor: 'background.paper',
-          height: fullscreen ? '100%' : 'auto',
-          overflowY: fullscreen ? 'auto' : 'visible',
-        }}
-      >
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ display: 'block', mb: 0.75, fontWeight: 600 }}
-        >
-          {t('richText.previewTitle')}
-        </Typography>
-        {value.trim() ? (
-          <Box
-            sx={PREVIEW_SX}
-            dangerouslySetInnerHTML={{ __html: sanitizeTelegramPreviewHtml(value) }}
-          />
-        ) : (
-          <Typography variant="caption" color="text.secondary">
-            {t('richText.previewEmpty')}
-          </Typography>
-        )}
-      </Box>
-    );
-  }
-
-  return (
-    <Box sx={{ width: fullWidth ? '100%' : 'auto' }}>
-      {renderToolbar(false)}
-
-      <TextField
-        inputRef={inlineRef}
-        label={label}
-        placeholder={placeholder}
-        multiline
-        minRows={minRows}
-        size={size}
-        fullWidth={fullWidth}
-        disabled={disabled}
-        value={value}
-        onChange={(event) => commitValue(event.target.value)}
-        onKeyDown={handleKeyDown}
-        helperText={helperText}
-        sx={{
-          '& .MuiOutlinedInput-root': {
-            borderTopLeftRadius: 0,
-            borderTopRightRadius: 0,
+          overflowY: 'auto',
+          maxWidth: fullscreen ? 820 : '100%',
+          width: '100%',
+          mx: fullscreen ? 'auto' : 0,
+          '&:focus': {
+            borderColor: 'primary.main',
+            boxShadow: (theme) => `0 0 0 1px ${theme.palette.primary.main}`,
           },
         }}
       />
 
-      {showPreview && <Box sx={{ mt: 1 }}>{renderPreviewCard()}</Box>}
+      {slashQuery !== null && filteredSlashCommands.length > 0 && (
+        <Paper
+          elevation={6}
+          sx={{
+            position: 'absolute',
+            left: fullscreen ? '50%' : 12,
+            transform: fullscreen ? 'translateX(-50%)' : undefined,
+            bottom: fullscreen ? 16 : undefined,
+            top: fullscreen ? undefined : '100%',
+            mt: 0.5,
+            zIndex: 1400,
+            width: 260,
+            maxHeight: 260,
+            overflowY: 'auto',
+            borderRadius: 1.5,
+          }}
+        >
+          <List dense disablePadding>
+            {filteredSlashCommands.map((cmd, idx) => (
+              <ListItemButton
+                key={cmd.id}
+                selected={idx === slashIndex}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  executeSlashCommand(cmd);
+                }}
+              >
+                <ListItemText
+                  primary={t(cmd.labelKey)}
+                  secondary={`/${cmd.id}`}
+                  slotProps={{
+                    primary: { variant: 'body2', sx: { fontWeight: 500 } },
+                    secondary: { variant: 'caption' },
+                  }}
+                />
+              </ListItemButton>
+            ))}
+          </List>
+        </Paper>
+      )}
+    </Box>
+  );
+
+  return (
+    <Box sx={{ width: fullWidth ? '100%' : 'auto' }}>
+      {label && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontWeight: 500 }}>
+          {label}
+        </Typography>
+      )}
+      {renderToolbar(false)}
+
+      {sourceMode ? (
+        <TextField
+          inputRef={htmlInlineRef}
+          placeholder={placeholder}
+          multiline
+          minRows={minRows}
+          size={size}
+          fullWidth={fullWidth}
+          disabled={disabled}
+          value={value}
+          onChange={(event) => commitHtmlValue(event.target.value)}
+          sx={{
+            '& .MuiOutlinedInput-root': {
+              borderTopLeftRadius: 0,
+              borderTopRightRadius: 0,
+              fontFamily: 'monospace',
+              fontSize: '0.85rem',
+            },
+          }}
+        />
+      ) : !fullscreen ? (
+        visualEditorNode
+      ) : null}
+
+      {helperText && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+          {helperText}
+        </Typography>
+      )}
 
       {/* Headings & Blocks Menu */}
       <Menu
@@ -722,165 +1194,77 @@ export default function TelegramRichTextField({
         open={Boolean(headingAnchor)}
         onClose={() => setHeadingAnchor(null)}
       >
-        <MenuItem
-          onClick={() => {
-            setHeadingAnchor(null);
-            applyTag('h1');
-          }}
-        >
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-            {t('richText.heading1')}
-          </Typography>
+        <MenuItem onClick={() => { setHeadingAnchor(null); applyFormatTag('h1'); }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{t('richText.heading1')}</Typography>
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setHeadingAnchor(null);
-            applyTag('h2');
-          }}
-        >
-          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-            {t('richText.heading2')}
-          </Typography>
+        <MenuItem onClick={() => { setHeadingAnchor(null); applyFormatTag('h2'); }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t('richText.heading2')}</Typography>
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setHeadingAnchor(null);
-            applyTag('h3');
-          }}
-        >
-          <Typography variant="body2" sx={{ fontWeight: 700 }}>
-            {t('richText.heading3')}
-          </Typography>
+        <MenuItem onClick={() => { setHeadingAnchor(null); applyFormatTag('h3'); }}>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>{t('richText.heading3')}</Typography>
         </MenuItem>
         <Divider />
-        <MenuItem
-          onClick={() => {
-            setHeadingAnchor(null);
-            applyTag('mark');
-          }}
-        >
+        <MenuItem onClick={() => { setHeadingAnchor(null); applyFormatTag('mark'); }}>
           {t('richText.highlight')}
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setHeadingAnchor(null);
-            applyEdit((s, e) => {
-              const sel = value.slice(s, e) || 'Alıntı metni';
-              return insertTelegramSnippet(
-                value,
-                s,
-                e,
-                `<blockquote expandable>${sel}</blockquote>`,
-              );
-            });
-          }}
-        >
+        <MenuItem onClick={() => { setHeadingAnchor(null); insertExpandableQuote(); }}>
           {t('richText.expandableQuote')}
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setHeadingAnchor(null);
-            applyTag('aside');
-          }}
-        >
+        <MenuItem onClick={() => { setHeadingAnchor(null); applyFormatTag('aside'); }}>
           {t('richText.pullQuote')}
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setHeadingAnchor(null);
-            applyEdit((s, e) => {
-              const sel = value.slice(s, e) || 'Detay içeriği';
-              return insertTelegramSnippet(
-                value,
-                s,
-                e,
-                `<details><summary>Başlık</summary>${sel}</details>`,
-              );
-            });
-          }}
-        >
+        <MenuItem onClick={() => { setHeadingAnchor(null); insertDetailsBlock(); }}>
           {t('richText.detailsBox')}
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setHeadingAnchor(null);
-            applyEdit((s, e) => insertTelegramSnippet(value, s, e, '\n<hr/>\n'));
-          }}
-        >
+        <MenuItem onClick={() => { setHeadingAnchor(null); insertDividerBlock(); }}>
           {t('richText.divider')}
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setHeadingAnchor(null);
-            applyTag('footer');
-          }}
-        >
+        <MenuItem onClick={() => { setHeadingAnchor(null); applyFormatTag('footer'); }}>
           {t('richText.footer')}
         </MenuItem>
       </Menu>
 
       {/* Lists Menu */}
-      <Menu
-        anchorEl={listAnchor}
-        open={Boolean(listAnchor)}
-        onClose={() => setListAnchor(null)}
-      >
-        <MenuItem
-          onClick={() => {
-            setListAnchor(null);
-            applyEdit((s, e) => insertTelegramList(value, s, e, 'ul'));
-          }}
-        >
+      <Menu anchorEl={listAnchor} open={Boolean(listAnchor)} onClose={() => setListAnchor(null)}>
+        <MenuItem onClick={() => { setListAnchor(null); insertListBlock('ul'); }}>
           {t('richText.bulletList')}
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setListAnchor(null);
-            applyEdit((s, e) => insertTelegramList(value, s, e, 'ol'));
-          }}
-        >
+        <MenuItem onClick={() => { setListAnchor(null); insertListBlock('ol'); }}>
           {t('richText.numberedList')}
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setListAnchor(null);
-            applyEdit((s, e) => insertTelegramList(value, s, e, 'checklist'));
-          }}
-        >
+        <MenuItem onClick={() => { setListAnchor(null); insertListBlock('checklist'); }}>
           {t('richText.checklist')}
         </MenuItem>
       </Menu>
 
-      {/* Fullscreen Article Mode Dialog */}
+      {/* Fullscreen Article Zen Mode */}
       <Dialog open={fullscreen} onClose={() => setFullscreen(false)} fullScreen>
         <DialogTitle sx={{ pb: 1 }}>{label || t('richText.articleEditorTitle')}</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 1 }}>
-          {renderToolbar(true)}
-          <Box
-            sx={{
-              flex: 1,
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-              gap: 2,
-              minHeight: 0,
-            }}
-          >
-            <TextField
-              inputRef={fullRef}
-              multiline
-              value={value}
-              onChange={(event) => commitValue(event.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={placeholder}
-              fullWidth
-              sx={{
-                height: '100%',
-                '& .MuiInputBase-root': { height: '100%', alignItems: 'flex-start' },
-                '& textarea': { height: '100% !important', overflowY: 'auto !important' },
-              }}
-            />
-            {renderPreviewCard()}
-          </Box>
+          <Box sx={{ maxWidth: 820, width: '100%', mx: 'auto' }}>{renderToolbar(true)}</Box>
+          {sourceMode ? (
+            <Box sx={{ flex: 1, maxWidth: 820, width: '100%', mx: 'auto' }}>
+              <TextField
+                inputRef={htmlFullRef}
+                multiline
+                value={value}
+                onChange={(event) => commitHtmlValue(event.target.value)}
+                fullWidth
+                sx={{
+                  height: '100%',
+                  '& .MuiInputBase-root': {
+                    height: '100%',
+                    alignItems: 'flex-start',
+                    fontFamily: 'monospace',
+                    fontSize: '0.88rem',
+                  },
+                  '& textarea': { height: '100% !important', overflowY: 'auto !important' },
+                }}
+              />
+            </Box>
+          ) : fullscreen ? (
+            visualEditorNode
+          ) : null}
         </DialogContent>
         <DialogActions>
           <Button variant="contained" onClick={() => setFullscreen(false)}>

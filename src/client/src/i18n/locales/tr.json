@@ -1581,6 +1581,9 @@
     "imageCaptionLabel": "Açıklama (isteğe bağlı)",
     "mathDialogTitle": "Matematik formülü ekle (LaTeX)",
     "mathLatexLabel": "LaTeX ifadesi",
-    "mathBlockLabel": "Ortalanmış blok olarak göster"
+    "mathBlockLabel": "Ortalanmış blok olarak göster",
+    "visualMode": "Görsel",
+    "htmlSource": "HTML",
+    "slashHint": "Başlık, tablo, liste, görsel veya formül için / yaz..."
   }
 }
