@@ -5,7 +5,7 @@ import type { BotFullInfo } from 'grammy/types';
 import { PrismaService } from '../database/prisma.service';
 import { ModuleHandlerRegistry } from './module-handler-registry';
 import { EngineHelpersService } from './engine-helpers.service';
-import { findModule } from './module-registry';
+import { findModule, runtimeOrder } from './module-registry';
 import { safeJsonObjectParse } from '../common/utils/json.util';
 import { SIMULATOR_TELEGRAM_ID, SIMULATOR_GROUP_ID } from '../common/utils/chat-targets.util';
 
@@ -502,7 +502,7 @@ export class SimulatorService {
       where: flowId ? { botId, moduleKey: 'flows' } : { botId, isEnabled: 1 },
       orderBy: { moduleKey: 'asc' },
     });
-    for (const row of rows) {
+    for (const row of runtimeOrder(rows)) {
       const handler = this.handlerRegistry.get(row.moduleKey);
       const definition = findModule(row.moduleKey);
       if (!handler || !definition) continue;

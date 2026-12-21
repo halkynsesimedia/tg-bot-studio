@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.9
+
+### Group moderation
+
+- Save multi-line blocklists, link and flood settings, deletion preferences and timed penalties per group. Match punctuation, Turkish text, RE2 patterns, embedded links and edited messages, including captions.
+- Apply content filters before automatic replies. Deletion and penalties are independent. **No penalty** no longer adds warnings. The separate automatic ban and bot-wide block for repeat offenders requires explicit opt-in.
+- Timed moderation actions accept 60 seconds through 365 days, or 0 for the default. Unsafe durations are skipped to prevent accidental permanent restrictions.
+- Check your existing rules after upgrading. Administrators, approved members and bots are exempt. Give the bot permission to delete messages. No database migration is required from 1.0.8.
+
+### Scheduled channel posts
+
+- Choose groups and channels together or schedule a channel-only post. Approve a pending channel in the editor or connect it by public username or numeric ID. Manual lookup checks that the bot can post and saves the verified numeric ID.
+- Each destination has its own delivery record. A connection revoked before dispatch now results in a failed delivery without sending to Telegram.
+
 ## 1.0.8
 
 ### Chat approval

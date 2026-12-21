@@ -431,7 +431,7 @@ Unified /start menu: chat folder (addlist), channel, group, and web buttons with
 
 For uploaded albums with buttons or uploads with long captions, the scheduler sends a separate message. After files are accepted, only this message can be retried. Telegram rate limits schedule up to three additional attempts respecting the requested delay. Refresh the table to see delivery progress. On rejection, correct the underlying problem before retrying. On timeout or interrupted dispatch, check the chat before choosing **Mark message delivered** or **Retry message only**. An uncertain file upload requires manual inspection.
 
-Timed channel posts with inline buttons and caption watermark.
+Select one or more groups and channels in the post editor. Each destination gets its own delivery record. You can approve a pending channel in the editor, or enter its public @username or private numeric ID and choose **Approve and select**. A manual lookup requires a running bot with permission to post and saves the channel's numeric ID. Approval adds a bot-wide connection even if you cancel the draft. Disabling the connection blocks later sends.
 
 ![Channel Post Scheduler](website/public/screens/scheduler.jpg)
 
@@ -632,7 +632,9 @@ Button, math or PM verification with kick timers and join requests.
 
 #### Moderation & Anti-Spam
 
-Blacklisted words, link blocking, flood control, strike escalation.
+Enable the module, choose an approved group, and give the bot permission to delete messages. Test with a regular member. Administrators, approved members and bots are exempt. Enter one word, phrase or RE2 expression per line, for example **free crypto** or **/sale[0-9]+/i**. Links and words are checked in text and media captions, including edits. Edits do not count toward the flood limit.
+
+Message deletion and penalties are independent. **No penalty** does not add warnings. **Warn** uses the group's shared warning ledger. The separate repeat-offender switch is off by default. If enabled with a positive threshold, repeated word or link violations ban the member in that group and block them for this bot. Per-entry actions take precedence. Flood and repeat-offender counters are in memory and reset on restart.
 
 ![Moderation & Anti-Spam](website/public/screens/moderation.jpg)
 

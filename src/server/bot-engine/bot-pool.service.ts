@@ -17,7 +17,7 @@ import {
   approveCheckout,
   observeStarsRefunds,
 } from './payment-events.service';
-import { findModule } from './module-registry';
+import { findModule, runtimeOrder } from './module-registry';
 
 /**
  * Bot row shape.
@@ -432,7 +432,7 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
       where: { botId, isEnabled: 1 },
       orderBy: { moduleKey: 'asc' },
     });
-    for (const row of rows) {
+    for (const row of runtimeOrder(rows)) {
       const handler = this.handlerRegistry.get(row.moduleKey);
       const definition = findModule(row.moduleKey);
       if (!handler || !definition) continue;

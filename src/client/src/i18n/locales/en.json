@@ -244,7 +244,10 @@
     "username": "Username",
     "usernameOptional": "Username (optional)",
     "usernamePlaceholder": "mychannel",
-    "recordsAria": "{{name}} records"
+    "recordsAria": "{{name}} records",
+    "scheduleHint": "Select groups and channels together. Give the bot permission to post in each channel. Approving a channel adds it to the bot’s connections.",
+    "addChannel": "Connect a channel",
+    "approveSelect": "Approve and select"
   },
   "help": {
     "open": "Documentation & Setup Guide",
@@ -294,7 +297,10 @@
     "SCHEDULE_FUTURE": "Choose a future date and time.",
     "APP_NAME_REQUIRED": "Enter a name for your app.",
     "FORM_CHANGED": "This form changed in another tab. Open the latest form or keep your draft to save again.",
-    "SESSION_KEY_UNAVAILABLE": "Session key unavailable. Restore the previous keys or reconnect the affected scan accounts."
+    "SESSION_KEY_UNAVAILABLE": "Session key unavailable. Restore the previous keys or reconnect the affected scan accounts.",
+    "MODERATION_DURATION": "Enter a duration between 60 seconds and 365 days, or use 0 for the default.",
+    "CHANNEL_LOOKUP": "Check the channel ID or username and bot access.",
+    "CHANNEL_POST_RIGHTS": "Could not verify channel posting rights. Check the bot’s administrator permissions."
   },
   "common": {
     "search": "Search",
@@ -923,7 +929,9 @@
     "colBlockedAt": "Blocked at",
     "colActions": "Actions",
     "invalidTelegramId": "Enter a numeric Telegram id.",
-    "blockHelp": "Blocks the user studio-wide for this bot: their private messages are dropped and they cannot pass support flows."
+    "blockHelp": "Blocks the user studio-wide for this bot: their private messages are dropped and they cannot pass support flows.",
+    "hint": "Choose a group and make sure the bot can delete messages. Admins and approved members are exempt.",
+    "off": "Filtering is off for this bot. Enable it to apply your saved group settings."
   },
   "updates": {
     "title": "Software updates",
@@ -1332,6 +1340,22 @@
       "menuStyle": {
         "flat": "One list",
         "categorized": "Group under headings"
+      },
+      "blocklistMode": {
+        "nothing": "No penalty",
+        "warn": "Warn",
+        "kick": "Kick",
+        "ban": "Ban",
+        "tban": "Temporarily ban",
+        "mute": "Mute",
+        "tmute": "Temporarily mute"
+      },
+      "floodMode": {
+        "kick": "Kick",
+        "ban": "Ban",
+        "tban": "Temporarily ban",
+        "mute": "Mute",
+        "tmute": "Temporarily mute"
       }
     },
     "moreSettings": "More settings",

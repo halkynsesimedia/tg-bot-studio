@@ -138,9 +138,11 @@ export function ChatModuleConfigsSection({
       connections.filter(
         (row) =>
           /^-?\d+$/.test(row.chat_id ?? row.chatId ?? '') &&
-          (row.type === 'group' || row.type === 'supergroup' || row.type === 'channel'),
+          (module.key === 'moderation'
+            ? (row.is_active ?? row.isActive) === 1 && ['group', 'supergroup'].includes(row.type)
+            : ['group', 'supergroup', 'channel'].includes(row.type)),
       ),
-    [connections],
+    [connections, module.key],
   );
 
   const groups = useMemo(
@@ -304,7 +306,11 @@ export function ChatModuleConfigsSection({
               <Stack spacing={1.5}>
                 <TextField
                   select
-                  label={t('chatConfigs.addChat')}
+                  label={
+                    module.key === 'moderation'
+                      ? t('connections.typeGroup')
+                      : t('chatConfigs.addChat')
+                  }
                   size="small"
                   fullWidth
                   value=""
@@ -504,7 +510,7 @@ function ChatConfigEditor({
     apiFetch<ChatSettingsSnapshot>(`/api/bots/${botId}/chat-settings/${chatId}/${module.key}`)
       .then((snapshot) => {
         if (!cancelled) {
-          setDraft(readDraft() ?? { ...snapshot.effective });
+          setDraft({ ...snapshot.effective, ...readDraft() });
           setBaseline(snapshot.overridden ? { ...snapshot.effective } : {});
         }
       })
@@ -556,6 +562,12 @@ function ChatConfigEditor({
     setError(null);
     const payload = { ...draft };
     delete payload.targetChats;
+    if (module.key === 'moderation' && Array.isArray(payload.blockedWords)) {
+      payload.blockedWords = payload.blockedWords
+        .filter((line): line is string => typeof line === 'string')
+        .map((line) => line.trim())
+        .filter(Boolean);
+    }
     apiFetch(`/api/bots/${botId}/chat-settings/${chatId}/${module.key}`, {
       method: 'PUT',
       body: JSON.stringify(payload),

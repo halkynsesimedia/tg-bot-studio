@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { StudioException } from '../../common/errors/studio-error';
 import { InlineKeyboard, InputFile, type Api } from 'grammy';
+import { ChatNotApprovedError } from '../../bot-engine/chat-approval';
 import { BotPoolService } from '../../bot-engine/bot-pool.service';
 import { renderTemplate } from '../../common/utils/template.util';
 import { safeTimeZone, wallTimeToUtc } from '../../common/utils/tz.util';
@@ -417,7 +418,10 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
                 continue;
               }
             }
-            const uncertain = accepted || (sending && !(code >= 400 && code < 500));
+            // The local approval gate rejects before any Telegram write.
+            const uncertain =
+              accepted ||
+              (sending && !(error instanceof ChatNotApprovedError) && !(code >= 400 && code < 500));
             this.logger.warn(
               `Scheduled post ${post.id}: ${uncertain ? 'confirmation required' : 'failed'}`,
             );

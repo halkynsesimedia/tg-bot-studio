@@ -636,6 +636,12 @@ export const MODULES: ModuleEntry[] = [
     pageType: 'config',
     chatScoped: true,
     configFields: [
+      { key: 'enabled', label: 'Filter messages in this group', type: 'switch' },
+      {
+        key: 'autoBanEnabled',
+        label: 'Ban repeat offenders in this group and block them for this bot',
+        type: 'switch',
+      },
       { key: 'blockedWords', label: 'Blocked words (one per line or /regex/)', type: 'stringList' },
       { key: 'blockLinks', label: 'Block links', type: 'switch' },
       { key: 'floodMessageLimit', label: 'Flood limit (0 = off)', type: 'number' },
@@ -648,6 +654,12 @@ export const MODULES: ModuleEntry[] = [
         options: ['nothing', 'warn', 'kick', 'ban', 'tban', 'mute', 'tmute'],
         help: 'Punishment for blocklist hits; per-entry {action} overrides this',
       },
+      {
+        key: 'blocklistDurationSeconds',
+        label: 'Timed blocklist action (seconds)',
+        type: 'number',
+      },
+      { key: 'floodDurationSeconds', label: 'Timed flood action (seconds)', type: 'number' },
       { key: 'blocklistDelete', label: 'Delete matching messages', type: 'switch' },
       {
         key: 'floodMode',

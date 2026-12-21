@@ -38,6 +38,7 @@ import PageHeader from './PageHeader';
 import ConfirmDialog from './ConfirmDialog';
 import DataTable, { type Column } from './DataTable';
 import { ConnectionSelect, ConnectionMultiSelect } from './ConnectionSelect';
+import { SchedulerTargets } from './SchedulerTargets';
 import MediaUploadField from './MediaUploadField';
 import { AttachmentPreview, AttachmentPreviewList } from './AttachmentPreview';
 import VisualButtonBuilder from './VisualButtonBuilder';
@@ -126,6 +127,9 @@ export default function CrudPage({
   const [confirmImmediate, setConfirmImmediate] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [form, setForm] = useState<Record<string, unknown> | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const missingTargets =
+    module.key === 'scheduler' && (!Array.isArray(form?.targetChatId) || !form.targetChatId.length);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -292,7 +296,7 @@ export default function CrudPage({
    * @returns {void}
    */
   function submit(sendNow = false): void {
-    if (!form || submitBusy || uploadBusy) return;
+    if (!form || submitBusy || uploadBusy || connecting || missingTargets) return;
     if (
       module.key === 'scheduler' &&
       !sendNow &&
@@ -767,7 +771,7 @@ export default function CrudPage({
 
       <Dialog
         open={Boolean(form)}
-        onClose={closeForm}
+        onClose={connecting ? undefined : closeForm}
         maxWidth="md"
         fullWidth
         fullScreen={compactDialogs}
@@ -800,55 +804,80 @@ export default function CrudPage({
                     'scheduledAt',
                   ].includes(field.key),
               )
-              .map((field) => (
-                <Box
-                  key={field.key}
-                  sx={{ gridColumn: WIDE_FORM_FIELD_TYPES.has(field.type) ? '1 / -1' : undefined }}
-                >
-                  {AI_FIELD_KINDS[field.key] && (
-                    <Box sx={{ mb: 0.5, display: 'flex', justifyContent: 'flex-end' }}>
-                      <AiGenerateButton
-                        botId={botId}
-                        kind={AI_FIELD_KINDS[field.key]}
-                        onResult={(value) =>
-                          setForm((current) => ({ ...(current ?? {}), [field.key]: value }))
-                        }
-                      />
+              .map((field) => {
+                if (module.key === 'scheduler' && field.key === 'targetChatId')
+                  return (
+                    <Box key={field.key} sx={{ gridColumn: '1 / -1', minWidth: 0 }}>
+                      {form && (
+                        <SchedulerTargets
+                          botId={botId}
+                          label={field.label}
+                          value={
+                            Array.isArray(form.targetChatId) ? form.targetChatId.map(String) : []
+                          }
+                          onChange={(targetChatId) =>
+                            setForm((current) => current && { ...current, targetChatId })
+                          }
+                          busy={connecting || submitBusy}
+                          onBusyChange={setConnecting}
+                        />
+                      )}
                     </Box>
-                  )}
-                  {TEMPLATE_FIELD_KINDS[field.key] && (
-                    <Box sx={{ mb: 0.5, display: 'flex', justifyContent: 'flex-end' }}>
-                      <TemplatePicker
-                        moduleKey={module.key}
-                        kind={TEMPLATE_FIELD_KINDS[field.key]}
-                        onPick={(payload) =>
-                          setForm((current) => ({
-                            ...(current ?? {}),
-                            [field.key]:
-                              typeof payload === 'string'
-                                ? payload
-                                : JSON.stringify(payload, null, 2),
-                          }))
-                        }
-                      />
-                    </Box>
-                  )}
-                  <CrudFormField
-                    botId={botId}
-                    field={field}
-                    value={form?.[field.key]}
-                    form={form}
-                    albumPreviewBase={editingId ? `/api${endpoint}/${editingId}/album` : undefined}
-                    onUploadBusyChange={setUploadBusy}
-                    onFormChange={(updates) =>
-                      setForm((current) => current && { ...current, ...updates })
-                    }
-                    onChange={(value) =>
-                      setForm((current) => current && { ...current, [field.key]: value })
-                    }
-                  />
-                </Box>
-              ))}
+                  );
+                return (
+                  <Box
+                    key={field.key}
+                    sx={{
+                      gridColumn: WIDE_FORM_FIELD_TYPES.has(field.type) ? '1 / -1' : undefined,
+                    }}
+                  >
+                    {AI_FIELD_KINDS[field.key] && (
+                      <Box sx={{ mb: 0.5, display: 'flex', justifyContent: 'flex-end' }}>
+                        <AiGenerateButton
+                          botId={botId}
+                          kind={AI_FIELD_KINDS[field.key]}
+                          onResult={(value) =>
+                            setForm((current) => ({ ...(current ?? {}), [field.key]: value }))
+                          }
+                        />
+                      </Box>
+                    )}
+                    {TEMPLATE_FIELD_KINDS[field.key] && (
+                      <Box sx={{ mb: 0.5, display: 'flex', justifyContent: 'flex-end' }}>
+                        <TemplatePicker
+                          moduleKey={module.key}
+                          kind={TEMPLATE_FIELD_KINDS[field.key]}
+                          onPick={(payload) =>
+                            setForm((current) => ({
+                              ...(current ?? {}),
+                              [field.key]:
+                                typeof payload === 'string'
+                                  ? payload
+                                  : JSON.stringify(payload, null, 2),
+                            }))
+                          }
+                        />
+                      </Box>
+                    )}
+                    <CrudFormField
+                      botId={botId}
+                      field={field}
+                      value={form?.[field.key]}
+                      form={form}
+                      albumPreviewBase={
+                        editingId ? `/api${endpoint}/${editingId}/album` : undefined
+                      }
+                      onUploadBusyChange={setUploadBusy}
+                      onFormChange={(updates) =>
+                        setForm((current) => current && { ...current, ...updates })
+                      }
+                      onChange={(value) =>
+                        setForm((current) => current && { ...current, [field.key]: value })
+                      }
+                    />
+                  </Box>
+                );
+              })}
             {module.key === 'giveaways' && (
               <Typography sx={{ gridColumn: '1/-1' }}>
                 {t('ux.giveawaySummary', {
@@ -878,23 +907,22 @@ export default function CrudPage({
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeForm} disabled={uploadBusy || submitBusy}>
+          <Button onClick={closeForm} disabled={uploadBusy || submitBusy || connecting}>
             {t('actions.cancel')}
           </Button>
           {module.key === 'scheduler' && !editingId && (
             <Button
               onClick={() => setConfirmImmediate(true)}
-              disabled={
-                uploadBusy ||
-                submitBusy ||
-                !Array.isArray(form?.targetChatId) ||
-                !form.targetChatId.length
-              }
+              disabled={uploadBusy || submitBusy || connecting || missingTargets}
             >
               {t('ux.sendNow')}
             </Button>
           )}
-          <Button variant="contained" onClick={() => submit()} disabled={submitBusy || uploadBusy}>
+          <Button
+            variant="contained"
+            onClick={() => submit()}
+            disabled={submitBusy || uploadBusy || connecting || missingTargets}
+          >
             {submitBusy ? t('common.saving') : t('actions.save')}
           </Button>
         </DialogActions>

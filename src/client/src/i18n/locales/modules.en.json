@@ -103,7 +103,7 @@
   },
   "scheduler": {
     "name": "Channel Post Scheduler",
-    "description": "Timed channel posts with inline buttons and caption watermark.",
+    "description": "Schedule a post for one or more groups and channels.",
     "docs": {
       "overview": [
         "Queue posts to channels with precise dispatch times, rich media, and inline buttons.",
@@ -133,7 +133,7 @@
         "help": "Local time offset for {date} and {time} placeholders and scheduling"
       },
       "targetChatId": {
-        "label": "Target chats (one or many)",
+        "label": "Groups and channels",
         "help": "Every selected chat receives its own scheduled post; manage the list in Chat Connections"
       },
       "messageText": {
@@ -479,6 +479,12 @@
       "floodDurationSeconds": {
         "label": "Flood punishment duration (seconds)",
         "help": "Duration for tmute/tban flood punishments (0 = default)"
+      },
+      "enabled": {
+        "label": "Filter messages in this group"
+      },
+      "autoBanEnabled": {
+        "label": "Ban repeat offenders in this group and block them for this bot"
       }
     },
     "searchTerms": "Moderation & Anti-Spam"

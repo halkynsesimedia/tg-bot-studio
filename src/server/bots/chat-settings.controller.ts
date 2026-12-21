@@ -8,6 +8,8 @@ import {
   Param,
   Put,
 } from '@nestjs/common';
+import { validModerationDuration } from '../common/utils/duration.util';
+import { StudioException } from '../common/errors/studio-error';
 import { PrismaService } from '../database/prisma.service';
 import { ChatSettingsService } from '../bot-engine/chat-settings.service';
 import { findModule, MODULE_REGISTRY } from '../bot-engine/module-registry';
@@ -128,6 +130,15 @@ export class ChatSettingsController {
     this.assertChatScoped(moduleKey);
     this.assertNumericChatId(chatId);
     this.assertOverrideFields(moduleKey, body ?? {});
+    if (moduleKey === 'moderation') {
+      for (const key of ['blocklistDurationSeconds', 'floodDurationSeconds']) {
+        if (body?.[key] !== undefined && !validModerationDuration(body[key]))
+          throw new StudioException(
+            'MODERATION_DURATION',
+            'Use 0 or a duration between 60 seconds and 365 days.',
+          );
+      }
+    }
     await this.chatSettings.setOverride(botId, chatId, moduleKey, body ?? {});
     return { success: true };
   }

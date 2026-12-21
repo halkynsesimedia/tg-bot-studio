@@ -1,6 +1,12 @@
 import type { Bot } from 'grammy';
 import type { ChatConnectionModel } from '../modules/connections/chat-connection.model';
 
+export class ChatNotApprovedError extends Error {
+  constructor() {
+    super('Chat is not approved or is disabled');
+  }
+}
+
 /** Run before payment, audience, group restrictions and feature middleware. */
 export function attachChatApproval(bot: Bot, botId: string, connections: ChatConnectionModel) {
   bot.use(async (ctx, next) => {
@@ -37,7 +43,7 @@ export function attachChatApproval(bot: Bot, botId: string, connections: ChatCon
         ? String(target)
         : String((await bot.api.getChat(String(target), signal)).id);
       const connection = await connections.findConnectionByChatId(botId, id);
-      if (connection?.isActive !== 1) throw new Error('Chat is not approved or is disabled');
+      if (connection?.isActive !== 1) throw new ChatNotApprovedError();
       if (String(target) !== id) checked = { ...checked, [field]: id };
     }
     return prev(method, checked, signal);

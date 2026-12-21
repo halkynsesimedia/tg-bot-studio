@@ -244,7 +244,10 @@
     "username": "Benutzername",
     "usernameOptional": "Benutzername (optional)",
     "usernamePlaceholder": "meinkanal",
-    "recordsAria": "Einträge von {{name}}"
+    "recordsAria": "Einträge von {{name}}",
+    "scheduleHint": "Wähle Gruppen und Kanäle zusammen aus. Der Bot benötigt Veröffentlichungsrechte. Bestätigte Kanäle werden den Verbindungen des Bots hinzugefügt.",
+    "addChannel": "Kanal verbinden",
+    "approveSelect": "Bestätigen und auswählen"
   },
   "help": {
     "open": "Dokumentation & Einrichtungsleitfaden",
@@ -294,7 +297,10 @@
     "SCHEDULE_FUTURE": "Wähle ein Datum und eine Uhrzeit in der Zukunft.",
     "APP_NAME_REQUIRED": "Gib deiner App einen Namen.",
     "FORM_CHANGED": "Das Formular wurde in einem anderen Tab geändert. Öffne die neue Version oder behalte deinen Entwurf zum erneuten Speichern.",
-    "SESSION_KEY_UNAVAILABLE": "Sitzungsschlüssel fehlt. Stelle frühere Schlüssel wieder her oder verbinde die betroffenen Konten neu."
+    "SESSION_KEY_UNAVAILABLE": "Sitzungsschlüssel fehlt. Stelle frühere Schlüssel wieder her oder verbinde die betroffenen Konten neu.",
+    "MODERATION_DURATION": "Gib eine Dauer von 60 Sekunden bis 365 Tagen ein. 0 verwendet den Standardwert.",
+    "CHANNEL_LOOKUP": "Prüfe die Kanal-ID oder den Benutzernamen und den Bot-Zugriff.",
+    "CHANNEL_POST_RIGHTS": "Veröffentlichungsrechte konnten nicht bestätigt werden. Prüfe die Adminrechte des Bots."
   },
   "common": {
     "search": "Suche",
@@ -923,7 +929,9 @@
     "colBlockedAt": "Gesperrt am",
     "colActions": "Aktionen",
     "invalidTelegramId": "Gib eine numerische Telegram-ID ein.",
-    "blockHelp": "Sperrt den Benutzer studio-weit für diesen Bot: Private Nachrichten werden verworfen und Support-Abläufe bleiben versperrt."
+    "blockHelp": "Sperrt den Benutzer studio-weit für diesen Bot: Private Nachrichten werden verworfen und Support-Abläufe bleiben versperrt.",
+    "hint": "Wähle eine Gruppe. Der Bot muss Nachrichten löschen können. Admins und freigegebene Mitglieder sind ausgenommen.",
+    "off": "Der Filter ist für diesen Bot aus. Aktiviere ihn für die gespeicherten Gruppen."
   },
   "updates": {
     "title": "Software-Updates",
@@ -1332,6 +1340,22 @@
       "menuStyle": {
         "flat": "Eine Liste",
         "categorized": "Nach Überschriften gruppieren"
+      },
+      "blocklistMode": {
+        "nothing": "Keine Strafe",
+        "warn": "Verwarnen",
+        "kick": "Entfernen",
+        "ban": "Sperren",
+        "tban": "Zeitweise sperren",
+        "mute": "Stummschalten",
+        "tmute": "Zeitweise stummschalten"
+      },
+      "floodMode": {
+        "kick": "Entfernen",
+        "ban": "Sperren",
+        "tban": "Zeitweise sperren",
+        "mute": "Stummschalten",
+        "tmute": "Zeitweise stummschalten"
       }
     },
     "moreSettings": "Weitere Einstellungen",

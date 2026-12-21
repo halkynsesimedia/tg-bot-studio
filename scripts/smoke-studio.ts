@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { strict as assert } from 'node:assert';
 import en from '../src/client/src/i18n/locales/en.json';
+import modulesTr from '../src/client/src/i18n/locales/modules.tr.json';
 import tr from '../src/client/src/i18n/locales/tr.json';
 
 // Boot the compiled release against a new SQLite database. The only bot is disabled.
@@ -53,7 +54,7 @@ try {
   try {
     sql.exec(`INSERT INTO bots(id,name,token,is_active) VALUES ('smoke','Smoke Studio','fixture-offline',0);
     INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('smoke',-10042,'Reading Club','supergroup');
-    INSERT INTO bot_modules(bot_id,module_key,is_enabled,config_json) VALUES ('smoke','webhooks',1,'{}'),('smoke','broadcast',1,'{}');
+    INSERT INTO bot_modules(bot_id,module_key,is_enabled,config_json) VALUES ('smoke','webhooks',1,'{}'),('smoke','broadcast',1,'{}'),('smoke','moderation',1,'{}'),('smoke','scheduler',1,'{}');
     INSERT INTO mini_apps(id,bot_id,name,slug,title,template_type,config_json) VALUES
       ('help','smoke','Help QA','help','Support QA','support','{}'),
       ('store','smoke','Store QA','store','Store QA','ecommerce','{"products":[{"id":"sku","title":"QA book","price":7}]}'),
@@ -347,6 +348,93 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('switch', { name: tr.connections.autoApprove, checked: true }).waitFor();
 
+  phase = 'mobile moderation editor';
+  await page.goto(origin + '/bots/smoke/m/moderation');
+  await page.getByRole('combobox', { name: tr.connections.typeGroup, exact: true }).click();
+  await page.getByRole('option', { name: /Reading Club/ }).click();
+  const words = page.getByLabel(modulesTr.moderation.fields.blockedWords.label);
+  await words.pressSequentially('free crypto');
+  await words.press('Enter');
+  await words.pressSequentially('/sale/i');
+  const links = page.getByRole('switch', { name: modulesTr.moderation.fields.blockLinks.label });
+  await links.click();
+  assert.equal(
+    await page
+      .getByRole('switch', { name: modulesTr.moderation.fields.blocklistDelete.label })
+      .isChecked(),
+    true,
+  );
+  const persisted = page.waitForResponse(
+    (r) => r.url().endsWith('/chat-settings/-10042/moderation') && r.request().method() === 'PUT',
+  );
+  await page
+    .getByRole('button', { name: tr.ux.saveGroup.replace('{{name}}', 'Reading Club') })
+    .click();
+  assert.ok((await persisted).ok());
+  await page.reload();
+  await words.waitFor();
+  assert.equal(await words.inputValue(), 'free crypto\n/sale/i');
+  assert.equal(await links.isChecked(), true);
+
+  phase = 'mobile group and channel scheduling';
+  const seed = new Database(dbPath);
+  try {
+    seed.exec(
+      "INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('smoke',-10093,'Club News','channel')",
+    );
+  } finally {
+    seed.close();
+  }
+  await page.goto(origin + '/bots/smoke/m/scheduler');
+  await page.getByRole('button', { name: tr.ux.add.scheduler, exact: true }).click();
+  await dialog
+    .getByRole('combobox', { name: modulesTr.scheduler.fields.targetChatId.label })
+    .click();
+  await page.getByRole('option', { name: /Reading Club/ }).click();
+  await page.keyboard.press('Escape');
+  await dialog
+    .getByRole('button', { name: tr.connections.approveSelect, disabled: false })
+    .first()
+    .click();
+  await dialog
+    .getByText(/Kanal · Club News · -10093/)
+    .first()
+    .waitFor();
+  await dialog.getByLabel(modulesTr.scheduler.fields.messageText.label).fill('Merhaba');
+  await dialog.getByText(tr.common.plus1h, { exact: true }).click();
+  const scheduled = page.waitForResponse(
+    (r) => r.url().endsWith('/scheduler/posts') && r.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: tr.actions.save, exact: true }).click();
+  const queued = await scheduled;
+  assert.ok(queued.ok());
+  const targets = (await queued.json()).data.map(
+    (row: { targetChatId: string }) => row.targetChatId,
+  );
+  assert.deepEqual(targets.sort(), ['-10042', '-10093']);
+  await page.reload();
+  await page.getByRole('button', { name: tr.ux.add.scheduler, exact: true }).click();
+  await dialog
+    .getByRole('combobox', { name: modulesTr.scheduler.fields.targetChatId.label })
+    .click();
+  phase = 'channel-only scheduling after reload';
+  await page.getByRole('option', { name: /Kanal · Club News/ }).click();
+  await page.keyboard.press('Escape');
+  await dialog.getByLabel(modulesTr.scheduler.fields.messageText.label).fill('Yalnızca kanal');
+  await dialog.getByText(tr.common.plus24h, { exact: true }).click();
+  const channelOnly = page.waitForResponse(
+    (r) => r.url().endsWith('/scheduler/posts') && r.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: tr.actions.save, exact: true }).click();
+  const channelResponse = await channelOnly;
+  assert.ok(channelResponse.ok());
+  const channelPosts = (await channelResponse.json()).data;
+  assert.equal(channelPosts.length, 1);
+  assert.equal(channelPosts[0].targetChatId, '-10093');
+  assert.equal(channelPosts[0].status, 'pending');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+
   phase = 'encrypted backup';
   const backup = await ctx.request.post(origin + '/api/backup');
   assert.ok(backup.ok(), 'Backup returned HTTP ' + backup.status());
@@ -358,7 +446,7 @@ try {
   assert.ok(bytes.length > 1000 && !bytes.includes(Buffer.from('SQLite format 3')));
   assert.equal(issues.length, 0, issues.join(', '));
   console.log(
-    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, Turkish mobile layout, chat approval and encrypted download.',
+    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, Turkish mobile layout, chat approval, moderation settings, mixed and channel-only scheduling and encrypted download.',
   );
 } catch (error) {
   // Never echo generated keys, API bodies or DOM text.

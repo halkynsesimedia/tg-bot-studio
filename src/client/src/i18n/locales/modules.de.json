@@ -103,7 +103,7 @@
   },
   "scheduler": {
     "name": "Kanal-Post-Scheduler",
-    "description": "Zeitgesteuerte Kanalbeiträge mit Inline-Buttons und Beschriftungs-Wasserzeichen.",
+    "description": "Plane einen Beitrag für eine oder mehrere Gruppen und Kanäle.",
     "docs": {
       "overview": [
         "Beiträge mit präzisen Sendezeiten, reichen Medien und Inline-Buttons in Kanäle einreihen.",
@@ -133,7 +133,7 @@
         "help": "Lokaler Zeitversatz für {date}- und {time}-Platzhalter und Planung"
       },
       "targetChatId": {
-        "label": "Ziel-Chats (einer oder viele)",
+        "label": "Gruppen und Kanäle",
         "help": "Jeder gewählte Chat erhält seinen eigenen geplanten Beitrag; Liste in Chat-Verbindungen verwalten"
       },
       "messageText": {
@@ -479,6 +479,12 @@
       "floodDurationSeconds": {
         "label": "Flood-Strafe Dauer (Sekunden)",
         "help": "Dauer für tmute/tban-Flood-Strafen (0 = Standard)"
+      },
+      "enabled": {
+        "label": "Nachrichten in dieser Gruppe filtern"
+      },
+      "autoBanEnabled": {
+        "label": "Bei wiederholten Verstößen in der Gruppe sperren und für diesen Bot blockieren"
       }
     },
     "searchTerms": "Moderation & Anti-Spam"

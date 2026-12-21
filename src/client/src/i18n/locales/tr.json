@@ -244,7 +244,10 @@
     "username": "Kullanıcı Adı",
     "usernameOptional": "Kullanıcı Adı (isteğe bağlı)",
     "usernamePlaceholder": "kanalim",
-    "recordsAria": "{{name}} kayıtları"
+    "recordsAria": "{{name}} kayıtları",
+    "scheduleHint": "Grup ve kanalları birlikte seçebilirsin. Kanalda bota gönderi yayınlama yetkisi ver. Onayladığın kanal botun bağlantılarına eklenir.",
+    "addChannel": "Kanal bağla",
+    "approveSelect": "Onayla ve seç"
   },
   "help": {
     "open": "Dokümantasyon & Kurulum Rehberi",
@@ -294,7 +297,10 @@
     "SCHEDULE_FUTURE": "Gelecekte bir gün ve saat seç.",
     "APP_NAME_REQUIRED": "Uygulaman için bir ad yaz.",
     "FORM_CHANGED": "Form başka bir sekmede değişti. Güncel formu açabilir veya kendi taslağını koruyup yeniden kaydedebilirsin.",
-    "SESSION_KEY_UNAVAILABLE": "Oturum anahtarı kullanılamıyor. Önceki anahtarları geri yükle veya etkilenen tarama hesaplarını yeniden bağla."
+    "SESSION_KEY_UNAVAILABLE": "Oturum anahtarı kullanılamıyor. Önceki anahtarları geri yükle veya etkilenen tarama hesaplarını yeniden bağla.",
+    "MODERATION_DURATION": "Süreyi 60 saniye ile 365 gün arasında gir. Varsayılan süre için 0 kullan.",
+    "CHANNEL_LOOKUP": "Kanal kimliğini veya kullanıcı adını ve botun kanala erişimini kontrol et.",
+    "CHANNEL_POST_RIGHTS": "Botun kanalda gönderi yayınlama izni doğrulanamadı. Yönetici yetkilerini kontrol et."
   },
   "common": {
     "search": "Ara",
@@ -923,7 +929,9 @@
     "colBlockedAt": "Engellenme",
     "colActions": "İşlemler",
     "invalidTelegramId": "Sayısal bir Telegram id girin.",
-    "blockHelp": "Kullanıcıyı bu bot için stüdyo genelinde engeller: özel mesajları düşer ve destek akışlarından geçemez."
+    "blockHelp": "Kullanıcıyı bu bot için stüdyo genelinde engeller: özel mesajları düşer ve destek akışlarından geçemez.",
+    "hint": "Bir grup seç ve botun mesaj silebildiğini kontrol et. Yöneticiler ve onaylı üyeler filtreden muaftır.",
+    "off": "Filtre bu botta kapalı. Kaydettiğin gruplarda çalışması için özelliği aç."
   },
   "updates": {
     "title": "Yazılım güncellemeleri",
@@ -1332,6 +1340,22 @@
       "menuStyle": {
         "flat": "Tek liste",
         "categorized": "Başlıklarla grupla"
+      },
+      "blocklistMode": {
+        "nothing": "Ceza yok",
+        "warn": "Uyar",
+        "kick": "Gruptan çıkar",
+        "ban": "Yasakla",
+        "tban": "Geçici yasakla",
+        "mute": "Sustur",
+        "tmute": "Geçici sustur"
+      },
+      "floodMode": {
+        "kick": "Gruptan çıkar",
+        "ban": "Yasakla",
+        "tban": "Geçici yasakla",
+        "mute": "Sustur",
+        "tmute": "Geçici sustur"
       }
     },
     "moreSettings": "Diğer ayarlar",

@@ -103,7 +103,7 @@
   },
   "scheduler": {
     "name": "Gönderi planla",
-    "description": "Kanalda yayınlanacak mesajı ve gönderileceği saati seç.",
+    "description": "Bir veya daha fazla grup ve kanal seç, gönderi zamanını belirle.",
     "fields": {
       "watermarkText": {
         "label": "Filigran metni",
@@ -114,7 +114,7 @@
         "help": "Örneğin İstanbul için 180. Tarih ve saat alanı cihazının yerel saatini kullanır."
       },
       "targetChatId": {
-        "label": "Hedef sohbetler (bir veya birden fazla)",
+        "label": "Gruplar ve kanallar",
         "help": "Seçilen her sohbet kendi zamanlanmış gönderisini alır; listeyi Sohbet Bağlantıları'nda yönetin"
       },
       "messageText": {
@@ -442,11 +442,11 @@
         "label": "Flood penceresi (saniye)"
       },
       "autoBanAfterStrikes": {
-        "label": "İhtar sonrası otomatik ban (0 = kapalı)"
+        "label": "Otomatik yasak için ihlal sayısı (0 = kapalı)"
       },
       "blocklistMode": {
-        "label": "Blacklist modu",
-        "help": "Blacklist eşleşmelerinde uygulanacak ceza; kayıt başına {aksiyon} bunu geçersiz kılar"
+        "label": "Kelime ve bağlantı ihlallerinde uygulanacak ceza",
+        "help": "Satır sonundaki {ban} gibi bir kural genel cezanın yerini alır."
       },
       "blocklistDelete": {
         "label": "Eşleşen mesajları sil"
@@ -455,18 +455,24 @@
         "label": "Flood cezası"
       },
       "blocklistDurationSeconds": {
-        "label": "Blacklist tban/tmute süresi (saniye)",
+        "label": "Geçici yasağın veya susturmanın süresi (saniye)",
         "help": "Süreli blacklist cezaları için süre (0 = varsayılan)"
       },
       "floodDurationSeconds": {
-        "label": "Flood cezası süresi (saniye)",
+        "label": "Art arda mesaj cezasının süresi (saniye)",
         "help": "tmute/tban flood cezaları için süre (0 = varsayılan)"
+      },
+      "enabled": {
+        "label": "Bu grupta mesajları filtrele"
+      },
+      "autoBanEnabled": {
+        "label": "Tekrarlayan ihlallerde üyeyi gruptan yasakla ve bu botta engelle"
       }
     },
     "docs": {
       "overview": [
         "Kara listedeki kelimelerle (düz veya /regex/ biçimi), bağlantılarla veya flood ile eşleşen mesajları siler.",
-        "Tekrarlayan ihlaller stüdyo düzeyi ban ve sohbetten atmaya yükselir.",
+        "Otomatik yasaklamayı açarsan tekrarlayan kelime ve bağlantı ihlallerinde üye gruptan yasaklanır ve bu botta engellenir.",
         "Banlanan kullanıcılar inceleme ve manuel ban kaldırma için burada listelenir.",
         "İkisi de etkinken Locks bu modülden önce çalışır; kilit isabetleri blacklist'e ulaşmaz."
       ],

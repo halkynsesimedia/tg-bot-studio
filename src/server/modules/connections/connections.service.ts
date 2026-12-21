@@ -144,6 +144,38 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
     return list.map(toChatConnectionRow);
   }
 
+  /** Explicit approval from the scheduler. Pin the verified channel ID even for public aliases. */
+  async connectChannel(botId: string, reference: unknown): Promise<ChatConnectionRow> {
+    const bot = this.pool.getBot(botId);
+    if (!bot)
+      throw new StudioException('BOT_NOT_RUNNING', 'Start the bot before connecting a channel');
+    const ref = normalizeChatId(reference);
+    const chat = await bot.api.getChat(ref).catch(() => null);
+    if (chat?.type !== 'channel' || !Number.isSafeInteger(chat.id) || chat.id >= 0)
+      throw new StudioException(
+        'CHANNEL_LOOKUP',
+        'Check the channel ID or username and bot access',
+      );
+    const member = await bot.api.getChatMember(chat.id, bot.botInfo.id).catch(() => null);
+    if (
+      member?.status !== 'creator' &&
+      !(member?.status === 'administrator' && member.can_post_messages)
+    )
+      throw new StudioException(
+        'CHANNEL_POST_RIGHTS',
+        'Could not verify permission to post in this channel',
+      );
+    const chatId = String(chat.id);
+    const existing = await this.connectionModel.findConnectionByChatId(botId, chatId);
+    if (existing?.isActive === 1) return toChatConnectionRow(existing);
+    return this.create(botId, {
+      chatId,
+      type: 'channel',
+      title: chat.title,
+      username: chat.username,
+    });
+  }
+
   /**
    * Creates a connection.
    */

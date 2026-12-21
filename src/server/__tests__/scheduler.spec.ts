@@ -1,3 +1,6 @@
+import { attachChatApproval } from '../bot-engine/chat-approval';
+import { ChatConnectionModel } from '../modules/connections/chat-connection.model';
+import { ConnectionsService } from '../modules/connections/connections.service';
 import { UploadsService } from '../uploads/uploads.service';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
@@ -251,4 +254,61 @@ test('interrupted follow-up requires explicit confirmation and sends nothing on 
   await scheduler['dispatchDue']();
   expect(calls).toHaveLength(0);
   expect((await scheduler.list(botId))[0].status).toBe('done');
+});
+
+test('pins public and private channels, schedules mixed destinations and checks approval again when due', async () => {
+  const { botId, bot, scheduler, calls } = await setup('channel-scheduling');
+  const model = new ChatConnectionModel(prisma as PrismaService);
+  const connections = new ConnectionsService(
+    model,
+    prisma as PrismaService,
+    { getBot: () => bot } as never,
+  );
+  connections.onApplicationShutdown();
+  const news = -1005555555555;
+  const privateId = -1007777777777;
+  let canPost = false;
+  bot.api.config.use(async (prev, method, payload, signal) => {
+    if (method === 'getChat') {
+      const ref = String((payload as { chat_id: string }).chat_id);
+      return {
+        ok: true,
+        result: {
+          id: ref === '@news' ? news : Number(ref),
+          title: 'News',
+          type: ref === '-42' ? 'group' : 'channel',
+        },
+      } as never;
+    }
+    if (method === 'getChatMember')
+      return { ok: true, result: { status: 'administrator', can_post_messages: canPost } } as never;
+    return prev(method, payload, signal);
+  });
+  attachChatApproval(bot, botId, model);
+  await expect(connections.connectChannel(botId, '@news')).rejects.toThrow('permission');
+  await expect(connections.connectChannel(botId, '-42')).rejects.toThrow('channel ID');
+  expect(await connections.list(botId)).toHaveLength(0);
+  canPost = true;
+  const channel = await connections.connectChannel(botId, '@news');
+  expect(channel.chat_id).toBe(String(news));
+  expect((await connections.connectChannel(botId, String(news))).id).toBe(channel.id);
+  const other = await connections.connectChannel(botId, String(privateId));
+  await connections.create(botId, { chatId: '-42', type: 'group' });
+  const rows = await scheduler.create(botId, {
+    targetChatId: ['-42', channel.chat_id, other.chat_id, String(news)],
+    messageText: 'Announcement',
+    scheduledAt: new Date(Date.now() + 3600000).toISOString(),
+  });
+  expect(rows).toHaveLength(3);
+  await scheduler['dispatchDue']();
+  expect(calls).toHaveLength(0);
+  await connections.update(botId, other.id, { isActive: false });
+  await prisma.scheduledPost.updateMany({ where: { botId }, data: { scheduledAt: due } });
+  await scheduler['dispatchDue']();
+  await scheduler['dispatchDue']();
+  expect(calls.map((c) => c.method)).toEqual(['sendMessage', 'sendMessage']);
+  expect(new Set(calls.map((c) => c.payload.chat_id))).toEqual(new Set([-42, news]));
+  const byId = new Map((await scheduler.list(botId)).map((row) => [row.targetChatId, row.status]));
+  expect(byId.get(String(news))).toBe('done');
+  expect(byId.get(String(privateId))).toBe('failed');
 });

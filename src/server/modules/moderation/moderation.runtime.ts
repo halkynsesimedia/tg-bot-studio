@@ -11,7 +11,7 @@ import { ChatSettingsService } from '../../bot-engine/chat-settings.service';
 import { RestrictionsService } from '../../bot-engine/restrictions.service';
 import { PrismaService } from '../../database/prisma.service';
 import { isChatTargeted, SIMULATOR_GROUP_ID } from '../../common/utils/chat-targets.util';
-import { splitDurationArg } from '../../common/utils/duration.util';
+import { splitDurationArg, validModerationDuration } from '../../common/utils/duration.util';
 import { userMentionHtml } from '../../common/utils/telegram-text.util';
 import { matchBlocklist } from './blocklist-matcher';
 
@@ -89,15 +89,13 @@ export class ModerationRuntime extends BotModuleHandler {
   register(ctx: ModuleRuntimeContext): void {
     const { bot, botId } = ctx;
 
-    bot.on('message', async (update, next) => {
+    bot.on(['message', 'edited_message'], async (update, next) => {
       let blocked = false;
       try {
         if (update.chat?.type !== 'supergroup' && update.chat?.type !== 'group') {
-          await next();
           return;
         }
         if (!update.from || update.from.id === bot.botInfo?.id) {
-          await next();
           return;
         }
         const chatId = update.chat.id;
@@ -108,13 +106,11 @@ export class ModerationRuntime extends BotModuleHandler {
 
         const config = await this.chatSettings.getEffectiveConfig(botId, chatId, this.moduleKey);
         if (!isChatTargeted(config.targetChats, chatId)) {
-          await next();
           return;
         }
 
         // Admins and approved users are immune to automated moderation.
         if (await this.isImmune(botId, update, chatId, from)) {
-          await next();
           return;
         }
 
@@ -123,7 +119,7 @@ export class ModerationRuntime extends BotModuleHandler {
         const blockedWords = Array.isArray(config.blockedWords)
           ? (config.blockedWords as string[])
           : [];
-        if (blockedWords.length > 0 && config.blocklistDelete !== false) {
+        if (blockedWords.length > 0) {
           const hit = matchBlocklist(blockedWords, update.msg, from);
           if (hit) {
             blocked = true;
@@ -145,7 +141,10 @@ export class ModerationRuntime extends BotModuleHandler {
         const text = update.msg.text ?? update.msg.caption ?? '';
         if (
           config.blockLinks === true &&
-          (text.includes('http://') || text.includes('https://') || text.includes('t.me/'))
+          ((update.msg.entities ?? update.msg.caption_entities ?? []).some(
+            (entity) => entity.type === 'url' || entity.type === 'text_link',
+          ) ||
+            /(?:https?:\/\/|\b(?:www\.|t\.me\/|telegram\.me\/))/i.test(text))
         ) {
           blocked = true;
           await this.applyBlocklistHit(ctx, update, chatId, from, config, 'Link posting');
@@ -154,7 +153,7 @@ export class ModerationRuntime extends BotModuleHandler {
 
         // Flood control (persistent window via sliding timestamps).
         const floodLimit = Number(config.floodMessageLimit ?? 0);
-        if (floodLimit > 0) {
+        if (!update.editedMessage && floodLimit > 0) {
           const windowSeconds = Number(config.floodWindowSeconds ?? 10);
           const now = Date.now();
           const windowStart = now - windowSeconds * 1000;
@@ -172,9 +171,8 @@ export class ModerationRuntime extends BotModuleHandler {
         this.logger.warn(
           `Moderation message handling error for bot ${botId}: ${err instanceof Error ? err.message : String(err)}`,
         );
-      }
-      if (!blocked) {
-        await next();
+      } finally {
+        if (!blocked) await next();
       }
     });
 
@@ -235,9 +233,8 @@ export class ModerationRuntime extends BotModuleHandler {
     entryAction?: string,
     entryDuration?: number,
   ): Promise<void> {
-    await update.deleteMessage().catch(() => undefined);
     const botId = ctx.botId;
-    const lang = await this.i18n.getChatLanguage(botId, chatId);
+    if (config.blocklistDelete !== false) await this.deleteViolation(update, botId, chatId);
 
     const action = entryAction ?? String(config.blocklistMode ?? 'nothing');
     const reason = String(config.blocklistReason ?? '');
@@ -249,7 +246,25 @@ export class ModerationRuntime extends BotModuleHandler {
       text: `Blocklist hit [${trigger}] from ${from.first_name} → ${action}`,
     });
 
-    if (action === 'nothing' || action === 'warn') {
+    const key = [botId, chatId, from.id].join(':');
+    const threshold = config.autoBanEnabled === true ? Number(config.autoBanAfterStrikes) : 0;
+    if (Number.isInteger(threshold) && threshold > 0 && !entryAction) {
+      const count = (this.strikes.get(key) ?? 0) + 1;
+      if (count >= threshold) {
+        this.strikes.delete(key);
+        if (!ctx.sandbox)
+          await this.helpers.blockUser(botId, from, reason || 'Repeated blocklist violations');
+        await this.restrictions.ban(update.api, chatId, from.id);
+        return;
+      }
+      this.strikes.set(key, count);
+    } else if (!threshold) {
+      this.strikes.delete(key);
+    }
+
+    if (action === 'nothing') return;
+    if (action === 'warn') {
+      const lang = await this.i18n.getChatLanguage(botId, chatId);
       const gmConfig = await this.chatSettings.getEffectiveConfig(
         botId,
         chatId,
@@ -269,11 +284,12 @@ export class ModerationRuntime extends BotModuleHandler {
         where: { botId, chatId: String(chatId), telegramId: from.id },
       });
       if (limit > 0 && count >= limit) {
+        const warnMode = String(gmConfig.warnMode ?? 'ban');
+        const warnDuration = Number(gmConfig.warnDurationSeconds ?? 0);
+        if (!this.canApplyDuration(warnMode, warnDuration, chatId)) return;
         await this.prisma.chatWarn.deleteMany({
           where: { botId, chatId: String(chatId), telegramId: from.id },
         });
-        const warnMode = String(gmConfig.warnMode ?? 'ban');
-        const warnDuration = Number(gmConfig.warnDurationSeconds ?? 0);
         if (warnMode === 'kick') await this.restrictions.kick(update.api, chatId, from.id);
         else if (warnMode === 'mute') await this.restrictions.mute(update.api, chatId, from.id);
         else if (warnMode === 'tmute')
@@ -281,11 +297,9 @@ export class ModerationRuntime extends BotModuleHandler {
         else if (warnMode === 'tban')
           await this.restrictions.ban(update.api, chatId, from.id, warnDuration || 86_400);
         else await this.restrictions.ban(update.api, chatId, from.id);
-      } else if (action !== 'nothing') {
+      } else {
         await update
-          .reply(this.i18n.t(lang, 'blocklist.hit', { count, limit }), {
-            reply_parameters: { message_id: 0, allow_sending_without_reply: true },
-          })
+          .reply(this.i18n.t(lang, 'blocklist.hit', { count, limit }))
           .catch(() => undefined);
       }
       return;
@@ -300,6 +314,12 @@ export class ModerationRuntime extends BotModuleHandler {
     );
   }
 
+  private canApplyDuration(action: string, duration: number, chatId: number): boolean {
+    if (!['tmute', 'tban'].includes(action) || validModerationDuration(duration)) return true;
+    this.logger.warn(['Skipped unsafe timed action', action, 'in chat', chatId].join(' '));
+    return false;
+  }
+
   /**
    * Applies a named action via the shared restrictions executor.
    */
@@ -310,6 +330,7 @@ export class ModerationRuntime extends BotModuleHandler {
     action: string,
     durationSeconds: number,
   ): Promise<void> {
+    if (!this.canApplyDuration(action, durationSeconds, chatId)) return;
     switch (action) {
       case 'kick':
       case 'skick':
@@ -352,11 +373,9 @@ export class ModerationRuntime extends BotModuleHandler {
     from: User,
     config: Record<string, unknown>,
   ): Promise<void> {
-    await update.deleteMessage().catch(() => undefined);
+    if (config.clearFlood !== false) await this.deleteViolation(update, botId, chatId);
     const action = String(config.floodMode ?? 'mute');
     const duration = Number(config.floodDurationSeconds ?? 600);
-    const lang = await this.i18n.getChatLanguage(botId, chatId);
-
     this.adminLog.emit({
       botId,
       chatId,
@@ -365,7 +384,17 @@ export class ModerationRuntime extends BotModuleHandler {
     });
 
     await this.applyAction(update, chatId, from.id, action, duration);
-    void lang;
+  }
+
+  private async deleteViolation(update: Context, botId: string, chatId: number): Promise<void> {
+    try {
+      await update.deleteMessage();
+    } catch (error) {
+      const code = (error as { error_code?: number })?.error_code ?? 'unknown';
+      const text = 'Message deletion failed (' + code + '). Check the bot’s delete permission.';
+      this.logger.warn([botId, chatId, text].join(' '));
+      this.adminLog.emit({ botId, chatId, category: 'automated', text });
+    }
   }
 
   /**
@@ -443,7 +472,7 @@ export class ModerationRuntime extends BotModuleHandler {
       await c.reply(this.i18n.t(group.lang, 'common.error')).catch(() => undefined);
       return;
     }
-    if ((mode === 'tban' || mode === 'tmute') && !seconds) {
+    if ((mode === 'tban' || mode === 'tmute') && (!seconds || !validModerationDuration(seconds))) {
       await c.reply(this.i18n.t(group.lang, 'common.invalidDuration')).catch(() => undefined);
       return;
     }
@@ -599,7 +628,7 @@ export class ModerationRuntime extends BotModuleHandler {
       await c.reply(this.i18n.t(lang, 'common.error')).catch(() => undefined);
       return;
     }
-    if ((mode === 'tban' || mode === 'tmute') && !seconds) {
+    if ((mode === 'tban' || mode === 'tmute') && (!seconds || !validModerationDuration(seconds))) {
       await c.reply(this.i18n.t(lang, 'common.invalidDuration')).catch(() => undefined);
       return;
     }

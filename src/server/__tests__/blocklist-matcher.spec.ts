@@ -75,3 +75,21 @@ describe('matchBlocklist', () => {
     expect(matchBlocklist(['what\\*ever'], msg({ text: 'whatever ok' }), USER)).toBeNull();
   });
 });
+
+test('matches Turkish words by punctuation and emoji without matching a substring', () => {
+  expect(matchBlocklist(['satılık'], msg({ text: '📢SATILIK!' }), USER)).not.toBeNull();
+  expect(
+    matchBlocklist(['ücretsiz paket'], msg({ caption: '(ÜCRETSİZ paket).' }), USER),
+  ).not.toBeNull();
+  expect(matchBlocklist(['satılık'], msg({ text: 'satılıklar' }), USER)).toBeNull();
+});
+
+test('evaluates slash expressions and flags on original text, skipping invalid rules', () => {
+  const triggers = ['/[/', '/x/q', '/\\bfree +crypto\\b/i {tmute 1d}'];
+  expect(matchBlocklist(triggers, msg({ caption: 'FREE   Crypto!' }), USER)).toMatchObject({
+    action: 'tmute',
+    durationSeconds: 86400,
+  });
+  expect(matchBlocklist(['/Free/'], msg({ text: 'free' }), USER)).toBeNull();
+  expect(matchBlocklist(['/[/', 'ok'], msg({ text: 'ok' }), USER)?.trigger).toBe('ok');
+});

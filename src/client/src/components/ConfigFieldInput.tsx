@@ -295,7 +295,8 @@ export function ConfigFieldInput({
           multiline
           minRows={3}
           value={Array.isArray(value) ? value.join('\n') : ''}
-          onChange={(event) =>
+          onChange={(event) => onChange(event.target.value.split('\n'))}
+          onBlur={(event) =>
             onChange(
               event.target.value
                 .split('\n')
