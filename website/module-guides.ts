@@ -123,12 +123,16 @@ export const moduleGuides = {
       'Write the message and use Add files or buttons if needed. Choose a future time on your device, verify the displayed time zone and save. For a new post you can also confirm Send now to queue it immediately.',
     ],
     operation: [
-      'Studio stores UTC times and checks due posts every 30 seconds for running bots. All targets get the same scheduled time. Delivery runs in sequence, so messages may arrive at different times. Each target gets a separate row. Only pending posts can be edited. Adding destinations to a pending row creates additional rows.',
+      'Studio stores UTC times and checks due posts every 30 seconds for running bots. All targets get the same scheduled time. Delivery runs in sequence, so messages may arrive at different times. One card shows the total, group and channel counts and delivery progress. Expand Delivery details to check each chat or edit one pending copy. Use Refresh to load current results.',
+      'Edit all opens the first pending copy. Add or remove destinations, change the text or time and use the attachment and button controls to replace or remove them. Saving changes only the fields you changed on the selected pending copies. New chats inherit the displayed post. Removing a pending chat drops its copy. A chat already processed cannot be added again to the same plan.',
+      'Cancel all stops queued posts and scheduled follow-ups. Telegram keeps accepted files and messages. A delivery already in progress may finish. If a status changes while editing, refresh and reopen the plan.',
+      'Retry failed requeues confirmed failures only. It skips completed, in-flight, cancelled and uncertain deliveries. If the files arrived, only the rejected follow-up message is retried. Inspect uncertain results in Telegram before resolving them individually.',
+      'Posts created before v1.0.13 have no shared identifier. Select one older pending post per chat and choose Group selected. Review the count before confirming. Grouping preserves each message and time. Matching text and times alone never cause automatic grouping.',
       'The bot’s watermark is appended to text and captions. The minute offset changes {date} and {time} at dispatch. The dashboard date picker uses the device’s local time zone.',
       'For uploaded albums with buttons or uploaded captions over 1,024 characters, the text goes in a separate message. If that follow-up is rate limited, Studio can retry it up to three times without sending the files again.',
     ],
     example:
-      'Schedule a workshop poster for two channels and add a registration button. Check both channel rows in history.',
+      'Schedule a poster in two channels and one group. Edit just the group to add a local note. Change the time with Edit all. The note stays in the group copy.',
     troubleshooting: [
       'If Studio rejects a time, choose a future time or use Send now. Recheck the displayed timezone when comparing it to Telegram.',
       'Check the destination, connection and posting rights. After a timeout, inspect Telegram before retrying. For an uncertain follow-up choose Mark message delivered if present, or Retry message only if missing. Check uncertain file uploads manually.',
@@ -182,7 +186,7 @@ export const moduleGuides = {
     setup: [
       'Choose a provider, enter its API key and model identifier, and set the base URL for a compatible service when needed. Test the connection before enabling responses.',
       'Set the system prompt, token and history limits. Add knowledge documents, choose the embedding model and decide whether responses should show their sources.',
-      'Choose target chats for group replies. Enable mentions, channel comments, spontaneous replies, context or member memory individually, and configure the request limit and its time window.',
+      'Choose target chats for group replies. Select all groups replaces the list with active groups and supergroups. Remove exceptions before saving. Enable mentions, channel comments, spontaneous replies, context or member memory individually, and configure the request limit and its time window.',
     ],
     operation: [
       'Private replies can use recent conversation, subscriber points, order context and knowledge. Matching autoresponders take precedence for their messages. Smart handoff routes conversations to the support queue.',

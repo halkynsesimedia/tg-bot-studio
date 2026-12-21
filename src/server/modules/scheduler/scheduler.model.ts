@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { changeBatch } from './scheduler-batches';
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { Prisma, ScheduledPost } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -13,7 +15,7 @@ export type ScheduledPostWithFileNames = Prisma.ScheduledPostGetPayload<{
   include: typeof withFileNames;
 }>;
 
-type PostContent = {
+export type PostContent = {
   messageText: string;
   mediaUrl?: string | null;
   buttonsJson: string | null;
@@ -27,6 +29,18 @@ type PostContent = {
 @Injectable()
 export class SchedulerModel {
   constructor(private readonly prisma: PrismaService) {}
+
+  batch(
+    botId: string,
+    id: string,
+    expected: unknown,
+    action: 'edit' | 'retry' | 'cancel' | 'merge',
+    edit?: { targets: string[]; content: Partial<PostContent> },
+  ) {
+    return this.prisma.$transaction((tx) => changeBatch(tx, botId, id, expected, action, edit), {
+      timeout: 30000,
+    });
+  }
 
   /**
    * Lists scheduled posts for a bot.
@@ -58,11 +72,13 @@ export class SchedulerModel {
     content: PostContent,
   ): Promise<ScheduledPostWithFileNames[]> {
     const { files, ...post } = content;
+    const batchId = randomUUID();
     return this.prisma.$transaction(
       targets.map((targetChatId) =>
         this.prisma.scheduledPost.create({
           data: {
             ...post,
+            batchId,
             botId,
             targetChatId,
             status: 'pending',
@@ -78,21 +94,38 @@ export class SchedulerModel {
    * Updates an existing scheduled post.
    */
   async updateForTargets(
+    botId: string,
     id: string,
+    revision: number,
     [primary, ...additionalTargets]: string[],
     content: PostContent,
   ): Promise<ScheduledPostWithFileNames> {
     const { files, ...post } = content;
     return this.prisma.$transaction(async (tx) => {
       const pending = await tx.scheduledPost.findUnique({
-        where: { id, status: 'pending' },
-        select: { id: true },
+        where: { id, botId, revision, status: 'pending' },
+        select: { id: true, batchId: true },
       });
       if (!pending) throw new ConflictException('Only pending posts can be edited');
+      const batchId = pending.batchId ?? (additionalTargets.length ? randomUUID() : null);
+      if (
+        batchId &&
+        (await tx.scheduledPost.count({
+          where: {
+            botId,
+            batchId,
+            id: { not: id },
+            targetChatId: { in: [primary, ...additionalTargets] },
+          },
+        }))
+      )
+        throw new ConflictException('Target already in this schedule');
       const updated = await tx.scheduledPost.update({
-        where: { id, status: 'pending' },
+        where: { id, botId, revision, status: 'pending' },
         data: {
           ...post,
+          batchId,
+          revision: { increment: 1 },
           targetChatId: primary,
           files: files !== undefined ? { deleteMany: {}, create: files } : undefined,
         },
@@ -107,6 +140,7 @@ export class SchedulerModel {
       for (const targetChatId of additionalTargets) {
         await tx.scheduledPost.create({
           data: {
+            batchId,
             botId: updated.botId,
             targetChatId,
             messageText: updated.messageText,

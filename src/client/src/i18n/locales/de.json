@@ -107,7 +107,8 @@
     "paused": "Pausiert",
     "retrying": "Erneuter Versuch",
     "unconfirmed": "Zustellung vor erneutem Versand prüfen",
-    "sending": "Wird gesendet"
+    "sending": "Wird gesendet",
+    "cancelled": "Abgebrochen"
   },
   "bots": {
     "addTitle": "Bot hinzufügen",
@@ -335,7 +336,9 @@
     "NIGHT_SCHEDULE": "Wähle zwei unterschiedliche Zeiten und eine gültige Zeitzone.",
     "NIGHT_GROUP": "Wähle eine aktive, bestätigte Gruppe.",
     "NIGHT_RESTORE": "Rechte konnten nicht wiederhergestellt werden. Prüfe die Adminrechte des Bots.",
-    "FILTER_DOMAIN": "Gib pro Zeile eine Domain ohne Protokoll und Pfad ein."
+    "FILTER_DOMAIN": "Gib pro Zeile eine Domain ohne Protokoll und Pfad ein.",
+    "PLAN_CHANGED": "Zustellung geändert. Aktualisiere die Liste und versuche es erneut.",
+    "PLAN_DUPLICATE": "Wähle einen Beitrag pro Chat. Bearbeitete Ziele können nicht erneut hinzugefügt werden."
   },
   "common": {
     "search": "Suche",
@@ -1529,5 +1532,31 @@
   "nightMode": {
     "hint": "Der Bot muss Mitglieder einschränken dürfen. Die Zeiten gelten täglich. Danach werden die bisherigen Senderechte wiederhergestellt.",
     "off": "Aktiviere den Nachtmodus für diesen Bot und speichere die Gruppenzeiten."
+  },
+  "plans": {
+    "search": "Beiträge, Chats oder Termine suchen",
+    "empty": "Keine passenden Beiträge",
+    "summary": "{{total}} Ziele · {{groups}} Gruppen · {{channels}} Kanäle",
+    "mixed": "Verschiedene Zeiten",
+    "done": "gesendet",
+    "pending": "ausstehend",
+    "failed": "fehlgeschlagen",
+    "unknown": "prüfen",
+    "sending": "im Versand",
+    "cancelled": "abgebrochen",
+    "edit": "Alle bearbeiten",
+    "editOne": "Diesen Chat bearbeiten",
+    "cancel": "Alle abbrechen",
+    "cancelOne": "Beitrag abbrechen",
+    "retry": "Fehlgeschlagene erneut versuchen",
+    "details": "Zustelldetails",
+    "legacy": "Wähle je Chat einen älteren ausstehenden Beitrag zur gemeinsamen Verwaltung.",
+    "pick": "Zum Gruppieren auswählen",
+    "merge": "Auswahl gruppieren",
+    "mergeHint": "{{total}} Beiträge gruppieren? Nachrichten und Zeiten bleiben erhalten. Jetzt wird nichts gesendet.",
+    "cancelHint": "{{total}} ausstehende Zustellungen abbrechen? Gesendete Nachrichten und Dateien bleiben in Telegram.",
+    "saved": "Änderungen gespeichert",
+    "editHint": "Nur ausstehende Ziele sind bearbeitbar. Geänderte Felder gelten für alle ausgewählten Chats. Andere Felder behalten individuelle Werte. Neue Chats übernehmen den angezeigten Beitrag. Entfernte Chats erhalten den ausstehenden Beitrag nicht.",
+    "scoreLimit": "Wähle höchstens 50 Ziele je Rangliste."
   }
 }

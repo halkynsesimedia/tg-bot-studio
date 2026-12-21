@@ -1,3 +1,4 @@
+import { ScheduledPlans, snapshot } from './ScheduledPlans';
 import { Paper } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -31,7 +32,7 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { useTranslation } from 'react-i18next';
-import { useConnections } from '../context/ConnectionsContext';
+
 import { apiFetch } from '../services/api';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import PageHeader from './PageHeader';
@@ -122,7 +123,7 @@ export default function CrudPage({
   const endpoint = resource.endpoint.replace('{botId}', String(botId));
 
   const [rows, setRows] = useState<Record<string, unknown>[] | null>(null);
-  const { connections } = useConnections();
+
   const baseline = React.useRef('');
   const [confirmImmediate, setConfirmImmediate] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -130,6 +131,7 @@ export default function CrudPage({
   const [connecting, setConnecting] = useState(false);
   const missingTargets =
     module.key === 'scheduler' && (!Array.isArray(form?.targetChatId) || !form.targetChatId.length);
+  const [batch, setBatch] = useState<Record<string, unknown>[] | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -202,6 +204,7 @@ export default function CrudPage({
    */
   function openCreate(): void {
     setAdvanced(false);
+    setBatch(null);
     setEditingId(null);
     baseline.current = JSON.stringify(resource.initialForm);
     setForm({ ...resource.initialForm });
@@ -212,7 +215,9 @@ export default function CrudPage({
    * @param {Record<string, unknown>} row - Row being edited.
    * @returns {void}
    */
-  function openEdit(row: Record<string, unknown>): void {
+  function openEdit(row: Record<string, unknown>, group?: Record<string, unknown>[]): void {
+    setBatch(group ?? null);
+    setAdvanced(module.key === 'scheduler');
     setEditingId(String(row.id));
     const seeded: Record<string, unknown> = { ...resource.initialForm };
     if (Array.isArray(row.albumFileNames)) seeded.albumFileNames = row.albumFileNames;
@@ -256,6 +261,14 @@ export default function CrudPage({
           seeded[field.key] = row[serverKey];
         }
       }
+    }
+    if (module.key === 'scheduler') {
+      seeded.revision = row.revision;
+      seeded.buttons = row.buttons_json ?? '';
+      if (group)
+        seeded.targetChatId = group
+          .filter((item) => item.status === 'pending')
+          .map((item) => String(item.target_chat_id));
     }
     baseline.current = JSON.stringify(seeded);
     setForm(seeded);
@@ -343,9 +356,21 @@ export default function CrudPage({
       }
     }
     const url = editingId ? `/api${endpoint}/${editingId}` : `/api${endpoint}`;
-    const method = editingId ? 'PATCH' : 'POST';
+    if (batch) {
+      const original = JSON.parse(baseline.current);
+      payload.action = 'edit';
+      payload.expected = snapshot(batch);
+      for (const field of ['scheduledAt', 'messageText', 'buttons', 'mediaUrl']) {
+        if (
+          original[field] === form[field] &&
+          !(field === 'mediaUrl' && ('mediaData' in form || 'albumFiles' in form))
+        )
+          delete payload[field];
+      }
+    }
+    const method = editingId && !batch ? 'PATCH' : 'POST';
     setSubmitBusy(true);
-    apiFetch(url, { method, body: JSON.stringify(payload) })
+    apiFetch(batch ? url + '/batch' : url, { method, body: JSON.stringify(payload) })
       .then(() => {
         setForm(null);
         showSuccess(t('common.saved'));
@@ -441,53 +466,6 @@ export default function CrudPage({
         align: column.type === 'number' ? 'right' : 'left',
         getValue: (row) => row[column.key],
         render: (row) => {
-          if (module.key === 'scheduler') {
-            const value = String(row[column.key] ?? '');
-            if (column.key === 'target_chat_id') {
-              const chat = connections.find((c) => String(c.chat_id ?? c.chatId) === value);
-              if (!chat?.title) return value;
-              return (
-                <Box component="details">
-                  <Box component="summary" sx={{ cursor: 'pointer' }}>
-                    {chat.title}
-                  </Box>
-                  <Typography variant="caption">
-                    {t('connections.chatId')} · {value}
-                  </Typography>
-                </Box>
-              );
-            }
-            if (column.key === 'scheduled_at' && Number.isFinite(Date.parse(value)))
-              return new Date(value).toLocaleString(undefined, {
-                dateStyle: 'medium',
-                timeStyle: 'long',
-              });
-            if (column.key === 'status' && value.startsWith('partial_'))
-              return (
-                <Stack sx={{ alignItems: 'flex-start' }}>
-                  <Typography variant="body2" color="warning.main">
-                    {t('status.' + value)}
-                  </Typography>
-                  {typeof row.retryAt === 'string' && (
-                    <time dateTime={row.retryAt}>{new Date(row.retryAt).toLocaleString()}</time>
-                  )}
-                  {value !== 'partial_retry' && (
-                    <Button size="small" onClick={() => resolveFollowUp(row, 'retry')}>
-                      {t('status.retryMessage')}
-                    </Button>
-                  )}
-                  {value === 'partial_unknown' && (
-                    <Button size="small" onClick={() => resolveFollowUp(row, 'confirm')}>
-                      {t('status.confirmMessage')}
-                    </Button>
-                  )}
-                </Stack>
-              );
-            if (column.key === 'status')
-              return value === 'done'
-                ? t('ux.sent')
-                : t('status.' + value, { defaultValue: value });
-          }
           return (
             <CellValue
               value={
@@ -565,7 +543,7 @@ export default function CrudPage({
             <Tooltip title={t('actions.edit')}>
               <IconButton
                 size="small"
-                disabled={module.key === 'scheduler' && row.status !== 'pending'}
+
                 onClick={() => openEdit(row)}
                 aria-label={`${t('actions.edit')} ${String(row.id ?? '')}`}
               >
@@ -575,7 +553,7 @@ export default function CrudPage({
             <Tooltip title={t('actions.delete')}>
               <IconButton
                 size="small"
-                disabled={module.key === 'scheduler' && row.status === 'sending'}
+
                 onClick={() => setDeleting(row)}
                 aria-label={`${t('actions.delete')} ${String(row.id ?? '')}`}
               >
@@ -587,7 +565,7 @@ export default function CrudPage({
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [module.key, connections, endpoint, resource.columns, orderField, orderedRows, reorderBusy, t],
+    [module.key, endpoint, resource.columns, orderField, orderedRows, reorderBusy, t],
   );
 
   return (
@@ -760,6 +738,33 @@ export default function CrudPage({
       <Card sx={{ p: 1 }}>
         {loading ? (
           <LoadingState label={t('common.loading')} />
+        ) : module.key === 'scheduler' ? (
+          <ScheduledPlans
+            key={endpoint}
+            rows={orderedRows}
+            endpoint={endpoint}
+            edit={openEdit}
+            remove={setDeleting}
+            refresh={reload}
+            followUp={resolveFollowUp}
+            media={(row) =>
+              row.mediaPreviewUrl ||
+              row.media_url ||
+              (Array.isArray(row.albumFileNames) && row.albumFileNames.length) ? (
+                <CellValue
+                  value={row.mediaPreviewUrl ?? row.media_url}
+                  type="media"
+                  mediaMime={String(row.media_mime ?? '')}
+                  mediaFileName={String(row.media_file_name ?? '')}
+                  albumFiles={albumAttachments(
+                    row.albumFileNames,
+                    row.albumUploadIds,
+                    '/api' + endpoint + '/' + row.id + '/album',
+                  )}
+                />
+              ) : null
+            }
+          />
         ) : (
           <DataTable
             rows={orderedRows}
@@ -779,7 +784,12 @@ export default function CrudPage({
         aria-labelledby="crud-form-dialog-title"
       >
         <DialogTitle id="crud-form-dialog-title">
-          {editingId ? t('actions.edit') : t('actions.create')} - {module.name}
+          {batch && batch.length > 1
+            ? t('plans.edit')
+            : editingId
+              ? t('actions.edit')
+              : t('actions.create')}{' '}
+          - {module.name}
         </DialogTitle>
         <DialogContent>
           <Box
@@ -791,6 +801,11 @@ export default function CrudPage({
               alignItems: 'start',
             }}
           >
+            {batch && batch.length > 1 && (
+              <Alert severity="info" sx={{ gridColumn: '1/-1' }}>
+                {t('plans.editHint')}
+              </Alert>
+            )}
             {resource.formFields
               .filter(
                 (field) =>
@@ -809,19 +824,28 @@ export default function CrudPage({
                 if (module.key === 'scheduler' && field.key === 'targetChatId')
                   return (
                     <Box key={field.key} sx={{ gridColumn: '1 / -1', minWidth: 0 }}>
-                      {form && (
-                        <SchedulerTargets
-                          botId={botId}
-                          label={field.label}
-                          value={
-                            Array.isArray(form.targetChatId) ? form.targetChatId.map(String) : []
-                          }
-                          onChange={(targetChatId) =>
-                            setForm((current) => current && { ...current, targetChatId })
-                          }
-                          busy={connecting || submitBusy}
-                          onBusyChange={setConnecting}
-                        />
+                      {form && editingId && !batch ? (
+                        <Typography>
+                          {t('plans.editOne')} · {String(form.targetChatId)}
+                        </Typography>
+                      ) : (
+                        form && (
+                          <SchedulerTargets
+                            excluded={batch
+                              ?.filter((row) => row.status !== 'pending')
+                              .map((row) => String(row.target_chat_id))}
+                            botId={botId}
+                            label={field.label}
+                            value={
+                              Array.isArray(form.targetChatId) ? form.targetChatId.map(String) : []
+                            }
+                            onChange={(targetChatId) =>
+                              setForm((current) => current && { ...current, targetChatId })
+                            }
+                            busy={connecting || submitBusy}
+                            onBusyChange={setConnecting}
+                          />
+                        )
                       )}
                     </Box>
                   );

@@ -74,7 +74,7 @@ export const guides = [
       },
       {
         title: 'Schedule a post',
-        text: 'In Channel Post Scheduler choose Schedule post. Pick individual chats or use Select all, Select all groups or Select all channels. Check the selected count and remove any exceptions. You can approve a channel in the editor. Confirm posting rights, check the local time and save. Review each destination separately in the list. Use Send an announcement for a subscriber audience.',
+        text: 'In Channel Post Scheduler choose Schedule post. Pick individual chats or use Select all, Select all groups or Select all channels. Check the selected count and remove any exceptions. You can approve a channel in the editor. Confirm posting rights, check the local time and save. Expand Delivery details on the plan card. Edit all changes pending copies and Cancel all stops remaining deliveries. Retry failed skips successful and uncertain deliveries. Use Send an announcement for a subscriber audience.',
         screen: 'schedule-editor',
         modules: ['scheduler', 'broadcast'],
       },

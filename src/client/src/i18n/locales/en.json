@@ -107,7 +107,8 @@
     "paused": "Paused",
     "retrying": "Retrying",
     "unconfirmed": "Check delivery before resending",
-    "sending": "Sending"
+    "sending": "Sending",
+    "cancelled": "Cancelled"
   },
   "bots": {
     "addTitle": "Add Bot",
@@ -335,7 +336,9 @@
     "NIGHT_SCHEDULE": "Select different times and a valid time zone.",
     "NIGHT_GROUP": "Select an active, approved group.",
     "NIGHT_RESTORE": "Could not restore permissions. Check the bot’s restriction rights and try again.",
-    "FILTER_DOMAIN": "Enter one domain per line without protocol or path."
+    "FILTER_DOMAIN": "Enter one domain per line without protocol or path.",
+    "PLAN_CHANGED": "Delivery changed. Refresh the list and try again.",
+    "PLAN_DUPLICATE": "Choose one post per chat. A destination already processed cannot be added again."
   },
   "common": {
     "search": "Search",
@@ -1529,5 +1532,31 @@
   "nightMode": {
     "hint": "Grant the bot permission to restrict members. Hours repeat daily. Previous sending permissions are restored when the interval ends.",
     "off": "Night mode is off for this bot. Enable it and save group hours."
+  },
+  "plans": {
+    "search": "Search posts, chats or dates",
+    "empty": "No matching schedules",
+    "summary": "{{total}} destinations · {{groups}} groups · {{channels}} channels",
+    "mixed": "Different delivery times",
+    "done": "sent",
+    "pending": "pending",
+    "failed": "failed",
+    "unknown": "check delivery",
+    "sending": "sending",
+    "cancelled": "cancelled",
+    "edit": "Edit all",
+    "editOne": "Edit this chat",
+    "cancel": "Cancel all",
+    "cancelOne": "Cancel post",
+    "retry": "Retry failed",
+    "details": "Delivery details",
+    "legacy": "Select older pending posts to manage them together. Choose one per chat.",
+    "pick": "Select for grouping",
+    "merge": "Group selected",
+    "mergeHint": "Group {{total}} scheduled posts? This keeps each message and time and sends nothing now.",
+    "cancelHint": "Cancel {{total}} queued deliveries? Sent messages stay in Telegram. Files already delivered will remain there.",
+    "saved": "Changes saved",
+    "editHint": "Only pending destinations are editable. Changed fields apply to all selected chats. Untouched fields keep individual edits. New chats copy the post shown here. Removing a chat cancels its pending post.",
+    "scoreLimit": "Choose up to 50 destinations for each leaderboard."
   }
 }

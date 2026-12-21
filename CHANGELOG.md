@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.13
+
+### Manage scheduled posts together
+
+- Review one card per plan with delivery counts and individual chat details. Change pending messages, times, attachments, buttons and destinations together, or edit a single chat.
+- Cancel pending deliveries and queued follow-ups. Retry confirmed failures without repeating successful or uncertain deliveries. If the upload succeeded, only the rejected follow-up is requeued.
+- Select older pending posts to group them explicitly, one per destination. Stale changes are rejected if the delivery state has changed.
+
+### Other modules
+
+- Select active groups and channels in leaderboard schedules and Paid Media. Use the appropriate subset for giveaway membership and AI group targets.
+- Change targets and formatting in the leaderboard schedule editor. Inspect the latest per-chat results and retry rejected destinations without changing the next run.
+- Review interrupted paid batches before resuming. Ending the batch clears the form.
+- Updated guides and screenshots on GitHub Pages and in-app instructions in English, Turkish, German and Russian.
+
+### Upgrade
+
+- Back up the data directory before upgrading. The automatic SQLite migration keeps older scheduled posts independent and adds delivery tracking for future leaderboard runs.
+
 ## 1.0.12
 
 ### Schedule one post for multiple chats

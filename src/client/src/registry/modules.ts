@@ -353,6 +353,8 @@ export const MODULES: ModuleEntry[] = [
         'Approve groups in Chat Connections. In the editor you can also approve a pending channel or connect one by ID or @username.',
         'All destinations share one scheduled time. The bot checks every 30 seconds and sends in sequence, so delivery times may differ.',
         'For a new post, confirm Send now to queue it immediately. Only pending posts can be edited.',
+        'Open Delivery details to change one chat. Edit all updates pending destinations only. You can add or remove chats, replace files and buttons, or change the time. Cancel all stops queued deliveries, including queued follow-up messages.',
+        'Retry failed skips sent and uncertain deliveries. If files arrived, only the rejected follow-up is retried. Check uncertain deliveries in Telegram. To group older pending posts, select one per chat and choose Group selected.',
       ],
       troubleshooting: [
         'Check the failed destination’s posting rights and whether its attachment can be sent.',
@@ -750,6 +752,7 @@ export const MODULES: ModuleEntry[] = [
         'Create the giveaway with channel ids and an end time.',
         'Announce /giveaway in your community to start collecting participants.',
         'Announce with Broadcast right after creating a giveaway for maximum participation.',
+        'Select all channels replaces the required list with active channels. Remove exceptions before saving. Members need to join every required channel.',
       ],
       troubleshooting: [
         'Verification fails when the bot cannot see the channel member list.',
@@ -880,6 +883,7 @@ export const MODULES: ModuleEntry[] = [
         'Pick one or more target chats, design the message format with placeholders, and check the live preview.',
         'Press Send now for a one-off posting, or Save as schedule to automate it.',
         'The composer’s chat picker reuses Chat Connections, exactly like Broadcast and the Scheduler.',
+        'Use the group and channel shortcuts to choose up to 50 chats. Edit a schedule to update targets and formatting. Delete stops future runs. Retry failed recalculates scores only for rejected chats from the last run. A new run or edit replaces the retry list.',
       ],
       troubleshooting: [
         'No members on the leaderboard usually means privacy mode is hiding group messages from the bot.',
@@ -1056,6 +1060,7 @@ export const MODULES: ModuleEntry[] = [
         'Paste the API key, set the model id in the provider format (OpenRouter uses vendor/model such as openai/gpt-4o-mini), and tune the system prompt.',
         'Use the built-in test button before enabling.',
         'Escalations from the frustration classifier create Support Desk tickets automatically, even with Support disabled.',
+        'Select all groups includes active groups and supergroups. Remove exceptions before saving. Check the group reply options separately.',
       ],
       troubleshooting: [
         'The assistant defers to the support desk and autoresponder keyword rules.',
@@ -1215,6 +1220,7 @@ export const MODULES: ModuleEntry[] = [
         'Send paid media from the monetization tab to any chat id.',
         'Price each send in Stars; recipients see a native paywall.',
         'Recipients pay in Telegram Stars; no extra bot configuration is needed beyond a modern Bot API.',
+        'Select active groups and channels together or by type. Check the price and destinations. Resume an interrupted batch in the same tab to skip successful sends. Ending a batch clears the form and leaves delivered media in Telegram.',
       ],
       troubleshooting: [
         'Requires a Bot API version supporting sendPaidMedia.',

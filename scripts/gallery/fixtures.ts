@@ -328,15 +328,16 @@ const routes: Record<string, unknown> = {
       is_active: 1,
     },
   ],
-  '/scheduler/posts': [
-    {
-      id: 'post',
-      target_chat_id: chatId,
-      message_text: 'Doors open at 10 tomorrow.',
-      scheduled_at: date,
-      status: 'scheduled',
-    },
-  ],
+  '/scheduler/posts': connections.map((chat, i) => ({
+    id: 'post-' + i,
+    batchId: 'doors',
+    revision: 0,
+    retryCount: 0,
+    target_chat_id: chat.chat_id,
+    message_text: 'Doors open at 10 tomorrow. Bring your field notebook.',
+    scheduled_at: date,
+    status: 'pending',
+  })),
   '/giveaways': [
     {
       id: 'draw',

@@ -157,7 +157,9 @@
         "Bota gruplarda mesaj gönderme, kanallarda yönetici olarak gönderi yayımlama izni ver.",
         "Grupları sohbet bağlantılarında onayla. Düzenleyicide bekleyen bir kanalı onaylayabilir veya kanal kimliği ya da @kullanıcıadı ile bağlayabilirsin.",
         "Tüm hedefler için aynı saat kaydedilir. Bot 30 saniyede bir kontrol edip sırayla gönderir. Teslim zamanları farklı olabilir.",
-        "Yeni gönderiyi hemen sıraya almak için Şimdi gönder’i onayla. Yalnızca bekleyen gönderiler düzenlenebilir."
+        "Yeni gönderiyi hemen sıraya almak için Şimdi gönder’i onayla. Yalnızca bekleyen gönderiler düzenlenebilir.",
+        "Teslim ayrıntıları bölümünde tek sohbeti düzenleyebilirsin. Tümünü düzenle yalnızca bekleyen hedefleri etkiler. Sohbet ekleyip çıkarabilir, dosya, düğme ve saati değiştirebilirsin. Tümünü iptal et kuyruktaki devam mesajlarını da durdurur.",
+        "Başarısızları yeniden dene, teslim edilen ve sonucu belirsiz gönderileri atlar. Dosyalar ulaştıysa yalnızca reddedilen devam mesajı gönderilir. Belirsiz sonuçları Telegram’dan kontrol et. Eski planları birleştirmek için sohbet başına bir bekleyen gönderi seç ve Seçilenleri birleştir’e bas."
       ],
       "troubleshooting": [
         "Başarısız hedefte botun gönderim iznini ve ekin gönderilebilir olduğunu kontrol et.",
@@ -583,7 +585,8 @@
         "Çekilişin grubunu ve kazanan sayısını belirle. Duyurmadan önce ikisini de kontrol et.",
         "Çekilişi kanal kimlikleri ve bir bitiş zamanıyla oluşturun.",
         "Katılımcı toplamaya başlamak için topluluğunuzda /giveaway duyurun.",
-        "Katılımı artırmak için çekilişi oluşturduktan hemen sonra Broadcast ile duyurun."
+        "Katılımı artırmak için çekilişi oluşturduktan hemen sonra Broadcast ile duyurun.",
+        "Tüm kanalları seç, zorunlu listesini etkin kanallarla değiştirir. İstemediklerini kaydetmeden önce çıkar. Üyelerin listedeki her kanala katılması gerekir."
       ],
       "troubleshooting": [
         "Bot kanal üye listesini göremediğinde doğrulama başarısız olur.",
@@ -706,7 +709,8 @@
         "Modülü etkinleştirin ve yapılandırma kartındaki puan ağırlıklarını ayarlayın.",
         "Bir veya birden çok hedef sohbet seçin, mesaj biçimini yer tutucularla tasarlayın ve canlı önizlemeyi kontrol edin.",
         "Tek seferlik gönderim için Şimdi gönder'e, otomatikleştirmek için Zamanlama olarak kaydet'e basın.",
-        "Editördeki sohbet seçici, Broadcast ve Scheduler gibi Chat Connections'ı yeniden kullanır."
+        "Editördeki sohbet seçici, Broadcast ve Scheduler gibi Chat Connections'ı yeniden kullanır.",
+        "Toplu seçimle en fazla 50 sohbet seç. Planı düzenleyerek hedefleri ve biçimi değiştir. Silmek gelecek gönderimleri durdurur. Başarısızları yeniden dene son çalışmada reddedilen sohbetler için puanları yeniden hesaplar. Düzenleme veya yeni gönderim bu listeyi yeniler."
       ],
       "troubleshooting": [
         "Liderlik tablosunda üye olmaması genellikle gizlilik modunun grup mesajlarını bottan sakladığı anlamına gelir.",
@@ -894,7 +898,8 @@
         "Bir sağlayıcı seçin: openai, openrouter, gemini veya custom (kendi OpenAI-uyumlu temel URL'niz).",
         "API anahtarını yapıştırın, model kimliğini sağlayıcı biçiminde girin (OpenRouter openai/gpt-4o-mini gibi satıcı/model kullanır) ve sistem promptunu ayarlayın.",
         "Etkinleştirmeden önce yerleşik test düğmesini kullanın.",
-        "Öfke sınıflandırıcısının eskalasyonları Destek açık olmasa bile otomatik olarak Destek Masası bileti oluşturur."
+        "Öfke sınıflandırıcısının eskalasyonları Destek açık olmasa bile otomatik olarak Destek Masası bileti oluşturur.",
+        "Tüm grupları seç, etkin grupları ve süpergrupları kapsar. İstemediklerini çıkarıp kaydet. Grup yanıt ayarlarını ayrıca kontrol et."
       ],
       "troubleshooting": [
         "Asistan, destek masasına ve otomatik yanıtlayıcı anahtar kelime kurallarına öncelik tanır.",
@@ -1001,7 +1006,8 @@
       "setup": [
         "Gelir sekmesinden herhangi bir sohbet kimliğine ücretli medya gönderin.",
         "Her gönderiyi Stars ile fiyatlandırın; alıcılar yerel ödeme duvarı görür.",
-        "Alıcılar Telegram Stars ile öder; modern bir Bot API dışında ek bot yapılandırması gerekmez."
+        "Alıcılar Telegram Stars ile öder; modern bir Bot API dışında ek bot yapılandırması gerekmez.",
+        "Etkin grup ve kanalları birlikte veya türüne göre seç. Ücreti ve hedefleri kontrol et. Aynı sekmede yarım kalan gönderime devam ettiğinde başarılı hedefler atlanır. İşlemi bitirmek formu temizler. Ulaşmış medya Telegram’da kalır."
       ],
       "troubleshooting": [
         "sendPaidMedia destekleyen bir Bot API sürümü gerektirir.",

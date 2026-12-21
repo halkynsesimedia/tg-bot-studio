@@ -86,13 +86,13 @@ export const commerceGuides = {
     prerequisites:
       'Use a running bot and a Bot API endpoint supporting paid media. Give the bot permission to post the selected media in the destination.',
     setup: [
-      'Open the Paid Media tab and choose the chat. Select photo or video and enter an accessible media URL.',
-      'Set the Stars price, add an optional caption and choose whether to protect the message content.',
+      'Open Paid Media. Choose individual destinations or select all active groups, channels or both. Each shortcut replaces the current list. Select photo or video and enter an accessible media URL.',
+      'Set the Stars price and add an optional caption. Check all destination names and the price before sending.',
       'Review the destination and price, then send. Inspect the result and verify the paywall in Telegram.',
     ],
     operation: [
       'Telegram displays a native paid-media message. The media unlocks through Telegram Stars, and payment proceeds follow Telegram settlement.',
-      'The sender form handles a direct post to one destination. Use Broadcast separately when you want to announce a paid release to subscribers.',
+      'The form locks during a batch. If sending stops, check the delivery counts and inspect the interrupted destination. Resume in the same tab to reuse the original request IDs and skip successful sends. Ending a batch clears the form and stops unsent items. It cannot recall paid media or refund payments. A new batch uses new request IDs.',
     ],
     example:
       'Post a paid workshop recording in the announcements channel and publish a free preview in a separate message.',

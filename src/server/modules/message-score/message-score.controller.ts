@@ -113,6 +113,15 @@ export class MessageScoreController {
    * @param {number} id - Schedule identifier.
    * @returns {Promise<object>} Updated schedule.
    */
+  @Post('schedules/:id/retry')
+  retrySchedule(
+    @Param('botId') botId: string,
+    @Param('id') id: string,
+    @Body('revision') revision: number,
+  ) {
+    return this.service.retrySchedule(botId, id, revision);
+  }
+
   @Post('schedules/:id/run')
   runSchedule(@Param('botId') botId: string, @Param('id') id: string) {
     return this.service.runScheduleNow(botId, id);

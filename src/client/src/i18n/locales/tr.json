@@ -107,7 +107,8 @@
     "paused": "Duraklatıldı",
     "retrying": "Yeniden deneniyor",
     "unconfirmed": "Yeniden göndermeden önce teslimi doğrula",
-    "sending": "Gönderiliyor"
+    "sending": "Gönderiliyor",
+    "cancelled": "İptal edildi"
   },
   "bots": {
     "addTitle": "Bot Ekle",
@@ -335,7 +336,9 @@
     "NIGHT_SCHEDULE": "Farklı iki saat ve geçerli bir saat dilimi seç.",
     "NIGHT_GROUP": "Onaylı ve etkin bir grup seç.",
     "NIGHT_RESTORE": "Grup izinleri geri yüklenemedi. Botun üyeleri kısıtlama yetkisini kontrol et ve tekrar dene.",
-    "FILTER_DOMAIN": "Her satıra protokol ve yol olmadan bir alan adı gir."
+    "FILTER_DOMAIN": "Her satıra protokol ve yol olmadan bir alan adı gir.",
+    "PLAN_CHANGED": "Gönderi durumu değişti. Listeyi yenileyip tekrar dene.",
+    "PLAN_DUPLICATE": "Her sohbet için bir gönderi seç. İşleme alınmış hedef tekrar eklenemez."
   },
   "common": {
     "search": "Ara",
@@ -1529,5 +1532,31 @@
   "nightMode": {
     "hint": "Botun üyeleri kısıtlama yetkisi olmalı. Seçilen saatler her gün uygulanır. Süre bitince grubun önceki gönderim izinleri geri yüklenir.",
     "off": "Gece modu bu botta kapalı. Çalışması için özelliği aç ve grup saatlerini kaydet."
+  },
+  "plans": {
+    "search": "Gönderi, sohbet veya tarih ara",
+    "empty": "Eşleşen plan yok",
+    "summary": "{{total}} hedef · {{groups}} grup · {{channels}} kanal",
+    "mixed": "Farklı gönderim saatleri",
+    "done": "gönderildi",
+    "pending": "bekliyor",
+    "failed": "başarısız",
+    "unknown": "kontrol edilmeli",
+    "sending": "gönderiliyor",
+    "cancelled": "iptal edildi",
+    "edit": "Tümünü düzenle",
+    "editOne": "Bu sohbeti düzenle",
+    "cancel": "Tümünü iptal et",
+    "cancelOne": "Gönderiyi iptal et",
+    "retry": "Başarısızları yeniden dene",
+    "details": "Teslim ayrıntıları",
+    "legacy": "Eski planları birlikte yönetmek için her sohbetten bir bekleyen gönderi seç.",
+    "pick": "Birleştirmek için seç",
+    "merge": "Seçilenleri birleştir",
+    "mergeHint": "{{total}} gönderi tek planda birleştirilsin mi? Mesajlar ve saatler korunur. Şimdi gönderim yapılmaz.",
+    "cancelHint": "Bekleyen {{total}} gönderim iptal edilsin mi? Telegram’a ulaşmış mesajlar ve dosyalar kalır.",
+    "saved": "Değişiklikler kaydedildi",
+    "editHint": "Yalnızca bekleyen hedefleri düzenliyorsun. Değiştirdiğin alanlar seçili tüm sohbetlere uygulanır. Diğer alanlardaki özel ayarlar korunur. Yeni sohbetler burada görünen gönderiyi alır. Listeden çıkardığın sohbetin bekleyen gönderisi iptal olur.",
+    "scoreLimit": "Her puan tablosu için en fazla 50 hedef seç."
   }
 }

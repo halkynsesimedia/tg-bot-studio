@@ -108,7 +108,7 @@ export const communityGuides = {
     prerequisites:
       'Add the bot as an administrator in each required channel so it can verify participation. Register those channels in Chat Connections.',
     setup: [
-      'Create a giveaway with a title, prize details, winner count and any required channels.',
+      'Create a giveaway with a title, prize details and winner count. Select all channels replaces the membership list with every active channel. Remove exceptions before saving. Each remaining channel is required for entry.',
       'Set an end time for the automatic draw or leave it blank for a manual draw. Choose whether to notify winners.',
       'Announce /giveaway and test the Participate button as a member before the deadline.',
     ],
@@ -150,10 +150,12 @@ export const communityGuides = {
       'Connect the source groups. Make the bot an administrator or configure BotFather privacy so the bot can receive member messages. Give it posting rights in each leaderboard destination.',
     setup: [
       'Enable scoring for each source chat. Set the relative weights for messages, replies and media.',
-      'Select a period, then choose the destination chats and compose the leaderboard using a header, row template, footer, medals and parse mode.',
+      'Select a period and up to 50 chats. Use Select all, Select all groups or Select all channels and remove exceptions. Compose the leaderboard using a header, row template, footer, medals and parse mode.',
       'Preview each destination, then use Send now or create a one-time, hourly, daily or weekly schedule.',
     ],
     operation: [
+      'Edit a schedule to change the destination list, formatting and recurrence together. Delete stops future runs for all its destinations. Run now posts to the full list.',
+      'Check Delivery details after a scheduled run. Retry failed recalculates scores for rejected destinations only and keeps the next recurrence. A new run or a saved edit replaces the retry list. Inspect uncertain results manually. For an immediate send, retry from the current page before leaving.',
       'Activity is tallied per day. Member messages, replies and media contribute separately according to their weight. Bots and service messages are excluded.',
       'The leaderboard supports today, seven days, thirty days and all time. Recurring time-of-day schedules use the bot’s timezone. Notification settings apply to the outbound message.',
     ],

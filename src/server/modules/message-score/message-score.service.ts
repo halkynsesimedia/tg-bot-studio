@@ -1,3 +1,4 @@
+import { ChatNotApprovedError } from '../../bot-engine/chat-approval';
 import {
   BadRequestException,
   Injectable,
@@ -21,6 +22,11 @@ export type ScoreFrequency = 'once' | 'hourly' | 'daily' | 'weekly';
 export type ScoreParseMode = 'HTML' | 'Markdown' | 'None';
 
 export { ScoreScheduleRow, LeaderboardEntryEntity as LeaderboardEntryRow };
+
+function rejected(error: unknown) {
+  const code = Number((error as { error_code?: number } | null)?.error_code);
+  return error instanceof ChatNotApprovedError || (code >= 400 && code < 500);
+}
 
 /** Formatting options shared by preview, send-now, and schedules. */
 export interface ScoreFormatConfig {
@@ -272,7 +278,7 @@ export class MessageScoreService implements OnApplicationShutdown {
   async sendNow(
     botId: string,
     data: Record<string, unknown>,
-  ): Promise<Array<{ chatId: string; ok: boolean; error?: string }>> {
+  ): Promise<Array<{ chatId: string; ok: boolean; retryable?: boolean; error?: string }>> {
     const bot = this.pool.getBot(botId);
     if (!bot)
       throw new StudioException(
@@ -281,26 +287,29 @@ export class MessageScoreService implements OnApplicationShutdown {
       );
     const config = this.formatFromPayload(data);
     const period = this.periodFromPayload(data);
-    const results: Array<{ chatId: string; ok: boolean; error?: string }> = [];
+    const results: Array<{ chatId: string; ok: boolean; retryable?: boolean; error?: string }> = [];
     for (const chatId of this.targetChatIds(data)) {
-      // No shared weights: leaderboard resolves them per target chat so
-      // per-chat overrides apply.
-      const entries = await this.leaderboard(botId, chatId, period, config.topLimit);
-      const title = await this.titleFor(botId, chatId);
-      const text = this.renderLeaderboardMessage(
-        config,
-        entries,
-        title,
-        this.botName(botId),
-        period,
-      );
+      let started = false;
       try {
+        // No shared weights: leaderboard resolves them per target chat so
+        // per-chat overrides apply.
+        const entries = await this.leaderboard(botId, chatId, period, config.topLimit);
+        const title = await this.titleFor(botId, chatId);
+        const text = this.renderLeaderboardMessage(
+          config,
+          entries,
+          title,
+          this.botName(botId),
+          period,
+        );
+        started = true;
         await bot.api.sendMessage(chatId, text, this.sendOptions(config));
         results.push({ chatId, ok: true });
       } catch (error) {
         results.push({
           chatId,
           ok: false,
+          retryable: !started || rejected(error),
           error: error instanceof Error ? error.message : String(error),
         });
       }
@@ -352,6 +361,8 @@ export class MessageScoreService implements OnApplicationShutdown {
     id: string,
     data: Record<string, unknown>,
   ): Promise<ScoreScheduleRow> {
+    if (this.runningSchedules.has(id))
+      throw new StudioException('PLAN_CHANGED', 'Already sending.', 409);
     const existing = await this.scheduleOrFail(botId, id);
     const frequency =
       data.frequency === undefined
@@ -431,6 +442,8 @@ export class MessageScoreService implements OnApplicationShutdown {
   }
 
   async removeSchedule(botId: string, id: string): Promise<void> {
+    if (this.runningSchedules.has(id))
+      throw new StudioException('PLAN_CHANGED', 'Already sending.', 409);
     await this.scheduleOrFail(botId, id);
     await this.scoreModel.deleteSchedule(id);
   }
@@ -474,58 +487,78 @@ export class MessageScoreService implements OnApplicationShutdown {
     }
   }
 
-  private async dispatchSchedule(schedule: ScoreScheduleRow): Promise<void> {
-    const bot = this.pool.getBot(schedule.bot_id);
-    if (!bot) return;
-    const config = this.formatFromPayload({
-      topLimit: schedule.top_limit,
-      headerText: schedule.header_text,
-      rowTemplate: schedule.row_template,
-      footerText: schedule.footer_text,
-      parseMode: schedule.parse_mode,
-      medals: Boolean(schedule.medals),
-      disableNotification: Boolean(schedule.disable_notification),
-    });
-    const period = this.periodFromPayload({ period: schedule.period });
-    const chatIds = this.parseChatIds(schedule.chat_ids_json);
-    let sent = 0;
-    let failure = '';
-    for (const chatId of chatIds) {
-      // No shared weights: leaderboard resolves them per target chat so
-      // per-chat overrides apply.
-      const entries = await this.leaderboard(schedule.bot_id, chatId, period, config.topLimit);
-      const title = await this.titleFor(schedule.bot_id, chatId);
-      const text = this.renderLeaderboardMessage(
-        config,
-        entries,
-        title,
-        this.botName(schedule.bot_id),
-        period,
-      );
-      try {
-        await bot.api.sendMessage(chatId, text, this.sendOptions(config));
-        sent += 1;
-      } catch (error) {
-        failure = error instanceof Error ? error.message : String(error);
+  async retrySchedule(botId: string, id: string, revision: unknown) {
+    const row = await this.scheduleOrFail(botId, id);
+    if (revision !== row.revision || !row.delivery.some((r) => r.status === 'failed'))
+      throw new StudioException('PLAN_CHANGED', 'Refresh the schedule.', 409);
+    if (!this.pool.getBot(botId)) throw new StudioException('BOT_NOT_RUNNING', 'Start the bot.');
+    await this.dispatchSchedule(row, true);
+    return this.scheduleOrFail(botId, id);
+  }
+
+  private readonly runningSchedules = new Set<string>();
+  private async dispatchSchedule(schedule: ScoreScheduleRow, retry = false): Promise<void> {
+    if (!this.pool.getBot(schedule.bot_id)) return;
+    if (this.runningSchedules.has(schedule.id))
+      throw new StudioException('PLAN_CHANGED', 'Already sending.', 409);
+    this.runningSchedules.add(schedule.id);
+    try {
+      const frequency = schedule.frequency as ScoreFrequency;
+      const nextRun = retry
+        ? schedule.run_at
+        : frequency === 'once'
+          ? null
+          : computeNextRun(
+              frequency,
+              schedule.time_of_day ?? '18:00',
+              schedule.day_of_week ?? 1,
+              this.botTimeZone(schedule.bot_id),
+            );
+      const timing = {
+        runAt: nextRun ?? schedule.run_at,
+        status: retry ? schedule.status : nextRun ? 'active' : 'done',
+      };
+      const chatIds = retry
+        ? schedule.delivery.filter((r) => r.status === 'failed').map((r) => r.chatId)
+        : this.parseChatIds(schedule.chat_ids_json);
+      const delivery: ScoreScheduleRow['delivery'] = retry
+        ? schedule.delivery
+        : chatIds.map((chatId) => ({ chatId, status: 'unconfirmed' }));
+      // Claim before Telegram writes. A crash may leave unknown results, never replay them automatically.
+      for (const row of delivery) if (row.status === 'failed') row.status = 'unconfirmed';
+      if (
+        !(await this.scoreModel.recordRun(schedule.id, schedule.revision, {
+          ...timing,
+          deliveryJson: JSON.stringify(delivery),
+          lastRunAt: new Date().toISOString(),
+          lastResult: null,
+        }))
+      )
+        throw new StudioException('PLAN_CHANGED', 'Refresh the schedule.', 409);
+      const results = await this.sendNow(schedule.bot_id, {
+        chatIds,
+        topLimit: schedule.top_limit,
+        headerText: schedule.header_text,
+        rowTemplate: schedule.row_template,
+        footerText: schedule.footer_text,
+        parseMode: schedule.parse_mode,
+        medals: Boolean(schedule.medals),
+        disableNotification: Boolean(schedule.disable_notification),
+        period: schedule.period,
+      });
+      for (const result of results) {
+        const row = delivery.find((item) => item.chatId === result.chatId);
+        if (row) row.status = result.ok ? 'done' : result.retryable ? 'failed' : 'unconfirmed';
       }
+      const sent = delivery.filter((r) => r.status === 'done').length;
+      await this.scoreModel.recordRun(schedule.id, schedule.revision + 1, {
+        ...timing,
+        deliveryJson: JSON.stringify(delivery),
+        lastResult: 'Sent to ' + sent + '/' + delivery.length + ' chats',
+      });
+    } finally {
+      this.runningSchedules.delete(schedule.id);
     }
-    const frequency = schedule.frequency as ScoreFrequency;
-    const nextRun =
-      frequency === 'once'
-        ? null
-        : computeNextRun(
-            frequency,
-            schedule.time_of_day ?? '18:00',
-            schedule.day_of_week ?? 1,
-            this.botTimeZone(schedule.bot_id),
-          );
-    await this.scoreModel.updateScheduleDispatch(schedule.id, {
-      runAt: nextRun ?? schedule.run_at,
-      status: nextRun ? 'active' : 'done',
-      lastResult: failure
-        ? `Sent to ${sent}/${chatIds.length} chats; last error: ${failure}`
-        : `Sent to ${sent}/${chatIds.length} chats`,
-    });
   }
 
   private async pruneOldActivity(): Promise<void> {

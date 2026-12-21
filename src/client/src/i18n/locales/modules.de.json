@@ -120,7 +120,9 @@
         "Dem Bot Senderechte in Gruppen und als Kanaladmin Veröffentlichungsrechte geben.",
         "Gruppen in den Chatverbindungen bestätigen. Im Editor einen Kanal freigeben oder mit ID oder @Benutzername verbinden.",
         "Für alle Ziele gilt dieselbe geplante Uhrzeit. Der Bot prüft alle 30 Sekunden und sendet nacheinander. Die Zustellzeiten können abweichen.",
-        "Neue Beiträge mit Sofort senden einreihen. Nur ausstehende Beiträge lassen sich bearbeiten."
+        "Neue Beiträge mit Sofort senden einreihen. Nur ausstehende Beiträge lassen sich bearbeiten.",
+        "Unter Zustelldetails änderst du einen Chat. Alle bearbeiten gilt für ausstehende Ziele. Füge Chats hinzu, entferne sie oder ändere Dateien, Schaltflächen und Zeit. Alle abbrechen stoppt auch geplante Folgenachrichten.",
+        "Wiederholt werden nur abgelehnte Sendungen. Nach erfolgreichem Upload wird nur die abgelehnte Folgenachricht wiederholt. Prüfe unklare Zustellungen in Telegram. Gruppiere ältere Beiträge mit je einem ausstehenden Beitrag pro Chat."
       ],
       "troubleshooting": [
         "Bei Fehlern die Senderechte am Ziel und den Anhang prüfen.",
@@ -550,7 +552,8 @@
         "Füge den Bot als Administrator in jedem Pflichtkanal hinzu.",
         "Erstelle die Verlosung mit Kanal-IDs und einer Endzeit.",
         "Kündige /giveaway in deiner Community an, um Teilnehmer zu sammeln.",
-        "Kündige Verlosungen direkt nach dem Anlegen per Broadcast an — das maximiert die Teilnahme."
+        "Kündige Verlosungen direkt nach dem Anlegen per Broadcast an — das maximiert die Teilnahme.",
+        "Alle Kanäle auswählen ersetzt die Pflichtliste durch aktive Kanäle. Entferne Ausnahmen vor dem Speichern. Mitglieder müssen allen aufgeführten Kanälen beitreten."
       ],
       "troubleshooting": [
         "Die Prüfung schlägt fehl, wenn der Bot die Kanal-Mitgliederliste nicht sehen kann.",
@@ -692,7 +695,8 @@
         "Aktiviere das Modul und tune die Score-Gewichte in der Konfigurationskarte.",
         "Wähle ein oder mehrere Ziel-Chats, gestalte das Nachrichtenformat mit Platzhaltern und prüfe die Live-Vorschau.",
         "Drücke „Jetzt senden“ für eine einmalige Veröffentlichung oder „Als Zeitplan speichern“ zur Automatisierung.",
-        "Der Chat-Picker des Editors nutzt Chat-Verbindungen — genau wie Broadcast und Scheduler."
+        "Der Chat-Picker des Editors nutzt Chat-Verbindungen — genau wie Broadcast und Scheduler.",
+        "Wähle bis zu 50 Chats. Bearbeite Ziele und Format im Zeitplan. Löschen stoppt künftige Läufe. Erneute Versuche berechnen Punkte nur für abgelehnte Chats des letzten Laufs neu. Änderungen und neue Läufe ersetzen die Liste."
       ],
       "troubleshooting": [
         "Keine Mitglieder in der Bestenliste bedeutet meist, dass der Datenschutzmodus dem Bot Gruppen Nachrichten verbirgt.",
@@ -732,7 +736,8 @@
         "Wähle einen Anbieter: openai, openrouter, gemini oder custom (eigene OpenAI-kompatible Basis-URL).",
         "Füge den API-Schlüssel ein, setze die Modell-ID im Anbieterformat (OpenRouter nutzt anbieter/modell wie openai/gpt-4o-mini) und tune den Systemprompt.",
         "Nutze den eingebauten Testbutton vor der Aktivierung.",
-        "Eskalationen des Frustrations-Klassifikators legen automatisch Support-Desk-Tickets an, selbst wenn Support aus ist."
+        "Eskalationen des Frustrations-Klassifikators legen automatisch Support-Desk-Tickets an, selbst wenn Support aus ist.",
+        "Alle Gruppen auswählen erfasst aktive Gruppen und Supergruppen. Entferne Ausnahmen vor dem Speichern. Prüfe die Antwortoptionen separat."
       ],
       "troubleshooting": [
         "Der Assistent tritt hinter den Support-Desk und Autoresponder-Schlüsselwörter zurück.",
@@ -991,7 +996,8 @@
       "setup": [
         "Sende bezahlte Medien aus dem Monetarisierungs-Tab an eine beliebige Chat-ID.",
         "Preise pro Sendung in Stars; Empfänger sehen einen nativen Paywall.",
-        "Empfänger zahlen in Telegram Stars; außer einer modernen Bot API ist keine Zusatzkonfiguration nötig."
+        "Empfänger zahlen in Telegram Stars; außer einer modernen Bot API ist keine Zusatzkonfiguration nötig.",
+        "Wähle aktive Gruppen und Kanäle gemeinsam oder nach Typ. Prüfe Preis und Ziele. Fortsetzen im gleichen Tab überspringt erfolgreiche Zustellungen. Beenden leert das Formular, gesendete Medien bleiben in Telegram."
       ],
       "troubleshooting": [
         "Benötigt eine Bot-API-Version mit sendPaidMedia.",

@@ -819,6 +819,8 @@ model Giveaway {
 }
 
 model ScheduledPost {
+  batchId      String?    @map("batch_id")
+  revision     Int        @default(0)
   id           String     @id @default(uuid())
   botId        String     @map("bot_id")
   targetChatId String  @map("target_chat_id")
@@ -837,6 +839,7 @@ model ScheduledPost {
   /// Serves the dispatcher's due-post scan on every tick.
   @@index([status, scheduledAt, id])
   @@index([botId])
+  @@unique([botId, batchId, targetChatId])
   @@map("scheduled_posts")
 }
 
@@ -1055,6 +1058,8 @@ model ChatActivity {
 }
 
 model ScoreSchedule {
+  deliveryJson String? @map("delivery_json")
+  revision Int @default(0)
   id                  String     @id @default(uuid())
   botId               String     @map("bot_id")
   name                String

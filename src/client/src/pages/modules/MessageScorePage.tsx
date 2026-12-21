@@ -145,6 +145,8 @@ interface ScheduleRow {
   status: string;
   last_run_at: string | null;
   last_result: string | null;
+  revision: number;
+  delivery: { chatId: string; status: 'done' | 'failed' | 'unconfirmed' }[];
 }
 
 /**
@@ -200,6 +202,8 @@ export default function MessageScorePage({
   const [lbPeriod, setLbPeriod] = useState<(typeof PERIODS)[number]>('weekly');
   const [lbLimit, setLbLimit] = useState(10);
   const [composer, setComposer] = useState<ComposerState>(DEFAULT_COMPOSER);
+  const [sending, setSending] = useState(false);
+  const [retry, setRetry] = useState<ComposerState | null>(null);
   const [previews, setPreviews] = useState<PreviewRow[]>([]);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [schedules, setSchedules] = useState<ScheduleRow[]>([]);
@@ -287,22 +291,28 @@ export default function MessageScorePage({
    * Sends the composed leaderboard to all selected chats immediately.
    * @returns {void}
    */
-  function sendNow(): void {
+  function sendNow(request: ComposerState): void {
+    if (sending) return;
+    setSending(true);
+    setRetry(null);
     setError(null);
     setStatus(null);
-    apiFetch<Array<{ chatId: string; ok: boolean; error?: string }>>(
+    apiFetch<Array<{ chatId: string; ok: boolean; retryable?: boolean; error?: string }>>(
       `/api/bots/${botId}/message-score/send`,
-      { method: 'POST', body: JSON.stringify(composer) },
+      { method: 'POST', body: JSON.stringify(request) },
     )
       .then((results) => {
         const ok = results.filter((result) => result.ok).length;
         const failed = results.filter((result) => !result.ok);
         setStatus(t('messageScore.sent', { sent: ok, total: results.length }));
+        const ids = failed.filter((row) => row.retryable).map((row) => row.chatId);
+        if (ids.length) setRetry({ ...request, chatIds: ids });
         if (failed.length > 0) {
           setError(failed.map((result) => `${result.chatId}: ${result.error}`).join(' · '));
         }
       })
-      .catch((err: Error) => setError(localizedErrorMessage(err)));
+      .catch((err: Error) => setError(localizedErrorMessage(err)))
+      .finally(() => setSending(false));
   }
 
   /**
@@ -376,10 +386,13 @@ export default function MessageScorePage({
    * @param {ScheduleRow} row - Schedule to run.
    * @returns {void}
    */
-  function runSchedule(row: ScheduleRow): void {
+  function runSchedule(row: ScheduleRow, retryFailed = false): void {
     setError(null);
     setStatus(null);
-    apiFetch(`/api/bots/${botId}/message-score/schedules/${row.id}/run`, { method: 'POST' })
+    apiFetch(
+      `/api/bots/${botId}/message-score/schedules/${row.id}/${retryFailed ? 'retry' : 'run'}`,
+      { method: 'POST', body: JSON.stringify({ revision: row.revision }) },
+    )
       .then(() => {
         const msg = t('messageScore.scheduleDispatched', { name: row.name });
         setStatus(msg);
@@ -420,6 +433,142 @@ export default function MessageScorePage({
     [],
   );
 
+  const composerFields = (
+    <>
+      <ConnectionMultiSelect
+        label={t('messageScore.targetChats')}
+        value={composer.chatIds}
+        onChange={(chatIds) => setComposerField('chatIds', chatIds)}
+        types={['group', 'supergroup', 'channel']}
+        helperText={t('messageScore.targetChatsHelp')}
+      />
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <TextField
+            select
+            label={t('messageScore.period')}
+            size="small"
+            fullWidth
+            value={composer.period}
+            onChange={(event) => setComposerField('period', normalizePeriod(event.target.value))}
+          >
+            {PERIODS.map((period) => (
+              <MenuItem key={period} value={period}>
+                {periodLabel(period, t)}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <TextField
+            select
+            label={t('messageScore.leaderboardSize')}
+            size="small"
+            fullWidth
+            value={String(composer.topLimit)}
+            onChange={(event) => setComposerField('topLimit', Number(event.target.value))}
+          >
+            {[3, 5, 10, 15, 20, 30].map((limit) => (
+              <MenuItem key={limit} value={String(limit)}>
+                {t('messageScore.topN', { count: limit })}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <TextField
+            select
+            label={t('messageScore.format')}
+            size="small"
+            fullWidth
+            value={composer.parseMode}
+            onChange={(event) => setComposerField('parseMode', event.target.value)}
+            helperText={t('messageScore.formatHelp')}
+          >
+            {['HTML', 'Markdown', 'None'].map((mode) => (
+              <MenuItem key={mode} value={mode}>
+                {mode}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Grid>
+        <Grid size={{ xs: 6, md: 3 }}>
+          <Stack spacing={0.5}>
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <Typography variant="body2">{t('messageScore.medalEmojis')}</Typography>
+              <Switch
+                size="small"
+                checked={composer.medals}
+                onChange={(event) => setComposerField('medals', event.target.checked)}
+                slotProps={{
+                  input: { 'aria-label': t('messageScore.medalEmojis') },
+                }}
+              />
+            </Stack>
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <Typography variant="body2">{t('messageScore.sendSilently')}</Typography>
+              <Switch
+                size="small"
+                checked={composer.disableNotification}
+                onChange={(event) => setComposerField('disableNotification', event.target.checked)}
+                slotProps={{
+                  input: { 'aria-label': t('messageScore.sendSilently') },
+                }}
+              />
+            </Stack>
+          </Stack>
+        </Grid>
+      </Grid>
+      <TextField
+        label={t('messageScore.header')}
+        size="small"
+        fullWidth
+        multiline
+        minRows={2}
+        value={composer.headerText}
+        onChange={(event) => setComposerField('headerText', event.target.value)}
+      />
+      <TextField
+        label={t('messageScore.rowTemplate')}
+        size="small"
+        fullWidth
+        multiline
+        minRows={2}
+        value={composer.rowTemplate}
+        onChange={(event) => setComposerField('rowTemplate', event.target.value)}
+        helperText={t('messageScore.rowTemplateHelp')}
+      />
+      <TextField
+        label={t('messageScore.footer')}
+        size="small"
+        fullWidth
+        multiline
+        minRows={2}
+        value={composer.footerText}
+        onChange={(event) => setComposerField('footerText', event.target.value)}
+      />
+      <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        {SCORE_PLACEHOLDERS.map((placeholder) => (
+          <Tooltip key={placeholder.tag} title={t(`messageScore.${placeholder.phKey}`)}>
+            <Chip size="small" label={placeholder.tag} variant="outlined" />
+          </Tooltip>
+        ))}
+      </Stack>
+      {composer.chatIds.length > 50 && <Alert severity="warning">{t('plans.scoreLimit')}</Alert>}
+    </>
+  );
   return (
     <Box>
       <PageHeader
@@ -554,141 +703,7 @@ export default function MessageScorePage({
               {t('messageScore.postToGroups')}
             </Typography>
             <Stack spacing={2.5}>
-              <ConnectionMultiSelect
-                label={t('messageScore.targetChats')}
-                value={composer.chatIds}
-                onChange={(chatIds) => setComposerField('chatIds', chatIds)}
-                types={['group', 'supergroup', 'channel']}
-                helperText={t('messageScore.targetChatsHelp')}
-              />
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 6, md: 3 }}>
-                  <TextField
-                    select
-                    label={t('messageScore.period')}
-                    size="small"
-                    fullWidth
-                    value={composer.period}
-                    onChange={(event) =>
-                      setComposerField('period', normalizePeriod(event.target.value))
-                    }
-                  >
-                    {PERIODS.map((period) => (
-                      <MenuItem key={period} value={period}>
-                        {periodLabel(period, t)}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                  <TextField
-                    select
-                    label={t('messageScore.leaderboardSize')}
-                    size="small"
-                    fullWidth
-                    value={String(composer.topLimit)}
-                    onChange={(event) => setComposerField('topLimit', Number(event.target.value))}
-                  >
-                    {[3, 5, 10, 15, 20, 30].map((limit) => (
-                      <MenuItem key={limit} value={String(limit)}>
-                        {t('messageScore.topN', { count: limit })}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                  <TextField
-                    select
-                    label={t('messageScore.format')}
-                    size="small"
-                    fullWidth
-                    value={composer.parseMode}
-                    onChange={(event) => setComposerField('parseMode', event.target.value)}
-                    helperText={t('messageScore.formatHelp')}
-                  >
-                    {['HTML', 'Markdown', 'None'].map((mode) => (
-                      <MenuItem key={mode} value={mode}>
-                        {mode}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-                </Grid>
-                <Grid size={{ xs: 6, md: 3 }}>
-                  <Stack spacing={0.5}>
-                    <Stack
-                      direction="row"
-                      sx={{
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <Typography variant="body2">{t('messageScore.medalEmojis')}</Typography>
-                      <Switch
-                        size="small"
-                        checked={composer.medals}
-                        onChange={(event) => setComposerField('medals', event.target.checked)}
-                        slotProps={{
-                          input: { 'aria-label': t('messageScore.medalEmojis') },
-                        }}
-                      />
-                    </Stack>
-                    <Stack
-                      direction="row"
-                      sx={{
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <Typography variant="body2">{t('messageScore.sendSilently')}</Typography>
-                      <Switch
-                        size="small"
-                        checked={composer.disableNotification}
-                        onChange={(event) =>
-                          setComposerField('disableNotification', event.target.checked)
-                        }
-                        slotProps={{
-                          input: { 'aria-label': t('messageScore.sendSilently') },
-                        }}
-                      />
-                    </Stack>
-                  </Stack>
-                </Grid>
-              </Grid>
-              <TextField
-                label={t('messageScore.header')}
-                size="small"
-                fullWidth
-                multiline
-                minRows={2}
-                value={composer.headerText}
-                onChange={(event) => setComposerField('headerText', event.target.value)}
-              />
-              <TextField
-                label={t('messageScore.rowTemplate')}
-                size="small"
-                fullWidth
-                multiline
-                minRows={2}
-                value={composer.rowTemplate}
-                onChange={(event) => setComposerField('rowTemplate', event.target.value)}
-                helperText={t('messageScore.rowTemplateHelp')}
-              />
-              <TextField
-                label={t('messageScore.footer')}
-                size="small"
-                fullWidth
-                multiline
-                minRows={2}
-                value={composer.footerText}
-                onChange={(event) => setComposerField('footerText', event.target.value)}
-              />
-              <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                {SCORE_PLACEHOLDERS.map((placeholder) => (
-                  <Tooltip key={placeholder.tag} title={t(`messageScore.${placeholder.phKey}`)}>
-                    <Chip size="small" label={placeholder.tag} variant="outlined" />
-                  </Tooltip>
-                ))}
-              </Stack>
+              {!draft && composerFields}
               <Divider />
               {previewError && <Alert severity="warning">{previewError}</Alert>}
               {composer.chatIds.length === 0 ? (
@@ -730,12 +745,19 @@ export default function MessageScorePage({
                   </Box>
                 ))
               )}
+              {retry && (
+                <Button disabled={sending} onClick={() => sendNow(retry)}>
+                  {t('plans.retry')} ({retry.chatIds.length})
+                </Button>
+              )}
               <Stack direction="row" spacing={1}>
                 <Button
                   variant="contained"
                   startIcon={<SendIcon />}
-                  onClick={sendNow}
-                  disabled={composer.chatIds.length === 0}
+                  onClick={() => sendNow(composer)}
+                  disabled={
+                    sending || composer.chatIds.length === 0 || composer.chatIds.length > 50
+                  }
                 >
                   {t('messageScore.sendNow')}
                 </Button>
@@ -743,7 +765,9 @@ export default function MessageScorePage({
                   variant="outlined"
                   startIcon={<ScheduleIcon />}
                   onClick={openCreateSchedule}
-                  disabled={composer.chatIds.length === 0}
+                  disabled={
+                    sending || composer.chatIds.length === 0 || composer.chatIds.length > 50
+                  }
                 >
                   {t('messageScore.saveAsSchedule')}
                 </Button>
@@ -836,11 +860,48 @@ export default function MessageScorePage({
                               sx={{
                                 color: 'text.secondary',
                                 maxWidth: 220,
+                                whiteSpace: 'normal',
                                 display: 'block',
                               }}
                             >
-                              {row.last_result ?? t('messageScore.notRunYet')}
+                              {row.delivery?.length
+                                ? (['done', 'failed', 'unconfirmed'] as const)
+                                    .map((status) => {
+                                      const n = row.delivery.filter(
+                                        (r) => r.status === status,
+                                      ).length;
+                                      return n
+                                        ? n +
+                                            ' ' +
+                                            t(
+                                              'plans.' +
+                                                (status === 'unconfirmed' ? 'unknown' : status),
+                                            )
+                                        : null;
+                                    })
+                                    .filter(Boolean)
+                                    .join(' · ')
+                                : (row.last_result ?? t('messageScore.notRunYet'))}
                             </Typography>
+                            {!!row.delivery?.length && (
+                              <details>
+                                <summary>{t('plans.details')}</summary>
+                                {row.delivery.map((item) => (
+                                  <Typography
+                                    key={item.chatId}
+                                    variant="caption"
+                                    sx={{ display: 'block' }}
+                                  >
+                                    {item.chatId} · {t('status.' + item.status)}
+                                  </Typography>
+                                ))}
+                              </details>
+                            )}
+                            {row.delivery?.some((r) => r.status === 'failed') && (
+                              <Button size="small" onClick={() => runSchedule(row, true)}>
+                                {t('plans.retry')}
+                              </Button>
+                            )}
                           </TableCell>
                           <TableCell align="right">
                             <Tooltip title={t('messageScore.runNow')}>
@@ -909,6 +970,7 @@ export default function MessageScorePage({
         </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
+            {draft && composerFields}
             <TextField
               label={t('common.name')}
               size="small"
@@ -1007,7 +1069,13 @@ export default function MessageScorePage({
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDraft(null)}>{t('actions.cancel')}</Button>
-          <Button variant="contained" onClick={saveSchedule} disabled={!draft?.name.trim()}>
+          <Button
+            variant="contained"
+            onClick={saveSchedule}
+            disabled={
+              !draft?.name.trim() || !composer.chatIds.length || composer.chatIds.length > 50
+            }
+          >
             {t('actions.save')}
           </Button>
         </DialogActions>

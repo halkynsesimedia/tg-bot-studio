@@ -1,3 +1,4 @@
+import { TargetShortcuts } from './TargetShortcuts';
 import React, { useEffect, useState } from 'react';
 import { Alert, Autocomplete, Button, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -20,12 +21,14 @@ export function SchedulerTargets({
   onChange,
   busy,
   onBusyChange,
+  excluded = [],
 }: {
   botId: string;
   label: string;
   value: string[];
   onChange: (value: string[]) => void;
   busy: boolean;
+  excluded?: string[];
   onBusyChange: (busy: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -38,21 +41,11 @@ export function SchedulerTargets({
   const active = connections.filter(
     (row) =>
       (row.is_active ?? row.isActive) === 1 &&
+      !excluded.includes(String(row.chat_id ?? row.chatId)) &&
       ['group', 'supergroup', 'channel'].includes(row.type),
   );
   const options = new Map(active.map((row) => [String(row.chat_id ?? row.chatId), row]));
   const all = [...options.keys()];
-  const selections = [
-    { label: t('connections.selectAll'), ids: all },
-    {
-      label: t('connections.selectAllGroups'),
-      ids: all.filter((id) => options.get(id)?.type !== 'channel'),
-    },
-    {
-      label: t('connections.selectAllChannels'),
-      ids: all.filter((id) => options.get(id)?.type === 'channel'),
-    },
-  ];
   useEffect(() => {
     const controller = new AbortController();
     apiFetch<Discovery[]>(base + '/discoveries', { signal: controller.signal })
@@ -89,6 +82,7 @@ export function SchedulerTargets({
       const updated = await refresh(botId);
       if (
         id &&
+        !excluded.includes(id) &&
         updated.some(
           (row) => (row.chat_id ?? row.chatId) === id && (row.is_active ?? row.isActive) === 1,
         )
@@ -104,22 +98,12 @@ export function SchedulerTargets({
 
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
-      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }}>
-        {selections.map(({ label, ids }) => (
-          <Button
-            key={label}
-            size="small"
-            variant="outlined"
-            disabled={busy || loading || loadError || ids.length === 0}
-            onClick={() => onChange(ids)}
-          >
-            {label}
-          </Button>
-        ))}
-        <Typography variant="caption" color="text.secondary" role="status">
-          {t('connections.selectedTargets', { total: value.length })}
-        </Typography>
-      </Stack>
+      <TargetShortcuts
+        connections={active}
+        value={value}
+        onChange={onChange}
+        disabled={busy || loading || loadError}
+      />
       <Autocomplete
         limitTags={2}
         clearText={t('connections.clearTargets')}
@@ -146,20 +130,26 @@ export function SchedulerTargets({
       />
       {(loadError || discoveryFailed) && <Alert severity="warning">{t('ux.groupsFailed')}</Alert>}
       {error && <Alert severity="error">{error}</Alert>}
-      {pending.map((row) => (
-        <Stack
-          key={row.chatId}
-          direction="row"
-          sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
-        >
-          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-            {t('connections.typeChannel')} · {row.title} · {row.chatId}
-          </Typography>
-          <Button size="small" disabled={busy || loading} onClick={() => void connect(row.chatId)}>
-            {t('connections.approveSelect')}
-          </Button>
-        </Stack>
-      ))}
+      {pending
+        .filter((row) => !excluded.includes(row.chatId))
+        .map((row) => (
+          <Stack
+            key={row.chatId}
+            direction="row"
+            sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
+          >
+            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+              {t('connections.typeChannel')} · {row.title} · {row.chatId}
+            </Typography>
+            <Button
+              size="small"
+              disabled={busy || loading}
+              onClick={() => void connect(row.chatId)}
+            >
+              {t('connections.approveSelect')}
+            </Button>
+          </Stack>
+        ))}
       <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
         <TextField
           label={t('connections.addChannel')}

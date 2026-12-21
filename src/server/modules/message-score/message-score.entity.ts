@@ -32,6 +32,8 @@ export interface ScoreScheduleRow {
   status: string;
   last_run_at: string | null;
   last_result: string | null;
+  revision: number;
+  delivery: { chatId: string; status: 'done' | 'failed' | 'unconfirmed' }[];
   created_at: string | null;
   botId: string;
   chatIdsJson: string;

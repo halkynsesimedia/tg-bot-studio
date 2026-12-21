@@ -724,6 +724,158 @@ try {
   );
   await dialog.waitFor({ state: 'hidden' });
 
+  phase = 'edit and cancel a mixed schedule on mobile';
+  const plan = page.getByRole('article').filter({ hasText: 'Toplu duyuru' });
+  await plan.getByRole('button', { name: tr.plans.edit, exact: true }).click();
+  await selectedCount(4);
+  await targetShortcut(tr.connections.selectAllChannels).click();
+  await selectedCount(2);
+  const editText = dialog.getByLabel(modulesTr.scheduler.fields.messageText.label, { exact: true });
+  await editText.fill('Toplu güncelleme');
+  await dialog.getByRole('button', { name: tr.buttons.addButton, exact: true }).click();
+  await dialog.getByLabel(tr.buttons.text, { exact: true }).fill('Program');
+  await dialog.getByLabel(tr.buttons.url, { exact: true }).fill('https://example.org/program');
+  await dialog.getByText(tr.common.plus24h, { exact: true }).click();
+  const saveEdit = () => dialog.getByRole('button', { name: tr.actions.save, exact: true }).click();
+  const batchResult = () =>
+    page.waitForResponse((r) => r.url().endsWith('/batch') && r.request().method() === 'POST');
+  const changedBatch = batchResult();
+  await saveEdit();
+  assert.ok((await changedBatch).ok());
+  const revised = page.getByRole('article').filter({ hasText: 'Toplu güncelleme' });
+  await revised.locator('summary').click();
+  assert.equal(await revised.getByRole('button', { name: tr.plans.editOne }).count(), 2);
+  await revised.getByRole('button', { name: tr.plans.editOne }).first().click();
+  assert.equal(await dialog.getByLabel(tr.buttons.text, { exact: true }).inputValue(), 'Program');
+  await editText.fill('Tek kanala özel');
+  await saveEdit();
+  await revised.getByText('Tek kanala özel', { exact: true }).first().waitFor();
+  const readPlan = async () =>
+    (
+      (await (await ctx.request.get(origin + root + '/scheduler/posts')).json()).data as {
+        status: string;
+        messageText: string;
+        scheduledAt: string;
+        batchId: string;
+        buttonsJson: string;
+      }[]
+    ).filter((p) => ['Tek kanala özel', 'Toplu güncelleme'].includes(p.messageText));
+  const afterEdit = await readPlan();
+  assert.equal(afterEdit.length, 2);
+  assert.ok(
+    afterEdit.every((p) => JSON.parse(p.buttonsJson)[0].url === 'https://example.org/program'),
+  );
+  assert.equal(afterEdit[0].batchId, afterEdit[1].batchId);
+  assert.ok(afterEdit.every((p) => Date.parse(p.scheduledAt) > Date.parse(posts[0].scheduledAt)));
+  await revised.getByRole('button', { name: tr.plans.cancel, exact: true }).click();
+  await dialog.getByRole('button', { name: tr.actions.cancel, exact: true }).click();
+  assert.ok((await readPlan()).every((p) => p.status === 'pending'));
+  await revised.getByRole('button', { name: tr.plans.cancel, exact: true }).click();
+  const cancelled = batchResult();
+  await dialog.getByRole('button', { name: tr.actions.confirm, exact: true }).click();
+  assert.ok((await cancelled).ok());
+  assert.ok((await readPlan()).every((p) => p.status === 'cancelled'));
+  await page.reload();
+  await revised.getByText('2 ' + tr.plans.cancelled, { exact: true }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+
+  phase = 'retry confirmed failures and group legacy plans';
+  const batchSeed = new Database(dbPath);
+  try {
+    batchSeed.exec(`INSERT INTO scheduled_posts(id,bot_id,batch_id,target_chat_id,message_text,scheduled_at,status) VALUES
+      ('fail1','smoke','partial','-10093','Tekrar','2030-01-01T00:00:00Z','failed'),
+      ('fail2','smoke','partial','-10094','Tekrar','2030-01-01T00:00:00Z','done'),
+      ('fail3','smoke','partial','-77','Tekrar','2030-01-01T00:00:00Z','unconfirmed'),
+      ('old1','smoke',null,'-10093','Eski plan','2030-01-01T00:00:00Z','pending'),
+      ('old2','smoke',null,'-10094','Eski plan','2030-01-01T00:00:00Z','pending');`);
+  } finally {
+    batchSeed.close();
+  }
+  await page.reload();
+  const again = page.getByRole('article').filter({ hasText: 'Tekrar' });
+  const retried = batchResult();
+  await again.getByRole('button', { name: tr.plans.retry }).click();
+  assert.equal((await (await retried).json()).data.count, 1);
+  await again.getByText('1 ' + tr.plans.pending, { exact: true }).waitFor();
+  const oldPosts = page.getByRole('checkbox', { name: tr.plans.pick });
+  await oldPosts.first().check();
+  await oldPosts.last().check();
+  await page.getByRole('button', { name: tr.plans.merge }).click();
+  const merged = batchResult();
+  await dialog.getByRole('button', { name: tr.actions.confirm, exact: true }).click();
+  assert.equal((await (await merged).json()).data.count, 2);
+  await page
+    .getByRole('article')
+    .filter({ hasText: 'Eski plan' })
+    .getByRole('button', { name: tr.plans.edit, exact: true })
+    .waitFor();
+
+  for (const [moduleKey, shortcut, total] of [
+    ['paid-media', tr.connections.selectAll, 4],
+    ['message-score', tr.connections.selectAll, 4],
+    ['ai-assistant', tr.connections.selectAllGroups, 2],
+    ['giveaways', tr.connections.selectAllChannels, 2],
+  ] as const) {
+    phase = 'shared target shortcuts ' + moduleKey;
+    await page.goto(origin + '/bots/smoke/m/' + moduleKey);
+    if (moduleKey === 'giveaways')
+      await page.getByRole('button', { name: tr.ux.add.giveaways, exact: true }).click();
+    await page.getByRole('button', { name: shortcut, exact: true }).click();
+    await page
+      .getByText(tr.connections.selectedTargets.replace('{{total}}', String(total)), {
+        exact: true,
+      })
+      .first()
+      .waitFor();
+    if (total === 2)
+      assert.equal(
+        await page.getByRole('button', { name: tr.connections.selectAll, exact: true }).count(),
+        0,
+      );
+    if (moduleKey === 'paid-media') {
+      phase = 'paid media recovery skips a successful delivery';
+      const attempts: { chatId: string; requestId: string }[] = [];
+      await page.route('**/monetization/paid-media/send', async (route) => {
+        attempts.push(route.request().postDataJSON());
+        if (attempts.length === 2)
+          return route.fulfill({
+            status: 409,
+            json: { success: false, error: { code: 'CONFLICT', message: 'interrupted' } },
+          });
+        await route.fulfill({ json: { success: true, data: { ok: true } } });
+      });
+      await page
+        .getByLabel(tr.monetization.mediaUrl, { exact: true })
+        .fill('https://example.org/photo.jpg');
+      await page.getByRole('button', { name: tr.monetization.sendPaidMedia, exact: true }).click();
+      await page.getByRole('button', { name: tr.ux.retryRemaining, exact: true }).waitFor();
+      await page.reload();
+      await page.getByRole('button', { name: tr.ux.retryRemaining, exact: true }).click();
+      await page.getByText(tr.monetization.paidMediaSent, { exact: true }).first().waitFor();
+      assert.equal(attempts.length, 5);
+      assert.equal(attempts[1].requestId, attempts[2].requestId);
+      assert.equal(new Set(attempts.map((a) => a.chatId)).size, 4);
+      assert.equal(attempts.filter((a) => a.chatId === attempts[0].chatId).length, 1);
+    }
+    if (moduleKey === 'message-score') {
+      await page.getByRole('button', { name: tr.messageScore.saveAsSchedule }).click();
+      await targetShortcut(tr.connections.selectAllGroups).click();
+      await selectedCount(2);
+      const createdScore = page.waitForResponse(
+        (r) => r.url().endsWith('/message-score/schedules') && r.request().method() === 'POST',
+      );
+      await saveEdit();
+      const result = await createdScore;
+      assert.ok(result.ok());
+      assert.deepEqual(JSON.parse((await result.json()).data.chat_ids_json).sort(), [
+        '-10042',
+        '-77',
+      ]);
+    }
+    if (moduleKey === 'ai-assistant' || moduleKey === 'giveaways')
+      await page.getByRole('button', { name: tr.connections.clearTargets, exact: true }).click();
+  }
+
   phase = 'encrypted backup';
   const backup = await ctx.request.post(origin + '/api/backup');
   assert.ok(backup.ok(), 'Backup returned HTTP ' + backup.status());
@@ -735,7 +887,7 @@ try {
   assert.ok(bytes.length > 1000 && !bytes.includes(Buffer.from('SQLite format 3')));
   assert.equal(issues.length, 0, issues.join(', '));
   console.log(
-    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, responsive bot cards, fixed workspace links, keyboard, search, compact rail, mobile and chat pins, Turkish mobile layout, chat approval, moderation settings, usage guides, lock presets and saved exceptions, night mode, mixed, channel-only and bulk scheduling and encrypted download.',
+    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, responsive bot cards, fixed workspace links, keyboard, search, compact rail, mobile and chat pins, Turkish mobile layout, chat approval, moderation settings, usage guides, lock presets and saved exceptions, night mode, mixed, channel-only and bulk scheduling, editing, cancellation, recovery, legacy grouping, cross-module shortcuts and encrypted download.',
   );
 } catch (error) {
   // Never echo generated keys, API bodies or DOM text.

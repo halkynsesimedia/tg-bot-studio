@@ -9,6 +9,10 @@
 
 On a disposable copy, run `bun run storage preflight` with the new CLI and the old database. Follow the [key migration and backup drill](#guide/deploy/backups). Keep existing keys and the original volume intact. Review unsigned webhooks, interrupted legacy broadcasts and historical exports. Legacy campaigns without a reproducible recipient plan cannot resume automatically. Recheck outstanding charges before retrying fulfillment.
 
+## Upgrading from v1.0.12
+
+The v1.0.13 SQLite migration adds a plan identifier and revision to scheduled posts and delivery results and a revision to leaderboard schedules. Keep the pre-upgrade backup. Verify old pending posts, file previews and the next leaderboard run after startup. Existing posts remain independent until you explicitly [group pending posts](#modules/scheduler). Previous leaderboard runs have no per-chat retry history.
+
 ## Check active groups and queued posts
 
 Before stopping Studio, review upcoming posts and the next reopening time for groups using [Night mode](#modules/night-mode). Telegram keeps the last applied permissions while Studio is offline. Keep the bot in the group with its restriction rights until reopening succeeds. To retire a schedule, disable it while the bot is online and verify the original sending permissions first.
@@ -28,7 +32,7 @@ The example uses the Compose files from the VPS guide. Omit the override file if
 ```bash
 git status --short
 git fetch --tags origin
-git switch --detach v1.0.12
+git switch --detach v1.0.13
 
 compose=(docker compose -f docker-compose.yml -f compose.override.yml)
 "${compose[@]}" config --quiet

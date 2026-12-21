@@ -197,7 +197,7 @@ export class MessageScoreModel {
   ): Promise<ScoreSchedule> {
     return this.prisma.scoreSchedule.update({
       where: { id },
-      data,
+      data: { ...data, revision: { increment: 1 }, deliveryJson: null },
     });
   }
 
@@ -225,22 +225,21 @@ export class MessageScoreModel {
   /**
    * Updates result after dispatching a schedule.
    */
-  async updateScheduleDispatch(
+  async recordRun(
     id: string,
+    revision: number,
     data: {
       runAt: string;
       status: string;
-      lastResult: string;
+      deliveryJson: string;
+      lastResult: string | null;
+      lastRunAt?: string;
     },
-  ): Promise<void> {
-    await this.prisma.scoreSchedule.update({
-      where: { id },
-      data: {
-        runAt: data.runAt,
-        status: data.status,
-        lastRunAt: new Date().toISOString(),
-        lastResult: data.lastResult,
-      },
+  ) {
+    const updated = await this.prisma.scoreSchedule.updateMany({
+      where: { id, revision },
+      data: { ...data, revision: { increment: 1 } },
     });
+    return updated.count === 1;
   }
 }

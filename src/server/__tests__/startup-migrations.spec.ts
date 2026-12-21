@@ -10,7 +10,7 @@ import { studioDb } from './helpers/studio-db';
 import { StudioKeys } from '../database/studio-keys';
 
 const repo = resolve(__dirname, '../../..');
-const release = '20261220000100_scheduler_followup';
+const release = '20261221000200_schedule_batches';
 
 async function legacy(check: (path: string, dir: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'studio-legacy-'));
@@ -27,7 +27,9 @@ async function legacy(check: (path: string, dir: string) => Promise<void>) {
     cpSync(join(repo, 'prisma'), join(dir, 'prisma'), {
       recursive: true,
       filter: (from) =>
-        !from.includes(release) && !from.includes('20261219000100_reliable_delivery'),
+        !from.includes(release) &&
+        !from.includes('20261220000100_scheduler_followup') &&
+        !from.includes('20261219000100_reliable_delivery'),
     });
     copyFileSync(join(repo, 'prisma.config.ts'), join(dir, 'prisma.config.ts'));
     symlinkSync(join(repo, 'node_modules'), join(dir, 'node_modules'), 'junction');
@@ -70,9 +72,14 @@ test('rehearses on an encrypted recovery copy, preserves WAL data and skips an a
     const db = new Database(path);
     try {
       db.exec("INSERT INTO bots(id,name,token,is_active) VALUES ('recent','Recent','recent',0)");
+      db.exec(`INSERT INTO scheduled_posts(id,bot_id,target_chat_id,message_text,scheduled_at,status)
+         VALUES ('old-post','old','-42','Legacy','2030-01-01T12:00:00Z','pending');
+         INSERT INTO scheduled_post_files(post_id,position,file_name,data) VALUES ('old-post',0,'old.pdf',X'010203');
+         INSERT INTO score_schedules(id,bot_id,name,chat_ids_json,run_at) VALUES ('old-score','old','Weekly','["-42"]','2030-01-01T12:00:00Z');`);
       const prepared = await prepareUpgrade(path);
       expect(prepared?.targetMigration).toBe(release);
       expect(prepared?.before.counts.bots).toBe(2);
+      expect(prepared?.before.counts.scheduled_post_files).toBe(1);
       expect(
         db.query("SELECT name FROM sqlite_schema WHERE name='stars_refunds'").get(),
       ).toBeNull();
@@ -88,6 +95,17 @@ test('rehearses on an encrypted recovery copy, preserves WAL data and skips an a
     const migrated = new Database(path, { readonly: true });
     try {
       expect(migrated.query('SELECT count(*) FROM bots').values()).toEqual([[2]]);
+      expect(
+        migrated
+          .query('SELECT message_text,status,batch_id,revision FROM scheduled_posts')
+          .values(),
+      ).toEqual([['Legacy', 'pending', null, 0]]);
+      expect(
+        migrated.query('SELECT file_name,hex(data) FROM scheduled_post_files').values(),
+      ).toEqual([['old.pdf', '010203']]);
+      expect(
+        migrated.query('SELECT chat_ids_json,delivery_json,revision FROM score_schedules').values(),
+      ).toEqual([['["-42"]', null, 0]]);
       expect(
         migrated
           .query(
