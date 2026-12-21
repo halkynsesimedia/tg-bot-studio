@@ -226,6 +226,78 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
   }
 
   /**
+   * Sends a one-off preview/test copy of a draft post directly to a chosen
+   * Telegram chat (e.g. the editor's personal DM or a private test channel)
+   * without creating a scheduled post row.
+   */
+  async testSend(
+    botId: string,
+    data: Record<string, unknown>,
+  ): Promise<{ success: boolean; chatId: string }> {
+    const rawChat = String(data.testChatId ?? '').trim();
+    if (!rawChat) {
+      throw new BadRequestException('testChatId is required');
+    }
+    const bot = this.pool.getBot(botId);
+    if (!bot) {
+      throw new BadRequestException('Bot is not currently running');
+    }
+
+    const config = await this.configFor(botId);
+    const offsetMs = config.timezoneOffsetMinutes * 60_000;
+    const localNow = new Date(Date.now() + offsetMs);
+    const rawText = String(data.messageText ?? '');
+    const body = renderTemplate(rawText, {
+      group_name: '',
+      bot_name: bot.botInfo?.first_name ?? '',
+      date: localNow.toISOString().slice(0, 10),
+      time: localNow.toISOString().slice(11, 16),
+    });
+    const text = config.watermarkText ? `${body}\n\n${config.watermarkText}` : body;
+
+    let parsedButtons: Array<{ text: string; url: string }> = [];
+    if (Array.isArray(data.buttons)) {
+      parsedButtons = (data.buttons as Array<{ text?: string; url?: string }>)
+        .filter((b) => b?.text && b?.url)
+        .map((b) => ({ text: String(b.text), url: String(b.url) }));
+    } else if (typeof data.buttons === 'string' && data.buttons.trim()) {
+      try {
+        const arr: unknown = JSON.parse(data.buttons);
+        if (Array.isArray(arr)) {
+          parsedButtons = (arr as Array<{ text?: string; url?: string }>)
+            .filter((b) => b?.text && b?.url)
+            .map((b) => ({ text: String(b.text), url: String(b.url) }));
+        }
+      } catch {
+        // Ignore malformed preview buttons
+      }
+    }
+
+    const keyboard = new InlineKeyboard(
+      parsedButtons.map((b) => [InlineKeyboard.url(b.text, b.url)]),
+    );
+    const options = parsedButtons.length > 0 ? { reply_markup: keyboard } : {};
+    const targetChat =
+      rawChat.startsWith('@') || Number.isNaN(Number(rawChat)) ? rawChat : Number(rawChat);
+    const mediaUrl = String(data.mediaUrl ?? '').trim();
+
+    if (mediaUrl) {
+      const asset = await this.mediaModel?.findByValue(botId, mediaUrl);
+      await sendTelegramMediaByKind(bot.api, targetChat, mediaUrl, asset?.kind, text, {
+        parse_mode: 'HTML',
+        ...options,
+      });
+    } else {
+      if (!text.trim()) {
+        throw new BadRequestException('messageText or mediaUrl is required');
+      }
+      await sendTelegramTextOrRich(bot.api, targetChat, text, options);
+    }
+
+    return { success: true, chatId: rawChat };
+  }
+
+  /**
    * Cancels a scheduled post.
    */
   async remove(botId: string, id: string): Promise<void> {

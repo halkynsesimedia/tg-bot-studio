@@ -57,7 +57,10 @@
       "communication": "Kommunikation & CRM",
       "community": "Community & Moderation",
       "automation": "Automatisierung & Monetarisierung"
-    }
+    },
+    "editorModeOn": "Editor-Modus: An",
+    "editorModeOff": "Editor-Modus",
+    "editorModeHelp": "Zeigt nur Redaktions-Tools in der Seitenleiste (Planer, YouTube RSS, Medien, Broadcast, Verbindungen)"
   },
   "actions": {
     "add": "Hinzufügen",
@@ -258,7 +261,15 @@
   "crud": {
     "moveUp": "Nach oben",
     "moveDown": "Nach unten",
-    "testInSimulator": "Im Simulator testen"
+    "testInSimulator": "Im Simulator testen",
+    "duplicate": "Duplizieren",
+    "listView": "Listenansicht",
+    "calendarView": "Kalenderansicht",
+    "testSend": "Test senden",
+    "testSendTitle": "Testvorschau an Telegram senden",
+    "testSendHelp": "Sendet diesen Beitrag sofort an deinen privaten Chat oder einen Testkanal, ohne ihn zu planen.",
+    "testChatLabel": "Test-Chat oder deine Telegram-Benutzer-ID",
+    "testSentSuccess": "Testvorschau an Telegram gesendet"
   },
   "errors": {
     "PAYLOAD_TOO_LARGE": "Die Anfrage ist zu groß. Verringere die Gesamtgröße und versuche es erneut.",
@@ -1601,6 +1612,11 @@
     "snippetDivider": "+ Trennlinie",
     "snippetChannel": "+ Kanal",
     "snippetLink": "+ CTA-Link",
-    "snippetSocials": "+ Social Links"
+    "snippetSocials": "+ Social Links",
+    "footerChatLabel": "Standard-Kanal / -Gruppe (optional)",
+    "footerChatHelp": "Wenn dieser Chat im Planer gewählt wird, wird dieser Footer automatisch vorgeschlagen",
+    "suggestedFooterTooltip": "Passender Standard-Footer für den ausgewählten Kanal — zum Einfügen klicken",
+    "unsavedDraftFound": "Ein ungespeicherter lokaler Entwurf wurde gefunden.",
+    "restoreDraft": "Wiederherstellen"
   }
 }

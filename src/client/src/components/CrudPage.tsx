@@ -30,6 +30,11 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
+import ViewListOutlinedIcon from '@mui/icons-material/ViewListOutlined';
+import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
+import { ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useConnections } from '../context/ConnectionsContext';
 import { apiFetch } from '../services/api';
@@ -42,6 +47,7 @@ import MediaUploadField from './MediaUploadField';
 import { AttachmentPreview, AttachmentPreviewList } from './AttachmentPreview';
 import VisualButtonBuilder from './VisualButtonBuilder';
 import TelegramRichTextField from './TelegramRichTextField';
+import SchedulerCalendarView from './SchedulerCalendarView';
 import VisualDripStepsBuilder from './VisualDripStepsBuilder';
 import { LoadingState } from './Feedback';
 import { useSnackbar } from '../context/SnackbarContext';
@@ -108,6 +114,10 @@ const WIDE_FORM_FIELD_TYPES = new Set(['textarea', 'json', 'mediaUpload', 'strin
  * @param {ModuleEntry} props.module - Module catalog entry with `crud`.
  * @returns {React.ReactElement} The CRUD page.
  */
+function thirtyMinutesFromNowIso(): string {
+  return new Date(Date.now() + 30 * 60_000).toISOString();
+}
+
 export default function CrudPage({
   botId,
   module,
@@ -125,6 +135,52 @@ export default function CrudPage({
   const { connections } = useConnections();
   const baseline = React.useRef('');
   const [confirmImmediate, setConfirmImmediate] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
+  const [testSendOpen, setTestSendOpen] = useState(false);
+  const [testChatId, setTestChatId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('studio_test_chat_id') ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [testSending, setTestSending] = useState(false);
+
+  async function handleConfirmTestSend(): Promise<void> {
+    if (!form || !testChatId.trim() || testSending) return;
+    setTestSending(true);
+    try {
+      try {
+        localStorage.setItem('studio_test_chat_id', testChatId.trim());
+      } catch {
+        // Ignore storage errors
+      }
+      await apiFetch(`/api/bots/${botId}/scheduler/posts/test-send`, {
+        method: 'POST',
+        body: JSON.stringify({
+          testChatId: testChatId.trim(),
+          messageText: form.messageText ?? '',
+          mediaUrl: form.mediaUrl ?? '',
+          buttons: form.buttons ?? '',
+        }),
+      });
+      setTestSendOpen(false);
+      showSuccess(t('crud.testSentSuccess'));
+    } catch (err) {
+      showError(localizedErrorMessage(err as Error));
+    } finally {
+      setTestSending(false);
+    }
+  }
+
+  function openDuplicate(row: Record<string, unknown>): void {
+    openEdit(row);
+    setEditingId(null);
+    if (module.key === 'scheduler') {
+      const plus30 = thirtyMinutesFromNowIso();
+      setForm((current) => (current ? { ...current, scheduledAt: plus30 } : current));
+    }
+  }
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [form, setForm] = useState<Record<string, unknown> | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -559,6 +615,17 @@ export default function CrudPage({
                 </IconButton>
               </Tooltip>
             )}
+            {module.key === 'scheduler' && (
+              <Tooltip title={t('crud.duplicate')}>
+                <IconButton
+                  size="small"
+                  onClick={() => openDuplicate(row)}
+                  aria-label={`${t('crud.duplicate')} ${String(row.id ?? '')}`}
+                >
+                  <ContentCopyIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
             <Tooltip title={t('actions.edit')}>
               <IconButton
                 size="small"
@@ -604,6 +671,27 @@ export default function CrudPage({
                 <RefreshIcon fontSize="small" />
               </IconButton>
             </Tooltip>
+            {module.key === 'scheduler' && (
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={viewMode}
+                onChange={(_, next: 'list' | 'calendar' | null) => {
+                  if (next) setViewMode(next);
+                }}
+              >
+                <ToggleButton value="list" aria-label={t('crud.listView')}>
+                  <Tooltip title={t('crud.listView')}>
+                    <ViewListOutlinedIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+                <ToggleButton value="calendar" aria-label={t('crud.calendarView')}>
+                  <Tooltip title={t('crud.calendarView')}>
+                    <CalendarMonthOutlinedIcon fontSize="small" />
+                  </Tooltip>
+                </ToggleButton>
+              </ToggleButtonGroup>
+            )}
             {module.key === 'autoresponder' && (
               <Button component={RouterLink} to={`/bots/${botId}/reply`}>
                 {t('guide.reply')}
@@ -756,6 +844,17 @@ export default function CrudPage({
       <Card sx={{ p: 1 }}>
         {loading ? (
           <LoadingState label={t('common.loading')} />
+        ) : module.key === 'scheduler' && viewMode === 'calendar' ? (
+          <SchedulerCalendarView
+            rows={orderedRows}
+            chatLabelFor={(chatId) => {
+              const found = connections.find((c) => String(c.chatId) === chatId);
+              return found ? `${found.title} (${chatId})` : chatId;
+            }}
+            onEdit={(row) => openEdit(row)}
+            onDuplicate={(row) => openDuplicate(row)}
+            onDelete={(row) => setDeleting(row)}
+          />
         ) : (
           <DataTable
             rows={orderedRows}
@@ -882,6 +981,19 @@ export default function CrudPage({
           <Button onClick={closeForm} disabled={uploadBusy || submitBusy}>
             {t('actions.cancel')}
           </Button>
+          {module.key === 'scheduler' && (
+            <Button
+              startIcon={<ScienceOutlinedIcon fontSize="small" />}
+              onClick={() => setTestSendOpen(true)}
+              disabled={
+                uploadBusy ||
+                submitBusy ||
+                (!String(form?.messageText ?? '').trim() && !String(form?.mediaUrl ?? '').trim())
+              }
+            >
+              {t('crud.testSend')}
+            </Button>
+          )}
           {module.key === 'scheduler' && !editingId && (
             <Button
               onClick={() => setConfirmImmediate(true)}
@@ -932,6 +1044,38 @@ export default function CrudPage({
           submit(true);
         }}
       />
+      <Dialog
+        open={testSendOpen}
+        onClose={() => setTestSendOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>{t('crud.testSendTitle')}</DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={1.5}>
+            <Typography variant="body2" color="text.secondary">
+              {t('crud.testSendHelp')}
+            </Typography>
+            <ConnectionSelect
+              botId={botId}
+              label={t('crud.testChatLabel')}
+              value={testChatId}
+              onChange={setTestChatId}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTestSendOpen(false)}>{t('actions.cancel')}</Button>
+          <Button
+            variant="contained"
+            disabled={testSending || !testChatId.trim()}
+            onClick={() => void handleConfirmTestSend()}
+          >
+            {testSending ? t('common.saving') : t('crud.testSend')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {unsavedGuard}
     </Box>
   );
@@ -1082,7 +1226,13 @@ function CrudFormField({
           onChange={(event) => onChange(Number(event.target.value))}
         />
       );
-    case 'textarea':
+    case 'textarea': {
+      const rawTargets = form?.targetChatId ?? form?.chatId;
+      const selectedChatIds = Array.isArray(rawTargets)
+        ? rawTargets.map(String).filter(Boolean)
+        : rawTargets
+          ? [String(rawTargets)]
+          : [];
       return (
         <TelegramRichTextField
           label={field.label}
@@ -1090,9 +1240,11 @@ function CrudFormField({
           value={String(value ?? '')}
           onChange={(nextValue) => onChange(nextValue)}
           helperText={field.help}
+          selectedChatIds={selectedChatIds}
           fullWidth
         />
       );
+    }
     case 'json':
       if (field.key === 'buttons') {
         return (

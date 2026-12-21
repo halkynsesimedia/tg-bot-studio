@@ -28,6 +28,7 @@ import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import CloseIcon from '@mui/icons-material/Close';
+import AutoAwesomeMosaicOutlinedIcon from '@mui/icons-material/AutoAwesomeMosaicOutlined';
 import KeyboardDoubleArrowLeftIcon from '@mui/icons-material/KeyboardDoubleArrowLeft';
 import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
 import { useBots } from '../context/BotContext';
@@ -76,6 +77,14 @@ export interface SidebarProps {
  * @param {SidebarProps} props - Component props.
  * @returns {React.ReactElement} The sidebar.
  */
+const EDITORIAL_MODULE_KEYS = new Set([
+  'scheduler',
+  'youtube-rss',
+  'media-library',
+  'broadcast',
+  'connections',
+]);
+
 export default function Sidebar({
   collapsed = false,
   onToggleCollapsed,
@@ -91,10 +100,31 @@ export default function Sidebar({
   const { mode, toggle: toggleTheme } = useThemeMode();
   const localizedModules = useLocalizedModules();
   const miniApps = useRegistrationFeature();
-  const featureGroups = React.useMemo(
-    () => groupFeatures([...localizedModules, miniApps]),
-    [localizedModules, miniApps],
-  );
+  const [editorMode, setEditorMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('studio_editor_mode') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  function toggleEditorMode(): void {
+    setEditorMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('studio_editor_mode', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }
+
+  const featureGroups = React.useMemo(() => {
+    const base = [...localizedModules, miniApps];
+    const filtered = editorMode ? base.filter((m) => EDITORIAL_MODULE_KEYS.has(m.key)) : base;
+    return groupFeatures(filtered);
+  }, [localizedModules, miniApps, editorMode]);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const focusAfterExpand = useRef(false);
@@ -374,6 +404,21 @@ export default function Sidebar({
 
       {/* Live Bot Simulator Trigger */}
       <Box sx={{ px: collapsed ? 1.5 : 2, pb: 1.5, flexShrink: 0 }}>
+        {!collapsed && activeBot && (
+          <Tooltip title={t('nav.editorModeHelp')}>
+            <Button
+              size="small"
+              fullWidth
+              variant={editorMode ? 'contained' : 'outlined'}
+              color={editorMode ? 'primary' : 'inherit'}
+              startIcon={<AutoAwesomeMosaicOutlinedIcon fontSize="small" />}
+              onClick={toggleEditorMode}
+              sx={{ mb: 1, justifyContent: 'flex-start', textTransform: 'none', fontWeight: 600 }}
+            >
+              {editorMode ? t('nav.editorModeOn') : t('nav.editorModeOff')}
+            </Button>
+          </Tooltip>
+        )}
         {collapsed ? (
           <RailTooltip
             collapsed={collapsed}

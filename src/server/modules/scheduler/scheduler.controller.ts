@@ -64,6 +64,12 @@ export class SchedulerController {
    * @returns {object[]} Created post rows.
    */
   @StudioAgentAccess('write')
+  @Post('test-send')
+  testSend(@Param('botId') botId: string, @Body() body: Record<string, unknown>) {
+    return this.service.testSend(botId, body);
+  }
+
+  @StudioAgentAccess('write')
   @Post()
   create(@Param('botId') botId: string, @Body() body: Record<string, unknown>) {
     return this.service.create(botId, body);

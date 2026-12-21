@@ -57,7 +57,10 @@
       "communication": "Communication & CRM",
       "community": "Community & Moderation",
       "automation": "Automation & Monetization"
-    }
+    },
+    "editorModeOn": "Editor Mode: On",
+    "editorModeOff": "Editor Mode",
+    "editorModeHelp": "Focus sidebar on editorial tools only (Scheduler, YouTube RSS, Media Library, Broadcast, Connections)"
   },
   "actions": {
     "add": "Add",
@@ -258,7 +261,15 @@
   "crud": {
     "moveUp": "Move up",
     "moveDown": "Move down",
-    "testInSimulator": "Test in simulator"
+    "testInSimulator": "Test in simulator",
+    "duplicate": "Duplicate",
+    "listView": "List view",
+    "calendarView": "Calendar view",
+    "testSend": "Test send",
+    "testSendTitle": "Send test preview to Telegram",
+    "testSendHelp": "Sends this post immediately to your personal DM or a private test channel without scheduling it.",
+    "testChatLabel": "Test chat or your Telegram user ID",
+    "testSentSuccess": "Test preview sent to Telegram"
   },
   "errors": {
     "PAYLOAD_TOO_LARGE": "The request is too large. Reduce the total size and try again.",
@@ -1601,6 +1612,11 @@
     "snippetDivider": "+ Divider",
     "snippetChannel": "+ Channel",
     "snippetLink": "+ CTA link",
-    "snippetSocials": "+ Social links"
+    "snippetSocials": "+ Social links",
+    "footerChatLabel": "Default channel / group (optional)",
+    "footerChatHelp": "When this chat is selected in the scheduler, this footer will be suggested automatically",
+    "suggestedFooterTooltip": "Matched default footer for the selected channel — click to insert",
+    "unsavedDraftFound": "An unsaved local draft was found.",
+    "restoreDraft": "Restore"
   }
 }

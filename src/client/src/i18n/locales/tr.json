@@ -57,7 +57,10 @@
       "communication": "İletişim & CRM",
       "community": "Topluluk & Moderasyon",
       "automation": "Otomasyon & Gelir Modelleri"
-    }
+    },
+    "editorModeOn": "Editör Modu: Açık",
+    "editorModeOff": "Editör Modu",
+    "editorModeHelp": "Sol menüyü sadece içerik araçlarına odaklar (Planlayıcı, YouTube RSS, Dosyalarım, Duyuru, Bağlantılar)"
   },
   "actions": {
     "add": "Ekle",
@@ -258,7 +261,15 @@
   "crud": {
     "moveUp": "Yukarı taşı",
     "moveDown": "Aşağı taşı",
-    "testInSimulator": "Simülatörde test et"
+    "testInSimulator": "Simülatörde test et",
+    "duplicate": "Kopyala",
+    "listView": "Liste görünümü",
+    "calendarView": "Takvim görünümü",
+    "testSend": "Önce test gönder",
+    "testSendTitle": "Telegram'a test önizlemesi gönder",
+    "testSendHelp": "Bu gönderiyi planlamadan önce kendi Telegram DM'ine veya gizli bir test kanalına anında gönderir.",
+    "testChatLabel": "Test sohbeti veya kendi Telegram ID'n",
+    "testSentSuccess": "Test önizlemesi Telegram'a gönderildi"
   },
   "errors": {
     "PAYLOAD_TOO_LARGE": "İstek boyutu sınırı aşıldı. Toplam boyutu küçültüp tekrar deneyin.",
@@ -1601,6 +1612,11 @@
     "snippetDivider": "+ Ayraç",
     "snippetChannel": "+ Kanal Adı",
     "snippetLink": "+ CTA Linki",
-    "snippetSocials": "+ Sosyal Medya"
+    "snippetSocials": "+ Sosyal Medya",
+    "footerChatLabel": "Varsayılan kanal / grup (isteğe bağlı)",
+    "footerChatHelp": "Planlayıcıda bu kanal seçildiğinde bu footer tek tıkla otomatik önerilir",
+    "suggestedFooterTooltip": "Seçili kanalın varsayılan footer'ı — eklemek için tıkla",
+    "unsavedDraftFound": "Kaydedilmemiş yerel taslak bulundu.",
+    "restoreDraft": "Geri yükle"
   }
 }

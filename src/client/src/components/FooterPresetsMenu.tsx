@@ -24,7 +24,9 @@ import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import AddIcon from '@mui/icons-material/Add';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { useTranslation } from 'react-i18next';
+import { ConnectionSelect } from './ConnectionSelect';
 import { useBots } from '../context/BotContext';
 import { useSnackbar } from '../context/SnackbarContext';
 import { apiFetch } from '../services/api';
@@ -35,6 +37,7 @@ export interface FooterPreset {
   id: string;
   name: string;
   html: string;
+  chatId?: string;
 }
 
 interface ModuleStateRow {
@@ -52,8 +55,9 @@ function parsePresets(raw: unknown): FooterPreset[] {
     const id = String(obj.id ?? '').trim();
     const name = String(obj.name ?? '').trim();
     const html = String(obj.html ?? '').trim();
+    const chatId = String(obj.chatId ?? '').trim() || undefined;
     if (id && name && html) {
-      out.push({ id, name, html });
+      out.push({ id, name, html, ...(chatId ? { chatId } : {}) });
     }
   }
   return out;
@@ -74,9 +78,13 @@ function makePresetId(): string {
 export default function FooterPresetsMenu({
   onInsert,
   disabled = false,
+  selectedChatIds,
+  currentValue = '',
 }: {
   onInsert: (html: string) => void;
   disabled?: boolean;
+  selectedChatIds?: string[];
+  currentValue?: string;
 }): React.ReactElement | null {
   const { t } = useTranslation();
   const { activeBot } = useBots();
@@ -94,6 +102,7 @@ export default function FooterPresetsMenu({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState('');
   const [htmlInput, setHtmlInput] = useState('');
+  const [chatIdInput, setChatIdInput] = useState('');
 
   async function loadPresets(): Promise<void> {
     if (!botId) return;
@@ -151,22 +160,32 @@ export default function FooterPresetsMenu({
     setEditingId(null);
     setNameInput('');
     setHtmlInput('');
+    setChatIdInput('');
   }
 
   function startEdit(preset: FooterPreset): void {
     setEditingId(preset.id);
     setNameInput(preset.name);
     setHtmlInput(preset.html);
+    setChatIdInput(preset.chatId ?? '');
   }
 
   async function handleSavePreset(): Promise<void> {
     const cleanName = nameInput.trim();
     const cleanHtml = htmlInput.trim();
+    const cleanChatId = chatIdInput.trim() || undefined;
     if (!cleanName || !cleanHtml) return;
 
     const nextPresets = editingId
-      ? presets.map((p) => (p.id === editingId ? { ...p, name: cleanName, html: cleanHtml } : p))
-      : [...presets, { id: makePresetId(), name: cleanName, html: cleanHtml }];
+      ? presets.map((p) =>
+          p.id === editingId
+            ? { id: p.id, name: cleanName, html: cleanHtml, ...(cleanChatId ? { chatId: cleanChatId } : {}) }
+            : p,
+        )
+      : [
+          ...presets,
+          { id: makePresetId(), name: cleanName, html: cleanHtml, ...(cleanChatId ? { chatId: cleanChatId } : {}) },
+        ];
 
     await persistPresets(nextPresets);
     resetForm();
@@ -181,6 +200,16 @@ export default function FooterPresetsMenu({
   function appendSnippet(snippet: string): void {
     setHtmlInput((prev) => `${prev}${prev && !prev.endsWith('\n') ? '\n' : ''}${snippet}`);
   }
+
+  const matchedPreset =
+    selectedChatIds && selectedChatIds.length > 0
+      ? presets.find(
+          (p) =>
+            p.chatId &&
+            selectedChatIds.includes(p.chatId) &&
+            !currentValue.includes(p.html.trim()),
+        )
+      : undefined;
 
   return (
     <>
@@ -202,6 +231,20 @@ export default function FooterPresetsMenu({
           </Button>
         </span>
       </Tooltip>
+
+      {matchedPreset && (
+        <Tooltip title={t('richText.suggestedFooterTooltip')}>
+          <Chip
+            size="small"
+            color="primary"
+            variant="outlined"
+            icon={<AutoAwesomeIcon sx={{ fontSize: 14 }} />}
+            label={`+ ${matchedPreset.name}`}
+            onClick={() => onInsert(matchedPreset.html)}
+            sx={{ height: 24, fontSize: '0.72rem' }}
+          />
+        </Tooltip>
+      )}
 
       <Menu
         anchorEl={anchorEl}
@@ -339,6 +382,13 @@ export default function FooterPresetsMenu({
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
               fullWidth
+            />
+            <ConnectionSelect
+              botId={botId}
+              label={t('richText.footerChatLabel')}
+              value={chatIdInput}
+              onChange={setChatIdInput}
+              helperText={t('richText.footerChatHelp')}
             />
             <Box>
               <TextField

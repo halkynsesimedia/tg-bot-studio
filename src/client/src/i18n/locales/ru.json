@@ -57,7 +57,10 @@
       "communication": "Коммуникации и CRM",
       "community": "Сообщество и модерация",
       "automation": "Автоматизация и монетизация"
-    }
+    },
+    "editorModeOn": "Режим редактора: Вкл",
+    "editorModeOff": "Режим редактора",
+    "editorModeHelp": "Оставляет в меню только инструменты контента (Планировщик, YouTube RSS, Медиа, Рассылка, Подключения)"
   },
   "actions": {
     "add": "Добавить",
@@ -258,7 +261,15 @@
   "crud": {
     "moveUp": "Вверх",
     "moveDown": "Вниз",
-    "testInSimulator": "Проверить в симуляторе"
+    "testInSimulator": "Проверить в симуляторе",
+    "duplicate": "Дублировать",
+    "listView": "Список",
+    "calendarView": "Календарь",
+    "testSend": "Тест-отправка",
+    "testSendTitle": "Отправить тест-превью в Telegram",
+    "testSendHelp": "Мгновенно отправляет пост в ваш личный чат или тестовый канал без постановки в расписание.",
+    "testChatLabel": "Тестовый чат или ваш Telegram ID",
+    "testSentSuccess": "Тестовое превью отправлено в Telegram"
   },
   "errors": {
     "PAYLOAD_TOO_LARGE": "Запрос слишком большой. Уменьшите общий размер и повторите попытку.",
@@ -1601,6 +1612,11 @@
     "snippetDivider": "+ Разделитель",
     "snippetChannel": "+ Канал",
     "snippetLink": "+ CTA-ссылка",
-    "snippetSocials": "+ Соцсети"
+    "snippetSocials": "+ Соцсети",
+    "footerChatLabel": "Канал / группа по умолчанию (необязательно)",
+    "footerChatHelp": "При выборе этого канала в планировщике эта подпись будет предложена автоматически",
+    "suggestedFooterTooltip": "Подпись по умолчанию для выбранного канала — нажмите для вставки",
+    "unsavedDraftFound": "Найден несохранённый локальный черновик.",
+    "restoreDraft": "Восстановить"
   }
 }

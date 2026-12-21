@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -68,6 +69,8 @@ export interface TelegramRichTextFieldProps {
   size?: 'small' | 'medium';
   fullWidth?: boolean;
   disabled?: boolean;
+  selectedChatIds?: string[];
+  autosaveKey?: string;
 }
 
 const VISUAL_CANVAS_SX = {
@@ -210,6 +213,8 @@ export default function TelegramRichTextField({
   size = 'small',
   fullWidth = true,
   disabled = false,
+  selectedChatIds,
+  autosaveKey,
 }: TelegramRichTextFieldProps): React.ReactElement {
   const { t } = useTranslation();
   const visualInlineRef = useRef<HTMLDivElement | null>(null);
@@ -223,6 +228,44 @@ export default function TelegramRichTextField({
   const [fullscreen, setFullscreen] = useState(false);
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [redoStack, setRedoStack] = useState<string[]>([]);
+  const storageKey =
+    autosaveKey ||
+    (typeof window !== 'undefined'
+      ? `tgstudio:draft:${window.location.pathname}:${label || 'default'}`
+      : '');
+  const [recoverableDraft, setRecoverableDraft] = useState<string | null>(() => {
+    if (!storageKey || value.trim()) return null;
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      return saved && saved.trim() ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Debounced autosave to localStorage while typing
+  useEffect(() => {
+    if (!storageKey) return;
+    if (!value.trim()) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(storageKey, value);
+      } catch {
+        // Ignore quota errors
+      }
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [storageKey, value]);
+
+  function clearAutosave(): void {
+    setRecoverableDraft(null);
+    if (!storageKey) return;
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   // Dropdown menus
   const [headingAnchor, setHeadingAnchor] = useState<HTMLElement | null>(null);
@@ -1016,7 +1059,12 @@ export default function TelegramRichTextField({
 
           <Divider orientation="vertical" flexItem sx={{ mx: 0.4 }} />
 
-          <FooterPresetsMenu onInsert={appendFooterHtml} disabled={disabled} />
+          <FooterPresetsMenu
+            onInsert={appendFooterHtml}
+            disabled={disabled}
+            selectedChatIds={selectedChatIds}
+            currentValue={value}
+          />
         </Stack>
 
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
@@ -1169,6 +1217,31 @@ export default function TelegramRichTextField({
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5, fontWeight: 500 }}>
           {label}
         </Typography>
+      )}
+      {recoverableDraft && !value.trim() && (
+        <Alert
+          severity="info"
+          sx={{ mb: 1, py: 0.25 }}
+          action={
+            <Stack direction="row" spacing={0.5}>
+              <Button
+                size="small"
+                onClick={() => {
+                  lastEmittedRef.current = '__force_sync__';
+                  onChange(recoverableDraft);
+                  setRecoverableDraft(null);
+                }}
+              >
+                {t('richText.restoreDraft')}
+              </Button>
+              <Button size="small" color="inherit" onClick={clearAutosave}>
+                {t('actions.discard')}
+              </Button>
+            </Stack>
+          }
+        >
+          {t('richText.unsavedDraftFound')}
+        </Alert>
       )}
       {renderToolbar(false)}
 
