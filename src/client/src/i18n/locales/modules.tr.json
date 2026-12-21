@@ -467,6 +467,17 @@
       },
       "autoBanEnabled": {
         "label": "Tekrarlayan ihlallerde üyeyi gruptan yasakla ve bu botta engelle"
+      },
+      "allowedDomains": {
+        "label": "İzin verilen alan adları (her satıra bir tane)",
+        "help": "Örneğin example.org ve alt alanları. Protokol veya yol ekleme. İzin verilmeyen tek bağlantı bile kuralı tetikler."
+      },
+      "deleteForwardedFiles": {
+        "label": "Başka gruplardan iletilen dosya ve medyayı sil"
+      },
+      "deleteUnknownForwardedFiles": {
+        "label": "Kaynak sohbeti bilinmeyen iletilmiş dosya ve medyayı da sil",
+        "help": "Telegram bazı iletilerde yalnızca göndereni gösterir. Bu seçenek özel sohbetlerden iletilen dosyaları da kapsayabilir."
       }
     },
     "docs": {
@@ -1044,6 +1055,7 @@
         "Burada verilen uyarılar moderation modülünün blacklist-warn moduyla aynı defteri paylaşır; limit iki tarafta bir kez uygulanır."
       ],
       "setup": [
+        "Üyenin mesajını yanıtla veya komutun sonuna kullanıcı kimliği ekle. /mute ve /unmute süpergrupta yazmayı kapatıp açar. /ban yasaklar, /unban yasağı kaldırır.",
         "Uyarının uygulanacağı grubu seç. Örneğin önce üyeyi uyarabilir, tekrarında bir süre yazmasını engelleyebilirsin.",
         "Bot, sınır ve silme yetkileriyle grup yöneticisi olmalı.",
         "Varsayılanları buradan ayarlayın; gruplar /setwarnlimit ve /setwarnmode ile geçersiz kılabilir.",
@@ -1082,6 +1094,7 @@
         "Komut devre dışı bırakma bu modülün kullanıcı yüzü komutlarına (/adminlist, /id, /info, /report) uygulanır."
       ],
       "setup": [
+        "Bir mesajı /id ile yanıtlayarak üyenin kimliğini öğren. Tek başına /id grup kimliğini gösterir.",
         "Yönetmek istediğin grubu seç. İlk iş olarak gruptaki bir mesaja yanıt vererek yönetici komutunu kullanabilirsin.",
         "Pin komutları pin yetkı, komut kapatma change-info yetkisi ister.",
         "Raporlar adminleri ve bot göndericileri atlar; yalnızca insan üyeler tetikleyebilir."
@@ -1656,5 +1669,35 @@
       }
     },
     "searchTerms": "Sosyal puan sosyal puan"
+  },
+  "night-mode": {
+    "name": "Gece modu",
+    "description": "Her grupta üyelerin mesaj gönderebileceği saatleri belirle. Yöneticiler yazmaya devam edebilir.",
+    "fields": {
+      "enabled": {
+        "label": "Bu grupta gece modunu aç"
+      },
+      "startTime": {
+        "label": "Sohbeti kapat"
+      },
+      "endTime": {
+        "label": "Sohbeti aç"
+      },
+      "timeZone": {
+        "label": "Saat dilimi"
+      }
+    },
+    "docs": {
+      "overview": [
+        "Her grupta üyelerin mesaj gönderebileceği saatleri belirle. Yöneticiler yazmaya devam edebilir."
+      ],
+      "setup": [
+        "Bu grupta sohbetin her gün ne zaman kapanıp açılacağını seç. Gece yarısını geçen bir aralık belirleyebilirsin.",
+        "Botun üyeleri kısıtlama yetkisi olmalı. Seçilen saatler her gün uygulanır. Süre bitince grubun önceki gönderim izinleri geri yüklenir."
+      ],
+      "troubleshooting": [
+        "Botu çevrimiçi ve yönetici olarak tut. Yeniden başladığında grup saatlerini tekrar kontrol eder."
+      ]
+    }
   }
 }

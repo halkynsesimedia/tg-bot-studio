@@ -302,7 +302,11 @@ export default function ModuleConfigPage({
       {module.chatScoped ? (
         <>
           <Alert
-            severity={module.key === 'moderation' && !state.isEnabled ? 'warning' : 'info'}
+            severity={
+              ['moderation', 'night-mode'].includes(module.key) && !state.isEnabled
+                ? 'warning'
+                : 'info'
+            }
             sx={{ mb: 2 }}
             action={
               module.key === 'welcome' && !state.isEnabled ? (
@@ -310,11 +314,13 @@ export default function ModuleConfigPage({
               ) : undefined
             }
           >
-            {module.key === 'moderation'
-              ? t(state.isEnabled ? 'moderation.hint' : 'moderation.off')
-              : module.key === 'welcome' && !state.isEnabled
-                ? t('guide.welcomeOff')
-                : t('modules.chatScopedNote')}
+            {module.key === 'night-mode'
+              ? t(state.isEnabled ? 'nightMode.hint' : 'nightMode.off')
+              : module.key === 'moderation'
+                ? t(state.isEnabled ? 'moderation.hint' : 'moderation.off')
+                : module.key === 'welcome' && !state.isEnabled
+                  ? t('guide.welcomeOff')
+                  : t('modules.chatScopedNote')}
           </Alert>
           <ChatModuleConfigsSection botId={botId} module={module} />
         </>

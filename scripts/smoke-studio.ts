@@ -54,7 +54,7 @@ try {
   try {
     sql.exec(`INSERT INTO bots(id,name,token,is_active) VALUES ('smoke','Smoke Studio','fixture-offline',0);
     INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('smoke',-10042,'Reading Club','supergroup');
-    INSERT INTO bot_modules(bot_id,module_key,is_enabled,config_json) VALUES ('smoke','webhooks',1,'{}'),('smoke','broadcast',1,'{}'),('smoke','moderation',1,'{}'),('smoke','scheduler',1,'{}');
+    INSERT INTO bot_modules(bot_id,module_key,is_enabled,config_json) VALUES ('smoke','webhooks',1,'{}'),('smoke','broadcast',1,'{}'),('smoke','moderation',1,'{}'),('smoke','scheduler',1,'{}'),('smoke','night-mode',1,'{}');
     INSERT INTO mini_apps(id,bot_id,name,slug,title,template_type,config_json) VALUES
       ('help','smoke','Help QA','help','Support QA','support','{}'),
       ('store','smoke','Store QA','store','Store QA','ecommerce','{"products":[{"id":"sku","title":"QA book","price":7}]}'),
@@ -321,6 +321,25 @@ try {
   assert.equal(checkoutCount, 1);
   assert.equal(await view.evaluate(() => localStorage.getItem('studio:pending:store:41')), null);
   await mini.close();
+  phase = 'bot overview desktop and mobile';
+  await page.goto(origin + '/');
+  const overview = page.getByRole('list', { name: en.nav.overview, exact: true });
+  const card = overview.locator('a[href="/bots/smoke"]');
+  await card.getByText('Smoke Studio', { exact: true }).waitFor();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const label of [
+      en.bots.subscribers,
+      en.bots.volume24h,
+      en.bots.activeModules,
+      en.bots.miniApps,
+    ])
+      await card.getByText(label, { exact: true }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+    assert.ok(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  }
+  await card.click();
+  await page.waitForURL(origin + '/bots/smoke');
   phase = 'mobile translations';
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => localStorage.setItem('studio_language', 'tr'));
@@ -358,6 +377,12 @@ try {
   await words.pressSequentially('/sale/i');
   const links = page.getByRole('switch', { name: modulesTr.moderation.fields.blockLinks.label });
   await links.click();
+  const domains = page.getByLabel(modulesTr.moderation.fields.allowedDomains.label);
+  await domains.fill('example.org');
+  const forwards = page.getByRole('switch', {
+    name: modulesTr.moderation.fields.deleteForwardedFiles.label,
+  });
+  await forwards.click();
   assert.equal(
     await page
       .getByRole('switch', { name: modulesTr.moderation.fields.blocklistDelete.label })
@@ -376,6 +401,30 @@ try {
   assert.equal(await words.inputValue(), 'free crypto\n/sale/i');
   assert.equal(await links.isChecked(), true);
 
+  assert.equal(await domains.inputValue(), 'example.org');
+  assert.equal(await forwards.isChecked(), true);
+  phase = 'mobile night mode';
+  await page.goto(origin + '/bots/smoke/m/night-mode');
+  await page.getByRole('combobox', { name: tr.connections.typeGroup, exact: true }).click();
+  await page.getByRole('option', { name: /Reading Club/ }).click();
+  const night = modulesTr['night-mode'].fields;
+  const start = page.getByLabel(night.startTime.label);
+  const end = page.getByLabel(night.endTime.label);
+  assert.equal(await start.inputValue(), '00:00');
+  assert.equal(await end.inputValue(), '07:00');
+  await start.fill('23:30');
+  await end.fill('06:45');
+  const saveNight = page.waitForResponse(
+    (r) => r.url().endsWith('/chat-settings/-10042/night-mode') && r.request().method() === 'PUT',
+  );
+  await page
+    .getByRole('button', { name: tr.ux.saveGroup.replace('{{name}}', 'Reading Club') })
+    .click();
+  assert.ok((await saveNight).ok());
+  await page.reload();
+  assert.equal(await start.inputValue(), '23:30');
+  assert.equal(await end.inputValue(), '06:45');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
   phase = 'mobile group and channel scheduling';
   const seed = new Database(dbPath);
   try {
@@ -446,7 +495,7 @@ try {
   assert.ok(bytes.length > 1000 && !bytes.includes(Buffer.from('SQLite format 3')));
   assert.equal(issues.length, 0, issues.join(', '));
   console.log(
-    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, Turkish mobile layout, chat approval, moderation settings, mixed and channel-only scheduling and encrypted download.',
+    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, responsive bot cards, Turkish mobile layout, chat approval, moderation settings, night mode, mixed and channel-only scheduling and encrypted download.',
   );
 } catch (error) {
   // Never echo generated keys, API bodies or DOM text.

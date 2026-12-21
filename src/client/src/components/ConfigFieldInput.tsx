@@ -195,6 +195,42 @@ export function ConfigFieldInput({
   };
 
   switch (field.type) {
+    case 'time':
+      return (
+        <TextField
+          type="time"
+          label={field.label}
+          fullWidth
+          value={String(value ?? '')}
+          onChange={(e) => onChange(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+      );
+    case 'timeZone':
+      return (
+        <TextField
+          select
+          label={field.label}
+          fullWidth
+          value={String(value ?? '')}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          {[
+            ...new Set([
+              'UTC',
+              'Europe/Istanbul',
+              String(value ?? ''),
+              ...(Intl.supportedValuesOf?.('timeZone') ?? []),
+            ]),
+          ]
+            .filter(Boolean)
+            .map((zone) => (
+              <MenuItem key={zone} value={zone}>
+                {zone}
+              </MenuItem>
+            ))}
+        </TextField>
+      );
     case 'switch':
       return (
         <Stack

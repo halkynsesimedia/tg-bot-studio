@@ -1,3 +1,4 @@
+import { forbiddenForward, forbiddenLink } from './message-filters';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Context } from 'grammy';
 import type { User } from 'grammy/types';
@@ -114,6 +115,12 @@ export class ModerationRuntime extends BotModuleHandler {
           return;
         }
 
+        if (forbiddenForward(update.msg, config)) {
+          blocked = true;
+          await this.deleteViolation(update, botId, chatId);
+          return;
+        }
+
         // Blocklist (reference precedence: locks run in the locks module middleware
         // before blocklists when both modules are enabled).
         const blockedWords = Array.isArray(config.blockedWords)
@@ -137,15 +144,7 @@ export class ModerationRuntime extends BotModuleHandler {
           }
         }
 
-        // Link blocking.
-        const text = update.msg.text ?? update.msg.caption ?? '';
-        if (
-          config.blockLinks === true &&
-          ((update.msg.entities ?? update.msg.caption_entities ?? []).some(
-            (entity) => entity.type === 'url' || entity.type === 'text_link',
-          ) ||
-            /(?:https?:\/\/|\b(?:www\.|t\.me\/|telegram\.me\/))/i.test(text))
-        ) {
+        if (config.blockLinks === true && forbiddenLink(update.msg, config.allowedDomains)) {
           blocked = true;
           await this.applyBlocklistHit(ctx, update, chatId, from, config, 'Link posting');
           return;

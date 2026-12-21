@@ -1,3 +1,4 @@
+import { NightModeService } from '../modules/night-mode/night-mode.service';
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Readable } from 'node:stream';
 import { join } from 'node:path';
@@ -77,6 +78,7 @@ describe('retained upload lifecycle', () => {
       {} as never,
       {} as never,
       {} as never,
+      new NightModeService(s.db, {} as never),
     );
     const bundle = await bots.exportConfig('test');
     expect(bundle.exportId).toBeString();

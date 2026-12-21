@@ -477,7 +477,9 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
       if (enabled.has('group-moderation')) {
         commands.push(
           { command: 'ban', description: 'Ban a member' },
+          { command: 'unban', description: 'Lift a ban by reply or user ID' },
           { command: 'mute', description: 'Mute a member' },
+          { command: 'unmute', description: 'Unmute a member by reply or user ID' },
           { command: 'kick', description: 'Kick a member' },
           { command: 'warn', description: 'Warn a member' },
           { command: 'warns', description: 'List warnings' },
@@ -491,7 +493,7 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
           { command: 'random', description: 'Roll dice or use /random slot' },
           { command: 'adminlist', description: 'List group admins' },
           { command: 'rules', description: 'Show the rules' },
-          { command: 'id', description: 'Show ids' },
+          { command: 'id', description: 'Show the group ID or reply to see a user ID' },
         );
       }
       if (enabled.has('locks')) {

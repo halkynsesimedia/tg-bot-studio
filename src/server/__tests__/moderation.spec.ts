@@ -224,3 +224,50 @@ test('rejects unsafe durations at save time and still accepts defaults and valid
   const restriction = telegram.calls.find((c) => c.method === 'restrictChatMember');
   expect(Number(restriction?.payload.until_date)).toBeGreaterThanOrEqual(start + 60);
 });
+
+test('deletes externally forwarded files only and keeps local, unknown and automatic posts', async () => {
+  await save({ deleteForwardedFiles: true, blocklistDelete: false, blocklistMode: 'ban' });
+  const document = { file_id: 'abc', file_unique_id: 'xyz' };
+  const external = { type: 'chat', date: 1, sender_chat: { ...chat, id: -10066 } } as const;
+  const unknown = { type: 'user', date: 1, sender_user: user } as const;
+  await send({ document });
+  await send({ document, forward_origin: unknown });
+  await send({ document, forward_origin: { ...external, sender_chat: chat } });
+  await send({ text: 'plain text', forward_origin: external });
+  await send({ document, forward_origin: external, is_automatic_forward: true });
+  await send({ document, forward_origin: external, chat: { ...chat, id: -10077 } });
+  const hit = await send({ document, forward_origin: external });
+  const media = await send({
+    photo: [{ ...document, width: 5, height: 5 }],
+    forward_origin: external,
+  });
+  expect(deleted()).toEqual([hit, media]);
+  await save({ deleteUnknownForwardedFiles: true });
+  const hidden = await send({
+    document,
+    forward_origin: { type: 'hidden_user', date: 1, sender_user_name: 'Guest' },
+  });
+  const forwarded = await send({ document, forward_origin: unknown });
+  expect(deleted()).toEqual([hit, media, hidden, forwarded]);
+  expect(telegram.calls.some((c) => c.method === 'banChatMember')).toBe(false);
+});
+
+test('allowed domains require exact hosts or subdomains and do not excuse another URL', async () => {
+  await save({ blockLinks: true, allowedDomains: ['Example.ORG'] });
+  await send({ text: 'https://example.org/test' });
+  await send({ text: 'https://news.example.org/page' });
+  const bad = await send({ text: 'https://example.org.evil.test' });
+  const other = await send({ text: 'https://notexample.org' });
+  const mixed = await send({ text: 'https://example.org https://other.org' });
+  const masked = await send(
+    {
+      caption: 'link',
+      caption_entities: [
+        { type: 'text_link', url: 'https://example.org@other.org', offset: 0, length: 4 },
+      ],
+    },
+    true,
+  );
+  expect(deleted()).toEqual([bad, other, mixed, masked]);
+  await expect(save({ allowedDomains: ['https://example.org/path'] })).rejects.toThrow();
+});

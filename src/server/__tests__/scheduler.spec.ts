@@ -1,3 +1,4 @@
+import { NightModeService } from '../modules/night-mode/night-mode.service';
 import { attachChatApproval } from '../bot-engine/chat-approval';
 import { ChatConnectionModel } from '../modules/connections/chat-connection.model';
 import { ConnectionsService } from '../modules/connections/connections.service';
@@ -263,6 +264,7 @@ test('pins public and private channels, schedules mixed destinations and checks 
     model,
     prisma as PrismaService,
     { getBot: () => bot } as never,
+    new NightModeService(prisma as PrismaService, {} as never),
   );
   connections.onApplicationShutdown();
   const news = -1005555555555;

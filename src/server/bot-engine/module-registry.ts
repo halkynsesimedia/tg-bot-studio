@@ -1,3 +1,4 @@
+import { nightDefaults } from '../modules/night-mode/schedule';
 /**
  * Server-side catalog of every toggleable bot module. The client dashboard
  * mirrors this list with field definitions and documentation content.
@@ -206,6 +207,9 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
     defaultConfig: {
       blockedWords: [],
       blockLinks: false,
+      allowedDomains: [],
+      deleteForwardedFiles: false,
+      deleteUnknownForwardedFiles: false,
       floodMessageLimit: 0,
       floodWindowSeconds: 10,
       enabled: true,
@@ -248,6 +252,15 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
       antichannelPins: false,
       cleanLinked: false,
     },
+    chatScoped: true,
+  },
+  {
+    key: 'night-mode',
+    name: 'Night mode',
+    category: 'Community & Moderation',
+    description:
+      'Pause member posts on a daily schedule and restore each group’s sending permissions.',
+    defaultConfig: nightDefaults,
     chatScoped: true,
   },
   {

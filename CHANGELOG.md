@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.10
+
+### Group management
+
+- Set daily quiet hours and a time zone for each approved group. Night mode starts with 00:00–07:00 in Europe/Istanbul. It saves the group's sending permissions before closing the chat and checks the schedule again after a restart.
+- Optionally remove files and media forwarded from other groups. A separate switch covers forwards whose source chat Telegram does not identify, including some private forwards.
+- Allow specific domains and their subdomains in the link filter. A message containing any other link still triggers the rule.
+- Find `/unban` and `/unmute` in the group command menu. Unmuting a member removes the individual restriction so the group’s current permissions apply.
+
+### Dashboard and project
+
+- Review bot status, subscribers, message volume, active modules and Mini Apps in responsive cards.
+- Switch the project license to [The Unlicense](https://github.com/sametcn99/tg-bot-studio/blob/v1.0.10/LICENSE) and clarify testing limits and contribution guidelines in the README.
+
+### Upgrade
+
+- The new SQLite migration adds `night_mode_locks` to persist permissions. Existing groups keep their current behavior until you enable and configure night mode. Keep the bot online with permission to restrict members. File filtering requires permission to delete messages.
+
 ## 1.0.9
 
 ### Group moderation

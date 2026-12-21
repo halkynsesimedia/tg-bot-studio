@@ -138,7 +138,7 @@ export function ChatModuleConfigsSection({
       connections.filter(
         (row) =>
           /^-?\d+$/.test(row.chat_id ?? row.chatId ?? '') &&
-          (module.key === 'moderation'
+          (module.key === 'moderation' || module.key === 'night-mode'
             ? (row.is_active ?? row.isActive) === 1 && ['group', 'supergroup'].includes(row.type)
             : ['group', 'supergroup', 'channel'].includes(row.type)),
       ),
@@ -307,7 +307,7 @@ export function ChatModuleConfigsSection({
                 <TextField
                   select
                   label={
-                    module.key === 'moderation'
+                    module.key === 'moderation' || module.key === 'night-mode'
                       ? t('connections.typeGroup')
                       : t('chatConfigs.addChat')
                   }
@@ -562,6 +562,11 @@ function ChatConfigEditor({
     setError(null);
     const payload = { ...draft };
     delete payload.targetChats;
+    if (module.key === 'moderation' && Array.isArray(payload.allowedDomains)) {
+      payload.allowedDomains = payload.allowedDomains
+        .map((line) => String(line).trim().toLowerCase())
+        .filter(Boolean);
+    }
     if (module.key === 'moderation' && Array.isArray(payload.blockedWords)) {
       payload.blockedWords = payload.blockedWords
         .filter((line): line is string => typeof line === 'string')

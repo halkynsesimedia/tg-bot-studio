@@ -485,6 +485,17 @@
       },
       "autoBanEnabled": {
         "label": "Ban repeat offenders in this group and block them for this bot"
+      },
+      "allowedDomains": {
+        "label": "Allowed domains (one per line)",
+        "help": "For example, example.org includes subdomains. Omit protocols and paths. Any other link triggers the rule."
+      },
+      "deleteForwardedFiles": {
+        "label": "Delete files and media forwarded from other groups"
+      },
+      "deleteUnknownForwardedFiles": {
+        "label": "Also delete forwarded files and media when the source chat is unknown",
+        "help": "Telegram sometimes shows only the author. This option may also affect files forwarded from private chats."
       }
     },
     "searchTerms": "Moderation & Anti-Spam"
@@ -1044,6 +1055,7 @@
         "Warnings issued here share the ledger with the moderation module’s blocklist-warn mode; limits apply once across both."
       ],
       "setup": [
+        "Reply or add a user ID. Use /mute and /unmute in supergroups, /ban to ban and /unban to lift a ban.",
         "Enable the module, then use /ban, /mute, /warn, /purge and friends in the group.",
         "The bot must be a group administrator with restrict and delete rights.",
         "Tune defaults here; groups can override them with /setwarnlimit and /setwarnmode.",
@@ -1082,6 +1094,7 @@
         "Command disabling applies to this module’s user-facing commands (/adminlist, /id, /info, /report)."
       ],
       "setup": [
+        "Reply with /id to see the author’s ID. Use /id alone for the group ID.",
         "Enable the module; every command checks native Telegram admin permissions.",
         "Pin commands need the pin right; disabling commands needs change-info rights.",
         "Reports skip admins and bot senders; only human members can trigger them."
@@ -1656,5 +1669,33 @@
       }
     },
     "searchTerms": "Social rating"
+  },
+  "night-mode": {
+    "name": "Night mode",
+    "description": "Set daily quiet hours for each group. Administrators can still post.",
+    "fields": {
+      "enabled": {
+        "label": "Enable night mode in this group"
+      },
+      "startTime": {
+        "label": "Close chat"
+      },
+      "endTime": {
+        "label": "Reopen chat"
+      },
+      "timeZone": {
+        "label": "Time zone"
+      }
+    },
+    "docs": {
+      "overview": ["Set daily quiet hours for each group. Administrators can still post."],
+      "setup": [
+        "Choose when this group closes and reopens each day. The interval can cross midnight.",
+        "Grant the bot permission to restrict members. Hours repeat daily. Previous sending permissions are restored when the interval ends."
+      ],
+      "troubleshooting": [
+        "Keep the bot online as an administrator. It checks the schedule again after a restart."
+      ]
+    }
   }
 }

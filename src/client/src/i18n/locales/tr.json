@@ -300,7 +300,11 @@
     "SESSION_KEY_UNAVAILABLE": "Oturum anahtarı kullanılamıyor. Önceki anahtarları geri yükle veya etkilenen tarama hesaplarını yeniden bağla.",
     "MODERATION_DURATION": "Süreyi 60 saniye ile 365 gün arasında gir. Varsayılan süre için 0 kullan.",
     "CHANNEL_LOOKUP": "Kanal kimliğini veya kullanıcı adını ve botun kanala erişimini kontrol et.",
-    "CHANNEL_POST_RIGHTS": "Botun kanalda gönderi yayınlama izni doğrulanamadı. Yönetici yetkilerini kontrol et."
+    "CHANNEL_POST_RIGHTS": "Botun kanalda gönderi yayınlama izni doğrulanamadı. Yönetici yetkilerini kontrol et.",
+    "NIGHT_SCHEDULE": "Farklı iki saat ve geçerli bir saat dilimi seç.",
+    "NIGHT_GROUP": "Onaylı ve etkin bir grup seç.",
+    "NIGHT_RESTORE": "Grup izinleri geri yüklenemedi. Botun üyeleri kısıtlama yetkisini kontrol et ve tekrar dene.",
+    "FILTER_DOMAIN": "Her satıra protokol ve yol olmadan bir alan adı gir."
   },
   "common": {
     "search": "Ara",
@@ -1490,5 +1494,9 @@
     "historyResult": "{{checked}} Telegram işlemi kontrol edildi. {{imported}} makbuz incelemeye eklendi. Otomatik teslimat yapılmadı. Makbuzu tekrar işlemeden önce tüm sayfaları ve iadeleri kontrol et.",
     "confirmHistory": "{{id}} numaralı işlem için iade veya başka kanaldan teslimat yapılmadığını doğrula. Eşleşirse sipariş ödendi olarak işaretlenecek ve teslimat kuyruğa alınacak. Devam edilsin mi?",
     "refund": "İade kaydı var. Teslimat engellendi."
+  },
+  "nightMode": {
+    "hint": "Botun üyeleri kısıtlama yetkisi olmalı. Seçilen saatler her gün uygulanır. Süre bitince grubun önceki gönderim izinleri geri yüklenir.",
+    "off": "Gece modu bu botta kapalı. Çalışması için özelliği aç ve grup saatlerini kaydet."
   }
 }

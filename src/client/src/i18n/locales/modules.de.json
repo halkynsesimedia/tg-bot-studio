@@ -485,6 +485,17 @@
       },
       "autoBanEnabled": {
         "label": "Bei wiederholten Verstößen in der Gruppe sperren und für diesen Bot blockieren"
+      },
+      "allowedDomains": {
+        "label": "Erlaubte Domains (eine pro Zeile)",
+        "help": "Beispiel example.org inklusive Subdomains. Ohne Protokoll und Pfad. Andere Links lösen die Regel aus."
+      },
+      "deleteForwardedFiles": {
+        "label": "Aus anderen Gruppen weitergeleitete Dateien und Medien löschen"
+      },
+      "deleteUnknownForwardedFiles": {
+        "label": "Weitergeleitete Dateien und Medien auch bei unbekanntem Quellchat löschen",
+        "help": "Telegram zeigt manchmal nur den Autor. Das kann auch Dateien aus privaten Chats betreffen."
       }
     },
     "searchTerms": "Moderation & Anti-Spam"
@@ -1044,6 +1055,7 @@
         "Hier erteilte Verwarnungen teilen das Ledger mit dem Blocklist-Warn-Modus des Moderationsmoduls; Limits gelten einmal für beide."
       ],
       "setup": [
+        "Antworte oder ergänze die Nutzer-ID. /mute und /unmute gelten in Supergruppen. /ban sperrt und /unban hebt die Sperre auf.",
         "Aktiviere das Modul und nutze /ban, /mute, /warn, /purge und Freunde in der Gruppe.",
         "Der Bot muss Gruppenadministrator mit Restrict- und Löschrechten sein.",
         "Standardwerte hier einstellen; Gruppen können sie mit /setwarnlimit und /setwarnmode überschreiben.",
@@ -1082,6 +1094,7 @@
         "Die Befehlsdeaktivierung gilt für die nutzerseitigen Befehle dieses Moduls (/adminlist, /id, /info, /report)."
       ],
       "setup": [
+        "Antworte mit /id für die Nutzer-ID. /id allein zeigt die Gruppen-ID.",
         "Aktiviere das Modul; jeder Befehl prüft native Telegram-Adminrechte.",
         "Pin-Befehle brauchen das Pin-Recht; Befehlsdeaktivierung braucht change-info.",
         "Meldungen überspringen Admins und Bot-Absender; nur menschliche Mitglieder können auslösen."
@@ -1656,5 +1669,33 @@
       }
     },
     "searchTerms": "Soziale Bewertung"
+  },
+  "night-mode": {
+    "name": "Nachtmodus",
+    "description": "Lege tägliche Ruhezeiten pro Gruppe fest. Admins können weiter schreiben.",
+    "fields": {
+      "enabled": {
+        "label": "Nachtmodus für diese Gruppe aktivieren"
+      },
+      "startTime": {
+        "label": "Chat schließen"
+      },
+      "endTime": {
+        "label": "Chat öffnen"
+      },
+      "timeZone": {
+        "label": "Zeitzone"
+      }
+    },
+    "docs": {
+      "overview": ["Lege tägliche Ruhezeiten pro Gruppe fest. Admins können weiter schreiben."],
+      "setup": [
+        "Lege tägliche Zeiten fest. Der Zeitraum kann über Mitternacht gehen.",
+        "Der Bot muss Mitglieder einschränken dürfen. Die Zeiten gelten täglich. Danach werden die bisherigen Senderechte wiederhergestellt."
+      ],
+      "troubleshooting": [
+        "Der Bot muss als Admin online bleiben. Nach einem Neustart prüft er den Zeitplan erneut."
+      ]
+    }
   }
 }

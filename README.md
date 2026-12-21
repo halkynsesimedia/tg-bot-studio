@@ -2,11 +2,13 @@
 
 A self-hosted web application for managing multiple Telegram bots and Telegram Mini Apps (TMAs) from a single dashboard.
 
+> **This project is 100% vibe-coded.** I’ve only verified some features through real-world testing. Use it at your own risk. I accept no liability. Contributions are welcome, and you’re free to fork and customize the project.
+
 [Read the Studio documentation](https://sametcn99.github.io/tg-bot-studio/) · [Browse the screen gallery](#screen-gallery)
 
 [![Studio bot dashboard with sample activity and health metrics](website/public/screens/preview/dashboard.webp)](https://sametcn99.github.io/tg-bot-studio/#screen/dashboard)
 
-[Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Security policy](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
+[Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Security policy](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [The Unlicense](LICENSE)
 
 ## Tech Stack
 
@@ -193,6 +195,14 @@ Scores member activity in every group the bot operates in (messages, replies to 
 ### Group Moderation Suite
 
 Beyond automated moderation, the studio bundles a full in-group admin toolkit: ban/mute/kick command families with timed, delete and silent variants, persistent warnings with configurable limits, purge commands, fine-grained content locks (45+ types with allowlists and script/script-language filters), AntiRaid join-storm defense, per-group rules and reply language, user reports with approvals, forum topic management, message cleaning, and ban federations whose ban lists are enforced across every group of every studio bot. All actions can stream to an Admin Log Channel for a full audit trail.
+
+#### Night mode and per-group filters
+
+Enable **Night mode** and save the hours for each approved group separately. The initial daily interval is 00:00–07:00 in Europe/Istanbul. You can select another time zone and cross midnight. The bot needs permission to restrict members. It checks every 15 seconds and on startup. While offline it cannot change Telegram permissions. Once online it reconciles the schedule with the saved permissions. Administrators can still post. Before disconnecting a group, Studio attempts to restore its sending permissions.
+
+In **Moderation & Anti-Spam**, the file filter can remove files and media forwarded from other identifiable groups. Telegram may supply only the author. A separate opt-in covers these unknown origins, including private forwards. Original uploads and text-only forwards are unaffected. The link filter accepts one allowed domain per line, including its subdomains. A message containing any other link still triggers the configured action.
+
+Enable **Group Moderation Commands** for the selected group. With restriction rights, reply to a member or pass a numeric user ID to `/mute`, `/unmute`, `/ban` or `/unban`. Individual mutes require a supergroup. In **Group Admin Tools**, use `/id` as a reply to find the author's ID, or alone for the group ID.
 
 ### Visual Builders & Zero Raw JSON Experience
 

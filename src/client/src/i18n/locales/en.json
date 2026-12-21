@@ -300,7 +300,11 @@
     "SESSION_KEY_UNAVAILABLE": "Session key unavailable. Restore the previous keys or reconnect the affected scan accounts.",
     "MODERATION_DURATION": "Enter a duration between 60 seconds and 365 days, or use 0 for the default.",
     "CHANNEL_LOOKUP": "Check the channel ID or username and bot access.",
-    "CHANNEL_POST_RIGHTS": "Could not verify channel posting rights. Check the bot’s administrator permissions."
+    "CHANNEL_POST_RIGHTS": "Could not verify channel posting rights. Check the bot’s administrator permissions.",
+    "NIGHT_SCHEDULE": "Select different times and a valid time zone.",
+    "NIGHT_GROUP": "Select an active, approved group.",
+    "NIGHT_RESTORE": "Could not restore permissions. Check the bot’s restriction rights and try again.",
+    "FILTER_DOMAIN": "Enter one domain per line without protocol or path."
   },
   "common": {
     "search": "Search",
@@ -1490,5 +1494,9 @@
     "historyResult": "Checked {{checked}} Telegram transactions. Added {{imported}} receipts for review. No automatic delivery. Check all pages and verify refunds before rechecking a receipt.",
     "confirmHistory": "Check that charge {{id}} has not been refunded or fulfilled elsewhere. A successful match will mark the order paid and queue delivery. Continue?",
     "refund": "Refund recorded. Delivery blocked."
+  },
+  "nightMode": {
+    "hint": "Grant the bot permission to restrict members. Hours repeat daily. Previous sending permissions are restored when the interval ends.",
+    "off": "Night mode is off for this bot. Enable it and save group hours."
   }
 }

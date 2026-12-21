@@ -5,6 +5,7 @@
  * @module components/ModuleIcons
  */
 import React from 'react';
+import NightsStayIcon from '@mui/icons-material/NightsStay';
 import TuneIcon from '@mui/icons-material/Tune';
 import CableIcon from '@mui/icons-material/Cable';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
@@ -66,6 +67,7 @@ const MODULE_ICON_COMPONENTS: Record<string, React.ElementType> = {
   'mini-apps': WidgetsIcon,
   'group-moderation': ShieldIcon,
   'group-tools': BuildIcon,
+  'night-mode': NightsStayIcon,
   locks: LockIcon,
   antiraid: SecurityIcon,
   rules: ArticleIcon,

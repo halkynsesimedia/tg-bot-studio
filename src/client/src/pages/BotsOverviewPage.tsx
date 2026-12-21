@@ -5,44 +5,44 @@ import {
   Box,
   Button,
   Card,
-  CardContent,
   CardActionArea,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Grid,
   MenuItem,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   TextField,
   Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined';
+import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
+import PeopleOutlineRounded from '@mui/icons-material/PeopleOutlineRounded';
+import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
+import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
+import AppsRounded from '@mui/icons-material/AppsRounded';
+import { alpha } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../services/api';
 import { useBots } from '../context/BotContext';
 import { useSnackbar } from '../context/SnackbarContext';
-import StatusDot from '../components/StatusDot';
+import StatusDot, { colorFor } from '../components/StatusDot';
 import PageHeader from '../components/PageHeader';
 import OnboardingChecklist from '../components/OnboardingChecklist';
 
 /**
- * Global studio overview: high-density table and cards of every registered
+ * Global studio overview: responsive cards of every registered
  * bot with health status, module counts, Mini Apps, subscribers, and daily
  * message volume. Hosts the Add Bot wizard with Telegram getMe validation.
  * @returns {React.ReactElement} The overview page.
  */
 export default function BotsOverviewPage(): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const numbers = new Intl.NumberFormat(i18n.language);
   const { bots, refresh, setActiveBotId, loading, error } = useBots();
   const navigate = useNavigate();
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -64,99 +64,198 @@ export default function BotsOverviewPage(): React.ReactElement {
           {error}
         </Alert>
       )}
+      {bots.length > 0 && (
+        <Box
+          component="ul"
+          aria-label={t('nav.overview')}
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%, 470px),1fr))',
+            gap: 2,
+            m: 0,
+            p: 0,
+            mb: 2,
+            listStyle: 'none',
+          }}
+        >
+          {bots.map((bot) => {
+            const metrics = [
+              { label: t('bots.subscribers'), value: bot.subscribers, Icon: PeopleOutlineRounded },
+              {
+                label: t('bots.volume24h'),
+                value: bot.dailyVolume,
+                Icon: ChatBubbleOutlineRounded,
+              },
+              { label: t('bots.activeModules'), value: bot.activeModules, Icon: ExtensionOutlined },
+              { label: t('bots.miniApps'), value: bot.miniApps, Icon: AppsRounded },
+            ];
+            return (
+              <Card
+                component="li"
+                variant="outlined"
+                key={bot.id}
+                sx={(theme) => ({
+                  minWidth: 0,
+                  borderRadius: '16px',
+                  containerType: 'inline-size',
+                  background:
+                    'linear-gradient(112deg,' +
+                    alpha('#8575ff', theme.palette.mode === 'dark' ? 0.115 : 0.07) +
+                    ', transparent 54%),' +
+                    theme.palette.background.paper,
+                  transition: 'border-color 150ms',
+                  '&:hover, &:focus-within': { borderColor: '#9184ed' },
+                })}
+              >
+                <CardActionArea
+                  component={Link}
+                  to={'/bots/' + bot.id}
+                  sx={{
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    p: { xs: 2, sm: 2.75 },
+                    gap: 2.25,
+                    color: 'text.primary',
+                    textDecoration: 'none',
+                    '&:focus-visible': {
+                      outline: '2px solid #9184ed',
+                      outlineOffset: '-3px',
+                      borderRadius: '16px',
+                    },
+                    '&:hover .bot-arrow': { color: 'text.primary', transform: 'translateX(2px)' },
+                  }}
+                >
+                  <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center' }}>
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        placeItems: 'center',
+                        flexShrink: 0,
+                        width: 48,
+                        height: 48,
+                        borderRadius: '15px',
+                        background: 'linear-gradient(145deg,#9785fa,#5640cb)',
+                        boxShadow: 'inset 0 1px 1px #ffffff45',
+                        color: '#fff',
+                      }}
+                    >
+                      <SmartToyOutlined sx={{ fontSize: 28 }} />
+                    </Box>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography
+                        component="h2"
+                        variant="h6"
+                        noWrap
+                        title={bot.name}
+                        sx={{ fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.35 }}
+                      >
+                        {bot.name}
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        noWrap
+                        title={bot.username ? '@' + bot.username : bot.id}
+                      >
+                        {bot.username ? '@' + bot.username : 'ID ' + bot.id}
+                      </Typography>
+                    </Box>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        px: 1.15,
+                        py: 0.45,
+                        bgcolor: alpha(colorFor(bot.status), 0.11),
+                        borderRadius: 8,
+                        '& .MuiTypography-root': {
+                          fontWeight: 600,
+                          fontSize: 12,
+                          color: 'text.primary',
+                        },
+                      }}
+                    >
+                      <StatusDot status={bot.status} />
+                    </Box>
+                    <ArrowForwardRounded
+                      className="bot-arrow"
+                      sx={{
+                        color: 'text.secondary',
+                        transition: 'transform 150ms',
+                        fontSize: 20,
+                        '@container (max-width: 400px)': { display: 'none' },
+                      }}
+                    />
+                  </Stack>
+                  <Box
+                    component="dl"
+                    sx={{
+                      m: 0,
+                      pt: 2,
+                      borderTop: 1,
+                      borderColor: 'divider',
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(4,minmax(0,1fr))',
+                      rowGap: 2,
+                      columnGap: 1.5,
+                      '@container (max-width: 620px)': {
+                        gridTemplateColumns: 'repeat(2,minmax(0,1fr))',
+                      },
+                    }}
+                  >
+                    {metrics.map(({ label, value, Icon }) => (
+                      <Box
+                        key={label}
+                        sx={{
+                          display: 'grid',
+                          gridTemplateRows: 'subgrid',
+                          gridRow: 'span 2',
+                          rowGap: 0,
+                        }}
+                      >
+                        <Typography
+                          component="dt"
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.75,
+                            lineHeight: 1.35,
+                            overflowWrap: 'anywhere',
+                            alignSelf: 'start',
+                          }}
+                        >
+                          <Icon sx={{ fontSize: 17 }} />
+                          {label}
+                        </Typography>
+                        <Typography
+                          component="dd"
+                          sx={{
+                            m: 0,
+                            mt: 0.5,
+                            fontSize: 'clamp(19px,3cqi,26px)',
+                            fontWeight: 650,
+                            letterSpacing: '-0.025em',
+                            lineHeight: 1.25,
+                            fontVariantNumeric: 'tabular-nums',
+                            overflowWrap: 'anywhere',
+                          }}
+                        >
+                          {numbers.format(value)}
+                        </Typography>
+                      </Box>
+                    ))}
+                  </Box>
+                </CardActionArea>
+              </Card>
+            );
+          })}
+        </Box>
+      )}
       {!error && (!loading || bots.length > 0) && (
         <OnboardingChecklist onAdd={() => setWizardOpen(true)} />
-      )}
-      {bots.length > 0 && (
-        <>
-          <Card sx={{ mb: 3, display: { xs: 'none', md: 'block' } }}>
-            <TableContainer sx={{ overflowX: 'auto' }}>
-              <Table size="small" aria-label={t('nav.overview')}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t('common.name')}</TableCell>
-                    <TableCell>{t('common.status')}</TableCell>
-                    <TableCell align="right">{t('bots.activeModules')}</TableCell>
-                    <TableCell align="right">{t('bots.miniApps')}</TableCell>
-                    <TableCell align="right">{t('bots.subscribers')}</TableCell>
-                    <TableCell align="right">{t('bots.volume24h')}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {bots.map((bot) => (
-                    <TableRow
-                      key={bot.id}
-                      hover
-                      sx={{ cursor: 'pointer' }}
-                      onClick={() => navigate(`/bots/${bot.id}`)}
-                    >
-                      <TableCell>
-                        <Typography
-                          component={Link}
-                          to={`/bots/${bot.id}`}
-                          onClick={(event) => event.stopPropagation()}
-                          variant="body2"
-                          sx={{
-                            fontWeight: 600,
-                          }}
-                        >
-                          {bot.name}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: 'text.secondary',
-                          }}
-                        >
-                          {bot.username ? `@${bot.username}` : `ID ${bot.id}`}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <StatusDot status={bot.status} />
-                      </TableCell>
-                      <TableCell align="right">{bot.activeModules}</TableCell>
-                      <TableCell align="right">{bot.miniApps}</TableCell>
-                      <TableCell align="right">{bot.subscribers}</TableCell>
-                      <TableCell align="right">{bot.dailyVolume}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </Card>
-
-          <Grid container spacing={2} sx={{ display: { xs: 'flex', md: 'none' } }}>
-            {bots.map((bot) => (
-              <Grid size={{ xs: 12 }} key={bot.id}>
-                <Card>
-                  <CardActionArea
-                    component={Link}
-                    to={`/bots/${bot.id}`}
-                    aria-label={`${bot.name}. ${t('bots.subscribers')}: ${bot.subscribers}`}
-                  >
-                    <CardContent>
-                      <Stack spacing={1}>
-                        <Typography variant="subtitle2">{bot.name}</Typography>
-                        <StatusDot status={bot.status} />
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: 'text.secondary',
-                          }}
-                        >
-                          {t('bots.modulesSubscribers', {
-                            modules: bot.activeModules,
-                            subscribers: bot.subscribers,
-                          })}
-                        </Typography>
-                      </Stack>
-                    </CardContent>
-                  </CardActionArea>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
-        </>
       )}
 
       {wizardOpen && (

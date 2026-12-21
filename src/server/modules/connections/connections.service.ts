@@ -1,3 +1,4 @@
+import { NightModeService } from '../night-mode/night-mode.service';
 import {
   BadRequestException,
   Injectable,
@@ -114,6 +115,7 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
     private readonly connectionModel: ChatConnectionModel,
     private readonly prisma: PrismaService,
     private readonly pool: BotPoolService,
+    private readonly night: NightModeService,
   ) {
     this.ticker = setInterval(() => {
       void this.resolveAllUsernames().catch((error: Error) =>
@@ -253,14 +255,19 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
     const targetTitle =
       data.title === undefined ? existing.title : String(data.title).trim() || chatId;
 
-    const row = await this.connectionModel.updateConnection(id, {
-      chatId,
-      title: targetTitle,
-      type: targetType,
-      username,
-      isActive,
-    });
+    const change = () =>
+      this.connectionModel.updateConnection(id, {
+        chatId,
+        title: targetTitle,
+        type: targetType,
+        username,
+        isActive,
+      });
 
+    const row =
+      !isActive || existing.chatId !== chatId || existing.type !== targetType
+        ? await this.night.beforeDisconnect(botId, existing.chatId, change)
+        : await change();
     return toChatConnectionRow(row);
   }
 
@@ -268,8 +275,10 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
    * Deletes a connection.
    */
   async remove(botId: string, id: string): Promise<void> {
-    await this.getOrFail(botId, id);
-    await this.connectionModel.deleteConnection(id);
+    const row = await this.getOrFail(botId, id);
+    await this.night.beforeDisconnect(botId, row.chatId, () =>
+      this.connectionModel.deleteConnection(id),
+    );
   }
 
   discoveries(botId: string) {

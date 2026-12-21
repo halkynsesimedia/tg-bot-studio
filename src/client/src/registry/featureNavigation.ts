@@ -34,6 +34,7 @@ const sections: Record<string, string[]> = {
     'moderation',
     'group-moderation',
     'group-tools',
+    'night-mode',
     'locks',
     'antiraid',
     'cleaning',

@@ -20,6 +20,8 @@ export interface ConfigField {
   label: string;
   type:
     | 'text'
+    | 'time'
+    | 'timeZone'
     | 'number'
     | 'switch'
     | 'select'
@@ -644,6 +646,17 @@ export const MODULES: ModuleEntry[] = [
       },
       { key: 'blockedWords', label: 'Blocked words (one per line or /regex/)', type: 'stringList' },
       { key: 'blockLinks', label: 'Block links', type: 'switch' },
+      { key: 'allowedDomains', label: 'Allowed domains (one per line)', type: 'stringList' },
+      {
+        key: 'deleteForwardedFiles',
+        label: 'Delete files and media forwarded from other groups',
+        type: 'switch',
+      },
+      {
+        key: 'deleteUnknownForwardedFiles',
+        label: 'Delete forwarded files when the source chat is unknown',
+        type: 'switch',
+      },
       { key: 'floodMessageLimit', label: 'Flood limit (0 = off)', type: 'number' },
       { key: 'floodWindowSeconds', label: 'Flood window (seconds)', type: 'number' },
       { key: 'autoBanAfterStrikes', label: 'Auto-ban after strikes (0 = off)', type: 'number' },
@@ -1312,6 +1325,7 @@ export const MODULES: ModuleEntry[] = [
         'Warnings issued here share the ledger with the moderation module’s blocklist-warn mode; limits apply once across both.',
       ],
       setup: [
+        'Reply or add a user ID. Use /mute and /unmute in supergroups, /ban to ban and /unban to lift a ban.',
         'Enable the module, then use /ban, /mute, /warn, /purge and friends in the group.',
         'The bot must be a group administrator with restrict and delete rights.',
         'Tune defaults here; groups can override them with /setwarnlimit and /setwarnmode.',
@@ -1356,6 +1370,7 @@ export const MODULES: ModuleEntry[] = [
         'Command disabling applies to this module’s user-facing commands (/adminlist, /id, /info, /report).',
       ],
       setup: [
+        'Reply with /id to see the author’s ID. Use /id alone for the group ID.',
         'Enable the module; every command checks native Telegram admin permissions.',
         'Pin commands need the pin right; disabling commands needs change-info rights.',
         'Reports skip admins and bot senders; only human members can trigger them.',
@@ -1364,6 +1379,32 @@ export const MODULES: ModuleEntry[] = [
         'Admins cannot be reported.',
         'Anonymous admins are trusted with full non-owner rights.',
         '/echo requires change-info rights because it posts as the bot.',
+      ],
+    },
+  },
+  {
+    key: 'night-mode',
+    name: 'Night mode',
+    description: 'Pause member posts on a daily schedule and restore each group’s permissions.',
+    category: 'Community & Moderation',
+    pageType: 'config',
+    chatScoped: true,
+    configFields: [
+      { key: 'enabled', label: 'Enable night mode in this group', type: 'switch' },
+      { key: 'startTime', label: 'Close chat', type: 'time' },
+      { key: 'endTime', label: 'Reopen chat', type: 'time' },
+      { key: 'timeZone', label: 'Time zone', type: 'timeZone' },
+    ],
+    docs: {
+      overview: [
+        'Group admins can still post. Existing sending restrictions are restored when the interval ends.',
+      ],
+      setup: [
+        'Choose when this group closes and reopens each day. The interval can cross midnight.',
+        'Give the bot permission to restrict members and select a group and local hours.',
+      ],
+      troubleshooting: [
+        'Keep the bot online with administrator rights. It checks the schedule again after restarting.',
       ],
     },
   },

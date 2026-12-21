@@ -61,4 +61,4 @@ bun run build
 3. Keep credentials, chat IDs, user data, SQLite databases and production logs out of commits, fixtures and screenshots. Use generated sample data.
 4. Use the pull request template to record the checks you ran and any checks you could not run. Review the diff before submitting.
 
-The project is licensed under [GPL-3.0](LICENSE).
+The project is licensed under [The Unlicense](LICENSE).

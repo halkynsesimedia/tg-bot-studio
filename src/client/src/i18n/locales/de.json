@@ -300,7 +300,11 @@
     "SESSION_KEY_UNAVAILABLE": "Sitzungsschlüssel fehlt. Stelle frühere Schlüssel wieder her oder verbinde die betroffenen Konten neu.",
     "MODERATION_DURATION": "Gib eine Dauer von 60 Sekunden bis 365 Tagen ein. 0 verwendet den Standardwert.",
     "CHANNEL_LOOKUP": "Prüfe die Kanal-ID oder den Benutzernamen und den Bot-Zugriff.",
-    "CHANNEL_POST_RIGHTS": "Veröffentlichungsrechte konnten nicht bestätigt werden. Prüfe die Adminrechte des Bots."
+    "CHANNEL_POST_RIGHTS": "Veröffentlichungsrechte konnten nicht bestätigt werden. Prüfe die Adminrechte des Bots.",
+    "NIGHT_SCHEDULE": "Wähle zwei unterschiedliche Zeiten und eine gültige Zeitzone.",
+    "NIGHT_GROUP": "Wähle eine aktive, bestätigte Gruppe.",
+    "NIGHT_RESTORE": "Rechte konnten nicht wiederhergestellt werden. Prüfe die Adminrechte des Bots.",
+    "FILTER_DOMAIN": "Gib pro Zeile eine Domain ohne Protokoll und Pfad ein."
   },
   "common": {
     "search": "Suche",
@@ -1490,5 +1494,9 @@
     "historyResult": "{{checked}} Telegram-Transaktionen geprüft. {{imported}} Belege zur Prüfung hinzugefügt. Keine automatische Lieferung. Vor der Freigabe alle Seiten und Rückerstattungen prüfen.",
     "confirmHistory": "Prüfen Sie, dass Zahlung {{id}} weder erstattet noch anderweitig erfüllt wurde. Bei Übereinstimmung wird die Bestellung als bezahlt markiert und die Lieferung eingereiht. Fortfahren?",
     "refund": "Erstattung erfasst. Lieferung gesperrt."
+  },
+  "nightMode": {
+    "hint": "Der Bot muss Mitglieder einschränken dürfen. Die Zeiten gelten täglich. Danach werden die bisherigen Senderechte wiederhergestellt.",
+    "off": "Aktiviere den Nachtmodus für diesen Bot und speichere die Gruppenzeiten."
   }
 }

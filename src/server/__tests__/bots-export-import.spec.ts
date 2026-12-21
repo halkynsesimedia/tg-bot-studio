@@ -1,3 +1,4 @@
+import { NightModeService } from '../modules/night-mode/night-mode.service';
 import { DeliveryReceiptsService } from '../database/delivery-receipts.service';
 import { ChatConnectionModel } from '../modules/connections/chat-connection.model';
 import { BroadcastModel } from '../modules/broadcast/broadcast.model';
@@ -67,6 +68,7 @@ describe('bot export/import round-trip', () => {
       { log: () => undefined } as never,
       stubs.chatSettings as never,
       { getDiagnostics: async () => ({}) } as never,
+      new NightModeService(prisma, {} as never),
     );
 
     const source = await prisma.bot.create({
