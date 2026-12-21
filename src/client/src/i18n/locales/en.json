@@ -241,7 +241,7 @@
     "typeChannel": "Channel",
     "typeGroup": "Group",
     "typeSupergroup": "Supergroup",
-    "typeHelp": "Forum-enabled supergroups power the Support Desk",
+    "typeHelp": "Support accepts a staff forum or a private staff group with group replies enabled.",
     "chatId": "Chat id",
     "chatIdPlaceholder": "-1001234567890 or @username",
     "username": "Username",

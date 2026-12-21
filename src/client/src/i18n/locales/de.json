@@ -241,7 +241,7 @@
     "typeChannel": "Kanal",
     "typeGroup": "Gruppe",
     "typeSupergroup": "Superguppe",
-    "typeHelp": "Forum-fähige Supergruppen ermöglichen den Support-Desk",
+    "typeHelp": "Support nutzt ein Forum oder eine private Teamgruppe mit aktivierten Gruppenantworten.",
     "chatId": "Chat-ID",
     "chatIdPlaceholder": "-1001234567890 oder @benutzername",
     "username": "Benutzername",

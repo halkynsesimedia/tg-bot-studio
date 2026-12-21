@@ -675,6 +675,7 @@ model SupportTopic {
 }
 
 model SupportMessage {
+  replies SupportReply[]
   id            String     @id @default(uuid())
   botId         String     @map("bot_id")
   telegramId    BigInt  @map("telegram_id")
@@ -1315,4 +1316,17 @@ model NightModeLock {
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
 
   @@map("night_mode_locks")
+}
+
+/// Both the staff card and a copied attachment can address one message.
+model SupportReply {
+  botId String @map("bot_id")
+  adminChatId BigInt @map("admin_chat_id")
+  adminMessageId Int @map("admin_message_id")
+  messageId String @map("message_id")
+  operatorId BigInt? @map("operator_id")
+  message SupportMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  @@id([botId, adminChatId, adminMessageId])
+  @@index([messageId])
+  @@map("support_replies")
 }

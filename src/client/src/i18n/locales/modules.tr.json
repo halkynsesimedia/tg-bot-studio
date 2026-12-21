@@ -71,6 +71,22 @@
       "orderIndex": {
         "label": "Sıra",
         "help": "Önce görünmesi gereken kayıtlara küçük sayılar ver."
+      },
+      "contactLabel": {
+        "label": "İletişim düğmesi",
+        "help": "Özel sohbette iletişim sayfası için düğmeyi ve açıklamayı doldur. Mesaj almak için Destek modülünü ayrıca aç."
+      },
+      "contactText": {
+        "label": "İletişim açıklaması",
+        "help": "Kullanıcı iletişim sayfasını açınca bu metni görür."
+      },
+      "backLabel": {
+        "label": "Geri düğmesi",
+        "help": "Ana menüye dönmek için görünen düğme."
+      },
+      "linkIcons": {
+        "label": "Bağlantı simgelerini göster",
+        "help": "Her düğmeye klasör, kanal veya grup simgesi ekler."
       }
     },
     "columns": {
@@ -87,7 +103,8 @@
         "Kanal, grup, web sitesi veya sohbet klasörü için ayrı düğmeler ekleyebilirsin.",
         "Düğmeler tek bir listede veya türlerine göre başlıklar altında görünebilir.",
         "Bir satıra en fazla dört düğme yerleştirebilirsin. /menu açıksa kişi menüyü tekrar açabilir.",
-        "Tıklamaları saymayı açarsan hangi bağlantının kaç kez seçildiğini görebilirsin."
+        "Tıklamaları saymayı açarsan hangi bağlantının kaç kez seçildiğini görebilirsin.",
+        "Özel sohbette iletişim sayfası için düğmeyi ve açıklamayı doldur. Mesaj almak için Destek modülünü ayrıca aç."
       ],
       "setup": [
         "İlk düğmeye anlaşılır bir ad ver. Örneğin “Okuma grubuna katıl”.",
@@ -171,11 +188,11 @@
   },
   "support": {
     "name": "Destek mesajları",
-    "description": "Botuna gelen yardım isteklerini oku ve yanıtla.",
+    "description": "Destek için forum veya grupta yanıtlamanın açık olduğu özel bir ekip grubu seçebilirsin.",
     "fields": {
       "adminChatId": {
-        "label": "Yönetici süpergrubu",
-        "help": "Forum özellikli yönetici grubu; listeyi Sohbet Bağlantıları'nda yönetin"
+        "label": "Destek grubu",
+        "help": "Varsayılan olarak forum konuları kullanılır. Normal grup için grupta yanıtlamayı aç."
       },
       "welcomeText": {
         "label": "Otomatik yanıt metni",
@@ -184,19 +201,27 @@
       "autoReplyThrottleMinutes": {
         "label": "Otomatik yanıt sınırı (dakika)",
         "help": "Aynı kişiye tekrar otomatik yanıt vermeden önce kaç dakika beklensin?"
+      },
+      "groupReplies": {
+        "label": "Destek grubunda yanıtla",
+        "help": "Yalnızca güvendiğin ekibin bulunduğu özel bir grup seç. Her üye bilgi kartını veya eki yanıtlayabilir ve /ban, /unban, /info kullanabilir. Diğer yazışmalar grupta kalır."
+      },
+      "replyLanguage": {
+        "label": "Yanıt dili (en veya tr)",
+        "help": "Gruptaki destek yanıtları için İngilizce veya Türkçe seç."
       }
     },
     "docs": {
       "overview": [
-        "Her kullanıcı mesajı, yönetici süpergrubunuzda özel bir forum konusu açar.",
-        "Yöneticiler konu içinde yanıtlar; bot cevabı kullanıcıya iletir.",
+        "Varsayılan olarak forum konuları kullanılır. Normal grup için grupta yanıtlamayı aç.",
+        "Yalnızca güvendiğin ekibin bulunduğu özel bir grup seç. Her üye bilgi kartını veya eki yanıtlayabilir ve /ban, /unban, /info kullanabilir. Diğer yazışmalar grupta kalır.",
         "Hızlı komutlar: bir konuya yanıt verirken /ban, /unban, /info.",
         "Etkin olduğunda Destek özel sohbetlerin sahibidir: AI Assistant çekilir, autoresponder anahtar kelime kuralları yanıtlamaya devam eder."
       ],
       "setup": [
-        "Destek ekibinin kullanacağı Telegram grubunda konuları aç. Bota konuları yönetme ve mesaj yazma izni ver.",
+        "Grupta yanıtlamayı açınca bağlı bir özel grup seç. Eşleşen mesaja yanıt ver. Forum konusu açılmaz. Varsayılan olarak forum konuları kullanılır. Normal grup için grupta yanıtlamayı aç.",
         "Özellik ayarlarında ekibinin grubunu seç ve kaydet. Destek mesajlarını almak için özelliği aç.",
-        "Biri bota özelden yazdığında konuşmasını açabilir, geçmişini okuyabilir ve yanıtlayabilirsin.",
+        "Destek için forum veya grupta yanıtlamanın açık olduğu özel bir ekip grubu seçebilirsin.",
         "İnsan yardımı bekleyen bir istek varsa listeden o kişiyi aç. Tamamladığında isteği çözüldü olarak işaretle."
       ],
       "troubleshooting": [

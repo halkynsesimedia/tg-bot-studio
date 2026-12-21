@@ -1,3 +1,4 @@
+import { registerGroupReplies } from './group-replies';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotModuleHandler, type ModuleRuntimeContext } from '../../bot-engine/bot-module-handler';
 import { ModuleHandlerRegistry } from '../../bot-engine/module-handler-registry';
@@ -6,7 +7,7 @@ import { SupportModel } from './support.model';
 import { SystemSettingsService } from '../../database/system-settings.service';
 
 /**
- * Runtime for the Forum Topics Support Desk (Livegram pattern). Every user
+ * The optional group reply handler uses direct message mappings. In the default forum mode every user
  * gets a dedicated forum topic inside the admin supergroup; user messages
  * are copied into the topic and admin replies are copied back. Quick
  * commands `/ban`, `/unban`, `/info` operate on the topic's user, and a
@@ -33,6 +34,15 @@ export class SupportRuntime extends BotModuleHandler {
    */
   register(ctx: ModuleRuntimeContext): void {
     const { bot } = ctx;
+    if (!ctx.sandbox && ctx.config.groupReplies === true)
+      return registerGroupReplies(
+        bot,
+        ctx.botId,
+        ctx.config,
+        this.supportModel,
+        this.helpers,
+        this.settings,
+      );
     const adminChatId = ctx.sandbox ? 0 : Number(ctx.config.adminChatId ?? 0);
     const welcomeText = String(
       ctx.config.welcomeText ?? 'Your message has been delivered to our support team.',

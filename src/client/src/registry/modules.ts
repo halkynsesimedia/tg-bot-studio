@@ -230,6 +230,15 @@ export const MODULES: ModuleEntry[] = [
         type: 'switch',
         help: 'Users can re-open the menu anytime with /menu',
       },
+      {
+        key: 'contactLabel',
+        label: 'Contact button',
+        type: 'text',
+        help: 'Set the button and instructions together. Enable Support separately.',
+      },
+      { key: 'contactText', label: 'Contact instructions', type: 'textarea' },
+      { key: 'backLabel', label: 'Back button', type: 'text' },
+      { key: 'linkIcons', label: 'Show link icons', type: 'switch' },
       { key: 'trackClicks', label: 'Track clicks via redirect', type: 'switch' },
       {
         key: 'publicBaseUrl',
@@ -269,6 +278,7 @@ export const MODULES: ModuleEntry[] = [
         'Flat style renders one button list; categorized style groups destinations by type with section headers in the message text.',
         'Button layout is controlled per row (1-4 columns) and users can re-open the menu anytime with /menu.',
         'Click counters quantify engagement per menu item when tracking is enabled.',
+        'Set the contact label and instructions to show the contact page in private chats. Enable Support separately.',
         'The Start Menu owns /start whenever enabled — the Autoresponder default /start message steps aside while drip auto-subscribe still enrolls silently.',
       ],
       setup: [
@@ -367,30 +377,42 @@ export const MODULES: ModuleEntry[] = [
     key: 'support',
     name: 'Support Desk (Livegram)',
     category: 'Communication & CRM',
-    description: 'Per-user forum topics in an admin supergroup with two-way relay.',
+    description: 'Relay via forum topics or replies in a trusted private group.',
     pageType: 'support',
     configFields: [
       {
+        key: 'groupReplies',
+        label: 'Reply in the staff group',
+        type: 'switch',
+        help: 'Use a private group with trusted staff only. Every member can reply to tickets and run support commands.',
+      },
+      {
+        key: 'replyLanguage',
+        label: 'Group reply language',
+        type: 'select',
+        options: ['en', 'tr'],
+      },
+      {
         key: 'adminChatId',
-        label: 'Admin supergroup',
+        label: 'Staff group',
         type: 'chatSelect',
         connectionTypes: ['supergroup', 'group'],
-        help: 'Forum-enabled admin group; manage the list in Chat Connections',
+        help: 'Connect a staff forum or a private group for direct replies',
       },
       { key: 'welcomeText', label: 'Auto-reply text', type: 'textarea' },
       { key: 'autoReplyThrottleMinutes', label: 'Auto-reply throttle (minutes)', type: 'number' },
     ],
     docs: {
       overview: [
-        'Every user message opens a dedicated forum topic in your admin supergroup.',
-        'Admins reply inside the topic; the bot relays the answer to the user.',
+        'By default each user gets a forum topic. In group reply mode reply to the card or attachment.',
+        'Use a trusted team group only. All members can answer and run support commands.',
         'Quick commands: /ban, /unban, /info while replying in a topic.',
         'When enabled, Support owns private chats: the AI Assistant stands down while autoresponder keyword rules keep answering.',
       ],
       setup: [
-        'Create a supergroup, enable Topics in its settings, and add the bot as an admin.',
+        'Enable Topics for a forum or select group replies and connect a private staff group.',
         'Copy the supergroup id into the configuration and save.',
-        'Users message the bot directly; topics appear automatically.',
+        'Test a private message and reply to its card or topic.',
         'AI escalations land here automatically — keep the module enabled (even without AI) to receive human-handoff tickets.',
       ],
       troubleshooting: [

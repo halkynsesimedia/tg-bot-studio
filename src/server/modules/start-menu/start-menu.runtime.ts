@@ -53,6 +53,23 @@ export class StartMenuRuntime extends BotModuleHandler {
       }
     });
 
+    if (ctx.config.contactLabel && ctx.config.contactText) {
+      bot.callbackQuery(/^menu:(contact|home|folders|channels|groups|all)$/, async (update) => {
+        await update.answerCallbackQuery().catch(() => undefined);
+        if (update.chat?.type !== 'private') return;
+        const page = update.match[1];
+        if (page === 'contact') {
+          await update.editMessageText(String(ctx.config.contactText), {
+            reply_markup: new InlineKeyboard().text(
+              String(ctx.config.backLabel || 'Back'),
+              'menu:home',
+            ),
+          });
+          return;
+        }
+        await this.sendMenu(ctx, update, page);
+      });
+    }
     if (ctx.config.enableMenuCommand) {
       bot.command('menu', async (update: Context, next) => {
         try {
@@ -74,16 +91,39 @@ export class StartMenuRuntime extends BotModuleHandler {
    * @param {Context} update - grammY context of the triggering command.
    * @returns {Promise<void>} Resolves once the menu is delivered.
    */
-  private async sendMenu(ctx: ModuleRuntimeContext, update: Context): Promise<void> {
+  private async sendMenu(ctx: ModuleRuntimeContext, update: Context, page?: string): Promise<void> {
     const from = update.from;
     const header = renderTemplate(
       String(ctx.config.startMessage ?? 'Welcome. Choose a destination:'),
       this.templateContextFor(update, from, ctx),
     );
 
-    const items = (await this.menuService.list(ctx.botId)).filter((item) => item.is_active);
+    const items = (await this.menuService.list(ctx.botId)).filter(
+      (item) =>
+        item.is_active && (!page || page === 'home' || page === 'all' || page === item.type + 's'),
+    );
+    const label = (item: MenuItemRow) =>
+      ctx.config.linkIcons === true
+        ? (({ folder: '📁', channel: '📢', group: '👥' } as Record<string, string>)[item.type] ??
+            '🔗') +
+          ' ' +
+          item.title
+        : item.title;
+    const render = async (text: string, keyboard: InlineKeyboard) => {
+      if (page && page !== 'home')
+        keyboard.text(String(ctx.config.backLabel || 'Back'), 'menu:home');
+      else if (update.chat?.type === 'private' && ctx.config.contactLabel && ctx.config.contactText)
+        keyboard.text(String(ctx.config.contactLabel), 'menu:contact');
+      if (!keyboard.inline_keyboard.at(-1)?.length) keyboard.inline_keyboard.pop();
+      const options = {
+        parse_mode: 'HTML' as const,
+        ...(keyboard.inline_keyboard.length ? { reply_markup: keyboard } : {}),
+      };
+      if (page) await update.editMessageText(text, options);
+      else await update.reply(text, options);
+    };
     if (items.length === 0) {
-      await update.reply(header, { parse_mode: 'HTML' });
+      await render(header, new InlineKeyboard());
       return;
     }
 
@@ -108,20 +148,20 @@ export class StartMenuRuntime extends BotModuleHandler {
       const keyboard = new InlineKeyboard();
       for (const groupItems of groups.values()) {
         groupItems.forEach((item, index) => {
-          keyboard.url(item.title, buildUrl(item));
+          keyboard.url(label(item), buildUrl(item));
           if ((index + 1) % perRow === 0 || index === groupItems.length - 1) keyboard.row();
         });
       }
-      await update.reply(text, { parse_mode: 'HTML', reply_markup: keyboard });
+      await render(text, keyboard);
       return;
     }
 
     const keyboard = new InlineKeyboard();
     items.forEach((item, index) => {
-      keyboard.url(item.title, buildUrl(item));
+      keyboard.url(label(item), buildUrl(item));
       if ((index + 1) % perRow === 0 || index === items.length - 1) keyboard.row();
     });
-    await update.reply(header, { parse_mode: 'HTML', reply_markup: keyboard });
+    await render(header, keyboard);
   }
 
   /**

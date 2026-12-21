@@ -53,9 +53,10 @@ export const moduleGuides = {
   },
   support: {
     prerequisites:
-      'Create a forum-enabled supergroup for staff, connect it to the bot and give the bot permission to manage topics and send messages there.',
+      'Connect a private staff group. Forum mode needs Manage Topics. For direct replies every group member is trusted to answer and use support commands.',
     setup: [
-      'Enable Support Desk and select the staff forum. Configure the receipt text and its per-user throttle.',
+      'For group replies enable Reply in the staff group and choose English or Turkish. Reply directly to a card or attachment. Unrelated conversations stay private. Deleting a ticket removes its reply mapping.',
+      'For the default forum mode enable Support Desk and select the staff forum. Configure the receipt text and its per-user throttle.',
       'Send the bot a private message as a member. Confirm a thread appears in Studio and a topic appears in the staff forum.',
       'Reply from the Studio conversation or from the corresponding Telegram topic and confirm arrival in the member’s private chat.',
     ],
@@ -73,7 +74,7 @@ export const moduleGuides = {
   },
   'start-menu': {
     prerequisites:
-      'Register a bot with a public Telegram username. Use a public HTTPS Studio URL if you want click tracking.',
+      'For private contact navigation set the button text, instructions and back label. Enable Support separately. Link icons are optional. Register a bot with a public Telegram username. Use a public HTTPS Studio URL if you want click tracking.',
     setup: [
       'Enable the module and write the greeting. Choose a flat list or categorized layout, set the number of buttons per row and decide whether /menu should reopen it.',
       'Add entries for web links, Telegram groups, channels or a shared chat folder. For a folder, use its t.me/addlist link.',

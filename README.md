@@ -471,7 +471,7 @@ Schedule a post for one or more groups and channels.
 
 #### Support Desk (Livegram)
 
-Per-user forum topics in an admin supergroup with two-way relay.
+Support uses forum topics by default. For a private staff group, enable group replies and choose English or Turkish. Every member can reply to cards and attachments and run support commands. Only connect a trusted team. Reply mappings expire with support history. The Start Menu can show a contact button when both its label and instructions are filled.
 
 ![Support Desk (Livegram)](website/public/screens/support.jpg)
 

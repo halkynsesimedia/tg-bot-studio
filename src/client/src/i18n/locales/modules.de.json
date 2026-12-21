@@ -33,7 +33,8 @@
         "Der flache Stil rendert eine Buttonliste; der kategorisierte Stil gruppiert Ziele nach Typ mit Abschnittsüberschriften im Nachrichtentext.",
         "Das Buttonlayout wird pro Reihe gesteuert (1–4 Spalten), und Nutzer können das Menü jederzeit mit /menu wieder öffnen.",
         "Klickzähler messen die Interaktion pro Menüeintrag, wenn das Tracking aktiviert ist.",
-        "Das Startmenü besitzt /start, sobald es aktiv ist — die Autoresponder-Standard-/start-Nachricht tritt zurück, während Drip-Auto-Subscribe weiter still einschreibt."
+        "Das Startmenü besitzt /start, sobald es aktiv ist — die Autoresponder-Standard-/start-Nachricht tritt zurück, während Drip-Auto-Subscribe weiter still einschreibt.",
+        "Taste und Hinweis für die Kontaktseite im Privatchat ausfüllen. Support zum Empfang separat aktivieren."
       ],
       "setup": [
         "Erstelle in Telegram einen Chat-Ordner und verwende seinen Sharelink (t.me/addlist/...) als Menüeintrag vom Typ Ordner.",
@@ -94,6 +95,22 @@
       "orderIndex": {
         "label": "Reihenfolge",
         "help": "Kleinere Zahlen erscheinen zuerst."
+      },
+      "contactLabel": {
+        "label": "Kontakttaste",
+        "help": "Taste und Hinweis für die Kontaktseite im Privatchat ausfüllen. Support zum Empfang separat aktivieren."
+      },
+      "contactText": {
+        "label": "Kontakthinweis",
+        "help": "Dieser Text erscheint auf der Kontaktseite."
+      },
+      "backLabel": {
+        "label": "Zurück-Taste",
+        "help": "Führt zurück zum Hauptmenü."
+      },
+      "linkIcons": {
+        "label": "Linksymbole anzeigen",
+        "help": "Zeigt Symbole für Ordner, Kanäle und Gruppen."
       }
     },
     "columns": {
@@ -171,18 +188,18 @@
   },
   "support": {
     "name": "Support-Desk (Livegram)",
-    "description": "Forumthemen pro Benutzer in einer Admin-Superguppe mit zweiseitiger Weiterleitung.",
+    "description": "Support nutzt ein Forum oder eine private Teamgruppe mit aktivierten Gruppenantworten.",
     "docs": {
       "overview": [
-        "Jede Benutzernachricht öffnet ein eigenes Forumthema in deiner Admin-Superguppe.",
-        "Admins antworten im Thema; der Bot leitet die Antwort an den Benutzer weiter.",
+        "Standardmäßig werden Forenthemen verwendet. Für normale Gruppen die Gruppenantworten aktivieren.",
+        "Nur eine private Gruppe mit vertrauenswürdigen Mitgliedern verwenden. Alle können auf Karten und Anhänge antworten und /ban, /unban und /info nutzen. Andere Nachrichten bleiben intern.",
         "Schnellbefehle: /ban, /unban, /info beim Antworten in einem Thema.",
         "Ist Support aktiv, besitzt er private Chats: Der KI-Assistent tritt zurück, während Autoresponder-Schlüsselwortregeln weiter antworten."
       ],
       "setup": [
-        "Erstelle eine Superguppe, aktiviere Themen in den Einstellungen und füge den Bot als Admin hinzu.",
+        "Bei Gruppenantworten eine verbundene private Gruppe wählen und direkt auf zugeordnete Nachrichten antworten. Themen werden nicht erstellt. Standardmäßig werden Forenthemen verwendet. Für normale Gruppen die Gruppenantworten aktivieren.",
         "Kopiere die Superguppen-ID in die Konfiguration und speichere.",
-        "Nutzer schreiben dem Bot direkt; Themen erscheinen automatisch.",
+        "Support nutzt ein Forum oder eine private Teamgruppe mit aktivierten Gruppenantworten.",
         "KI-Eskalationen landen automatisch hier — lass das Modul (auch ohne KI) aktiviert, um Übergabe-Tickets zu erhalten."
       ],
       "troubleshooting": [
@@ -193,8 +210,8 @@
     },
     "fields": {
       "adminChatId": {
-        "label": "Admin-Superguppe",
-        "help": "Forum-fähige Admin-Gruppe; liste in Chat-Verbindungen verwalten"
+        "label": "Teamgruppe",
+        "help": "Standardmäßig werden Forenthemen verwendet. Für normale Gruppen die Gruppenantworten aktivieren."
       },
       "welcomeText": {
         "label": "Autoantwort-Text",
@@ -203,6 +220,14 @@
       "autoReplyThrottleMinutes": {
         "label": "Autoantwort-Drossel (Minuten)",
         "help": "Wartezeit in Minuten vor der nächsten automatischen Antwort an dieselbe Person."
+      },
+      "groupReplies": {
+        "label": "In der Teamgruppe antworten",
+        "help": "Nur eine private Gruppe mit vertrauenswürdigen Mitgliedern verwenden. Alle können auf Karten und Anhänge antworten und /ban, /unban und /info nutzen. Andere Nachrichten bleiben intern."
+      },
+      "replyLanguage": {
+        "label": "Antwortsprache (en oder tr)",
+        "help": "Englisch oder Türkisch für direkte Gruppenantworten auswählen."
       }
     },
     "searchTerms": "Support-Desk (Livegram)"

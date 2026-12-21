@@ -126,6 +126,31 @@ export class SupportModel {
     return this.toEntity(created);
   }
 
+  async hasIncoming(botId: string, uid: number, mid: number) {
+    return !!(await this.prisma.supportMessage.findFirst({
+      where: { botId, direction: 'in', telegramId: BigInt(uid), userMessageId: mid },
+      select: { id: true },
+    }));
+  }
+
+  async replyTarget(botId: string, admin: number, mid: number) {
+    const rows = await this.prisma.$queryRaw<
+      { uid: bigint }[]
+    >`SELECT m.telegram_id AS uid FROM support_replies r JOIN support_messages m ON m.id=r.message_id AND m.bot_id=r.bot_id AND m.admin_chat_id=r.admin_chat_id
+    WHERE r.bot_id=${botId} AND r.admin_chat_id=${BigInt(admin)} AND r.admin_message_id=${mid}`;
+    return rows.length === 1 ? Number(rows[0].uid) : 0;
+  }
+
+  async groupReplies(botId: string) {
+    const row = await this.prisma.botModule.findUnique({
+      where: { botId_moduleKey: { botId, moduleKey: 'support' } },
+    });
+    return (
+      row?.isEnabled === 1 &&
+      safeJsonObjectParse(row.configJson, {}, 'support').groupReplies === true
+    );
+  }
+
   async activeAdminChat(botId: string) {
     const module = await this.prisma.botModule.findUnique({
       where: { botId_moduleKey: { botId, moduleKey: 'support' } },
@@ -139,7 +164,7 @@ export class SupportModel {
   /** An old administrator must not continue receiving copies after the group changes. */
   async findLatestTopicForUser(botId: string, telegramId: number | bigint) {
     const chat = await this.activeAdminChat(botId);
-    if (!chat) return null;
+    if (!chat || (await this.groupReplies(botId))) return null;
     const row = await this.prisma.supportTopic.findUnique({
       where: {
         botId_adminChatId_telegramId: {

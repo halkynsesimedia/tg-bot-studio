@@ -241,7 +241,7 @@
     "typeChannel": "Kanal",
     "typeGroup": "Grup",
     "typeSupergroup": "Süper Grup",
-    "typeHelp": "Destek Masası, forum özellikli süper gruplarla çalışır",
+    "typeHelp": "Destek için forum veya grupta yanıtlamanın açık olduğu özel bir ekip grubu seçebilirsin.",
     "chatId": "Sohbet Kimliği",
     "chatIdPlaceholder": "-1001234567890 veya @kullaniciadi",
     "username": "Kullanıcı Adı",

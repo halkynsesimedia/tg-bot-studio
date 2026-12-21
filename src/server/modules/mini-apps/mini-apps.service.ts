@@ -342,12 +342,21 @@ export class MiniAppsService {
 
     const adminChatId = await this.support.activeAdminChat(botId);
     const bot = adminChatId ? this.pool.getBot(botId) : null;
-    const topicId = bot
-      ? await this.support
-          .ensureTopic(bot, botId, adminChatId, telegramId, senderName ?? String(telegramId), null)
-          .catch(() => null)
-      : null;
-    await this.support.createMessage(
+    const groupReplies = bot && (await this.support.groupReplies(botId));
+    const topicId =
+      bot && !groupReplies
+        ? await this.support
+            .ensureTopic(
+              bot,
+              botId,
+              adminChatId,
+              telegramId,
+              senderName ?? String(telegramId),
+              null,
+            )
+            .catch(() => null)
+        : null;
+    const record = await this.support.createMessage(
       {
         botId,
         telegramId,
@@ -378,7 +387,12 @@ export class MiniAppsService {
           },
         )
         .then(
-          () => true,
+          async (sent) => {
+            if (groupReplies)
+              await this.prisma
+                .$executeRaw`INSERT INTO support_replies(bot_id,admin_chat_id,admin_message_id,message_id) VALUES(${botId},${BigInt(adminChatId)},${sent.message_id},${record.id})`;
+            return true;
+          },
           () => false,
         );
     }

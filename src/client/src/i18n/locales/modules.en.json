@@ -33,7 +33,8 @@
         "Flat style renders one button list; categorized style groups destinations by type with section headers in the message text.",
         "Button layout is controlled per row (1-4 columns) and users can re-open the menu anytime with /menu.",
         "Click counters quantify engagement per menu item when tracking is enabled.",
-        "The Start Menu owns /start whenever enabled — the Autoresponder default /start message steps aside while drip auto-subscribe still enrolls silently."
+        "The Start Menu owns /start whenever enabled — the Autoresponder default /start message steps aside while drip auto-subscribe still enrolls silently.",
+        "Set both the button and instructions to open a contact page in private chats. Enable Support separately to receive messages."
       ],
       "setup": [
         "In Telegram, create a chat folder and use its share link (t.me/addlist/...) as a menu item of type folder.",
@@ -94,6 +95,22 @@
       "orderIndex": {
         "label": "Order",
         "help": "Lower numbers appear first."
+      },
+      "contactLabel": {
+        "label": "Contact button",
+        "help": "Set both the button and instructions to open a contact page in private chats. Enable Support separately to receive messages."
+      },
+      "contactText": {
+        "label": "Contact instructions",
+        "help": "Shown when a user opens the contact page."
+      },
+      "backLabel": {
+        "label": "Back button",
+        "help": "Returns to the main menu."
+      },
+      "linkIcons": {
+        "label": "Show link icons",
+        "help": "Add a folder, channel or group icon to each button."
       }
     },
     "columns": {
@@ -171,18 +188,18 @@
   },
   "support": {
     "name": "Support Desk (Livegram)",
-    "description": "Per-user forum topics in an admin supergroup with two-way relay.",
+    "description": "Support accepts a staff forum or a private staff group with group replies enabled.",
     "docs": {
       "overview": [
-        "Every user message opens a dedicated forum topic in your admin supergroup.",
-        "Admins reply inside the topic; the bot relays the answer to the user.",
+        "Forum topics are the default. Switch on group replies for a regular group.",
+        "Use a private group with trusted staff only. Every member can reply to a card or attachment and use /ban, /unban and /info. Other messages stay in the group.",
         "Quick commands: /ban, /unban, /info while replying in a topic.",
         "When enabled, Support owns private chats: the AI Assistant stands down while autoresponder keyword rules keep answering."
       ],
       "setup": [
-        "Create a supergroup, enable Topics in its settings, and add the bot as an admin.",
+        "With group replies on, select a connected private group. Reply to a mapped message. No topics are created. Forum topics are the default. Switch on group replies for a regular group.",
         "Copy the supergroup id into the configuration and save.",
-        "Users message the bot directly; topics appear automatically.",
+        "Support accepts a staff forum or a private staff group with group replies enabled.",
         "AI escalations land here automatically — keep the module enabled (even without AI) to receive human-handoff tickets."
       ],
       "troubleshooting": [
@@ -193,8 +210,8 @@
     },
     "fields": {
       "adminChatId": {
-        "label": "Admin supergroup",
-        "help": "Forum-enabled admin group; manage the list in Chat Connections"
+        "label": "Staff group",
+        "help": "Forum topics are the default. Switch on group replies for a regular group."
       },
       "welcomeText": {
         "label": "Auto-reply text",
@@ -203,6 +220,14 @@
       "autoReplyThrottleMinutes": {
         "label": "Auto-reply throttle (minutes)",
         "help": "Minutes to wait before replying automatically to the same person again."
+      },
+      "groupReplies": {
+        "label": "Reply in the staff group",
+        "help": "Use a private group with trusted staff only. Every member can reply to a card or attachment and use /ban, /unban and /info. Other messages stay in the group."
+      },
+      "replyLanguage": {
+        "label": "Reply language (en or tr)",
+        "help": "Choose English or Turkish for direct group replies."
       }
     },
     "searchTerms": "Support Desk (Livegram)"

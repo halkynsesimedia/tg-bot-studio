@@ -48,6 +48,10 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
     description:
       'Unified /start menu: chat folder (addlist), channel, group, and web buttons with sections, layout control, click analytics, and a /menu re-open command.',
     defaultConfig: {
+      contactLabel: '',
+      contactText: '',
+      backLabel: 'Back',
+      linkIcons: false,
       menuStyle: 'flat',
       startMessage: 'Welcome {first_name}. Choose a destination:',
       buttonsPerRow: 1,
@@ -66,11 +70,13 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
   },
   {
     key: 'support',
-    name: 'Forum Topics Support Desk',
+    name: 'Support Desk',
     category: 'Communication & CRM',
     description:
-      'Relays user messages into a dedicated forum topic per user inside an admin supergroup with two-way sync.',
+      'Relay requests to a staff forum or reply to individual messages in a trusted private group.',
     defaultConfig: {
+      groupReplies: false,
+      replyLanguage: 'en',
       adminChatId: 0,
       welcomeText: 'Your message has been delivered to our support team.',
       autoReplyThrottleMinutes: 60,
