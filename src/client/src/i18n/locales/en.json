@@ -1465,5 +1465,22 @@
       "dismissed": "Dismissed",
       "all": "All"
     }
+  },
+  "richText": {
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strikethrough": "Strikethrough",
+    "code": "Inline code",
+    "codeBlock": "Code block",
+    "quote": "Quote",
+    "spoiler": "Spoiler",
+    "link": "Insert link",
+    "preview": "Preview",
+    "previewTitle": "Telegram Preview",
+    "previewEmpty": "Start typing to preview formatted text...",
+    "linkDialogTitle": "Insert link",
+    "linkTextLabel": "Link text",
+    "linkUrlLabel": "URL"
   }
 }

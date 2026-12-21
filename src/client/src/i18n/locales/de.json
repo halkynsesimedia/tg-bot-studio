@@ -1465,5 +1465,22 @@
       "dismissed": "Verworfen",
       "all": "Alle"
     }
+  },
+  "richText": {
+    "bold": "Fett",
+    "italic": "Kursiv",
+    "underline": "Unterstrichen",
+    "strikethrough": "Durchgestrichen",
+    "code": "Inline-Code",
+    "codeBlock": "Codeblock",
+    "quote": "Zitat",
+    "spoiler": "Spoiler",
+    "link": "Link einfügen",
+    "preview": "Vorschau",
+    "previewTitle": "Telegram-Vorschau",
+    "previewEmpty": "Tippe Text ein, um die formatierte Vorschau zu sehen...",
+    "linkDialogTitle": "Link einfügen",
+    "linkTextLabel": "Linktext",
+    "linkUrlLabel": "URL"
   }
 }

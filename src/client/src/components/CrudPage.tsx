@@ -41,6 +41,7 @@ import { ConnectionSelect, ConnectionMultiSelect } from './ConnectionSelect';
 import MediaUploadField from './MediaUploadField';
 import { AttachmentPreview, AttachmentPreviewList } from './AttachmentPreview';
 import VisualButtonBuilder from './VisualButtonBuilder';
+import TelegramRichTextField from './TelegramRichTextField';
 import VisualDripStepsBuilder from './VisualDripStepsBuilder';
 import { LoadingState } from './Feedback';
 import { useSnackbar } from '../context/SnackbarContext';
@@ -1050,12 +1051,13 @@ function CrudFormField({
       );
     case 'textarea':
       return (
-        <TextField
-          {...common}
-          multiline
-          minRows={3}
+        <TelegramRichTextField
+          label={field.label}
+          minRows={4}
           value={String(value ?? '')}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(nextValue) => onChange(nextValue)}
+          helperText={field.help}
+          fullWidth
         />
       );
     case 'json':

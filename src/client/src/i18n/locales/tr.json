@@ -1465,5 +1465,22 @@
       "dismissed": "Yoksayıldı",
       "all": "Tümü"
     }
+  },
+  "richText": {
+    "bold": "Kalın",
+    "italic": "İtalik",
+    "underline": "Altı çizili",
+    "strikethrough": "Üstü çizili",
+    "code": "Satır içi kod",
+    "codeBlock": "Kod bloğu",
+    "quote": "Alıntı",
+    "spoiler": "Gizli metin (Spoiler)",
+    "link": "Bağlantı ekle",
+    "preview": "Önizleme",
+    "previewTitle": "Telegram Önizlemesi",
+    "previewEmpty": "Biçimlendirilmiş önizleme için yazmaya başla...",
+    "linkDialogTitle": "Bağlantı ekle",
+    "linkTextLabel": "Bağlantı metni",
+    "linkUrlLabel": "URL"
   }
 }

@@ -36,6 +36,7 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../services/api';
 import PageHeader from '../../components/PageHeader';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import TelegramRichTextField from '../../components/TelegramRichTextField';
 import { ConnectionMultiSelect, ConnectionSelect } from '../../components/ConnectionSelect';
 import { useModuleDocs } from '../../context/ModuleDocsContext';
 import { useSnackbar } from '../../context/SnackbarContext';
@@ -892,13 +893,11 @@ export default function YoutubeRssPage({
             </Box>
 
             <Box>
-              <TextField
-                size="small"
-                multiline
+              <TelegramRichTextField
                 minRows={4}
                 label={t('youtubeRss.templateLabel')}
                 value={feedForm.template}
-                onChange={(e) => setFeedForm((f) => ({ ...f, template: e.target.value }))}
+                onChange={(nextValue) => setFeedForm((f) => ({ ...f, template: nextValue }))}
                 fullWidth
               />
               <Stack direction="row" spacing={0.75} useFlexGap sx={{ mt: 1, flexWrap: 'wrap' }}>
@@ -1001,13 +1000,11 @@ export default function YoutubeRssPage({
         <DialogTitle>{t('youtubeRss.editDraft')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
-            <TextField
-              size="small"
-              multiline
+            <TelegramRichTextField
               minRows={5}
               label={t('youtubeRss.draftTextLabel')}
               value={draftTextEdit}
-              onChange={(e) => setDraftTextEdit(e.target.value)}
+              onChange={setDraftTextEdit}
               fullWidth
             />
             <ConnectionMultiSelect

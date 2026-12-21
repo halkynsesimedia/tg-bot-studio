@@ -1465,5 +1465,22 @@
       "dismissed": "Отклонено",
       "all": "Все"
     }
+  },
+  "richText": {
+    "bold": "Жирный",
+    "italic": "Курсив",
+    "underline": "Подчёркнутый",
+    "strikethrough": "Зачёркнутый",
+    "code": "Моноширинный",
+    "codeBlock": "Блок кода",
+    "quote": "Цитата",
+    "spoiler": "Спойлер",
+    "link": "Вставить ссылку",
+    "preview": "Предпросмотр",
+    "previewTitle": "Предпросмотр в Telegram",
+    "previewEmpty": "Начните ввод для предпросмотра форматирования...",
+    "linkDialogTitle": "Вставить ссылку",
+    "linkTextLabel": "Текст ссылки",
+    "linkUrlLabel": "URL"
   }
 }

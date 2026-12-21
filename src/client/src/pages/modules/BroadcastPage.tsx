@@ -35,6 +35,7 @@ import { formatDateTime } from '../../utils/format';
 import VisualButtonBuilder from '../../components/VisualButtonBuilder';
 import AiTranslateDialog from '../../components/AiTranslateDialog';
 import MediaPicker from '../../components/MediaPicker';
+import TelegramRichTextField from '../../components/TelegramRichTextField';
 import type { ModuleEntry } from '../../registry/modules';
 import { localizedErrorMessage } from '../../utils/errors';
 
@@ -581,15 +582,14 @@ export default function BroadcastPage({
                         )}
                       </Stack>
                     </Stack>
-                    <TextField
+                    <TelegramRichTextField
                       label={t('broadcast.messageText')}
-                      multiline
                       minRows={3}
                       value={variant.messageText}
-                      onChange={(event) =>
+                      onChange={(nextValue) =>
                         setVariants((current) =>
                           current.map((item, i) =>
-                            i === index ? { ...item, messageText: event.target.value } : item,
+                            i === index ? { ...item, messageText: nextValue } : item,
                           ),
                         )
                       }
@@ -628,12 +628,11 @@ export default function BroadcastPage({
                     alignItems: 'flex-start',
                   }}
                 >
-                  <TextField
+                  <TelegramRichTextField
                     label={t('broadcast.messageText')}
-                    multiline
                     minRows={4}
                     value={messageText}
-                    onChange={(event) => setMessageText(event.target.value)}
+                    onChange={setMessageText}
                     fullWidth
                   />
                   <Button
