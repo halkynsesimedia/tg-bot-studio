@@ -291,20 +291,20 @@ export const MODULES: ModuleEntry[] = [
     key: 'scheduler',
     name: 'Channel Post Scheduler',
     category: 'Directory & Content',
-    description: 'Timed channel posts with inline buttons and caption watermark.',
+    description: 'Schedule a post for one or more groups and channels.',
     pageType: 'crud',
     configFields: [
       {
         key: 'watermarkText',
         label: 'Watermark text',
         type: 'text',
-        help: 'Appended to every scheduled caption; overridable per chat below',
+        help: 'Appended to text and captions across this bot’s scheduled posts.',
       },
       {
         key: 'timezoneOffsetMinutes',
         label: 'Timezone offset (minutes, e.g. 180 for UTC+3)',
         type: 'number',
-        help: 'Local time offset for {date} and {time} placeholders and scheduling',
+        help: 'Shifts {date} and {time} in the message. The picker uses your device clock.',
       },
     ],
     crud: {
@@ -331,7 +331,7 @@ export const MODULES: ModuleEntry[] = [
           type: 'json',
           help: '[{"text":"Open","url":"https://..."}]',
         },
-        { key: 'scheduledAt', label: 'Dispatch at (UTC ISO)', type: 'datetime' },
+        { key: 'scheduledAt', label: 'Dispatch time on this device', type: 'datetime' },
       ],
       initialForm: {
         targetChatId: [],
@@ -343,21 +343,21 @@ export const MODULES: ModuleEntry[] = [
     },
     docs: {
       overview: [
-        'Queue posts to channels with precise dispatch times, rich media, and inline buttons.',
-        'A branded watermark line is appended to captions for consistent channel identity.',
+        'Select one or more groups and channels together. Each destination gets a separate post.',
+        'A watermark applies to the scheduled text or media caption for this bot.',
         'Targets come from Chat Connections and are multi-selectable: every selected chat gets its own post.',
-        'The timezone offset feeds the {date} and {time} placeholders; the watermark can be overridden per chat.',
+        'The offset changes {date} and {time} at dispatch. Review the device time zone shown before saving.',
       ],
       setup: [
-        'Add the bot as an administrator in the target channels with permission to post.',
-        'Pick one or many connected chats in the post form — a separate post is scheduled per chat.',
+        'Give the bot permission to send in each group or publish as a channel administrator.',
+        'Approve groups in Chat Connections. In the editor you can also approve a pending channel or connect one by ID or @username.',
         'Schedule posts; the dispatcher checks every 30 seconds.',
-        'Use Broadcast for immediate announcements and the Scheduler for planned slots — the two never conflict.',
+        'For a new post, confirm Send now to queue it immediately. Only pending posts can be edited.',
       ],
       troubleshooting: [
-        'Posts fail with 400 when the bot lacks admin rights in the target chat.',
+        'Check the failed destination’s posting rights and whether its attachment can be sent.',
         'Times are stored and compared in UTC ISO format.',
-        'Watermarks only apply to scheduled captions, not to posts sent through Broadcast.',
+        'If the bot was offline, check pending posts before scheduling another copy.',
       ],
     },
   },
@@ -684,9 +684,9 @@ export const MODULES: ModuleEntry[] = [
     ],
     docs: {
       overview: [
-        'Deletes messages matching blacklisted words (plain or /regex/ form), links, or floods.',
-        'Repeat offenders escalate to a studio-level ban and chat kick.',
-        'Banned users are listed here for review and manual unbans.',
+        'Check new messages and edits for blocked phrases, links and forwarded files. Edits do not count toward flood limits.',
+        'Automatic bans start off. Enable them and choose a positive strike limit to ban repeat offenders in this group and block them across this bot.',
+        'Select the group and save its filters. Lifting a Telegram ban and clearing a bot-wide block are separate actions.',
         'The Locks module runs before this one when both are enabled, so lock hits never reach the blocklist.',
       ],
       setup: [
@@ -1095,12 +1095,14 @@ export const MODULES: ModuleEntry[] = [
       initialForm: { address_as: '', facts_lines: '' },
     },
     docs: {
-      overview: ['Просмотр, правка и удаление памяти AI-ассистента об участниках группы.'],
+      overview: [
+        'Review, correct or remove the assistant’s saved name preferences and facts about a member.',
+      ],
       setup: [
-        'Включите «Помнить участников» в настройках AI-ассистента для автоматического сбора фактов.',
+        'Enable member memory in the AI assistant. Find the chat and user IDs, edit one fact per line and save.',
       ],
       troubleshooting: [
-        'В группе участник может посмотреть свой профиль командой /me и стереть его командой /forget.',
+        'Send /me in the selected group. Start the bot privately to receive the result. In that group /forget clears your profile and also your AI chat history and game memory for this bot.',
       ],
     },
   },
@@ -1434,20 +1436,20 @@ export const MODULES: ModuleEntry[] = [
     ],
     docs: {
       overview: [
-        '45+ lock types: media kinds, stickers, polls, forwards, links, buttons.',
-        'Script locks (rtl, cjk, cyrillic, zalgo) and anonymous-channel protection.',
-        'Allowlist entries exempt specific domains, packs, forwards and commands.',
-        'Custom punishments per lock via /lock <types> ### reason {action}.',
-        'Lock violations can write warnings that share the Group Moderation warn limit and mode.',
+        'Locks check new group messages. Admins and approved members are exempt.',
+        'Select Polls to block only polls. All recognized types also deletes ordinary text.',
+        'Exceptions affect only these locks. Other message filters still apply.',
+        'Use /locks to see active types. Send /lock gif to block GIFs and /unlock gif to allow them again.',
+        'The first matching lock determines the custom penalty. Removing and saving a lock also removes its penalty.',
       ],
       setup: [
-        'Enable the module and lock content types with /lock gif poll url.',
-        'Admins and approved users are always exempt.',
-        'Lock evaluation runs before blocklists — enable Locks alongside Moderation for predictable stacking.',
+        'Give the bot permission to delete messages, enable the module and select the group.',
+        'Select types. The links preset adds web URLs, t.me links and URL buttons.',
+        'Save your exceptions. Test an allowed and a blocked message as a regular member.',
       ],
       troubleshooting: [
-        'Locks run before blocklists.',
-        'Bot senders and service messages are never locked.',
+        'If a message remains, check the group, deletion rights and sender exemptions.',
+        'Use the spam filter for domain restrictions. Here a URL substring match exempts the entire message.',
         'Grouped media counts per item; the album lock catches media groups even when single types pass.',
       ],
     },

@@ -2,49 +2,93 @@ export const guides = [
   {
     id: 'start',
     title: 'Start a Studio',
-    intro: 'From a fresh checkout to the first reply from your own Telegram bot.',
+    intro:
+      'Run a local workspace and check your first bot reply. For a hosted instance, follow Deploy & maintain.',
     sections: [
       {
-        title: 'Run the application',
-        text: 'Install Bun and clone the repository. Copy the environment template, choose a master key and JWT secret, and apply the database migrations before starting the development servers.',
-        code: 'git clone https://github.com/sametcn99/tg-bot-studio.git\ncd tg-bot-studio\nbun install\ncp .env.example .env\n# Set ADMIN_MASTER_KEY and JWT_SECRET in .env\nbun run prisma:deploy\nbun run dev',
+        title: 'Run the application locally',
+        text: 'Use Bun 1.5.0 and a Node.js runtime for the package tools. From a fresh checkout, copy the template and choose independent ADMIN_MASTER_KEY and JWT_SECRET values. Keep .env private. Apply migrations before starting the development servers.',
+        code: 'git clone https://github.com/sametcn99/tg-bot-studio.git\ncd tg-bot-studio\nbun install --frozen-lockfile\ncp .env.example .env\n# Set ADMIN_MASTER_KEY and JWT_SECRET in .env\nbun run prisma:deploy\nbun run dev',
+      },
+      {
+        title: 'Check the services',
+        text: 'Open http://localhost:5173 for the dashboard. The API listens on port 3000 by default and the Mini App development server uses 5174. Check /api/health on the API if sign-in cannot connect. For an existing database, sign in with the saved master key. Change it in Security & Sessions.',
+        screen: 'login',
       },
       {
         title: 'Connect your first bot',
-        text: 'Open http://localhost:5173 and sign in with your master key. Create a bot with /newbot in BotFather. In the Studio, choose Add bot, give it a display name and enter its BotFather token. Open its dashboard to check the runtime status.',
+        text: 'Create a test bot with /newbot in BotFather. Choose Add Bot, enter a display name and validate the token. Save, open the bot card and check its status and diagnostics. Run only one polling instance per token.',
         screen: 'fleet',
       },
       {
-        title: 'Send a first reply',
-        text: 'Open the quick reply editor, enter a trigger and reply, then try the message in the simulator. Open the bot in Telegram and send the same trigger to check the live conversation.',
+        title: 'Save and test a first reply',
+        text: 'Open Create an automatic reply, enter a unique trigger such as workshop hours and write a reply. Save and test here saves a real rule. The test message stays in the simulator. Send the same trigger to the bot privately in Telegram to check live delivery.',
         screen: 'quick-reply',
+        modules: ['autoresponder', 'start-menu'],
+      },
+    ],
+  },
+  {
+    id: 'workspace',
+    title: 'Customize the workspace',
+    intro: 'Choose shortcuts for the current bot or chat and find the controls that apply to it.',
+    sections: [
+      {
+        title: 'Pin and remove shortcuts',
+        text: 'All Bots, Overview and Modules stay in the selected bot’s workspace. Expand the sidebar, open a category or search for a feature, then select the pin beside its name. Clear the search to see your shortcuts. Select the filled pin again to remove one. The module keeps its settings and active state.',
+        screen: 'dashboard',
+      },
+      {
+        title: 'Switch bots and chats',
+        text: 'Each bot starts without optional shortcuts. A selected chat has its own pins for its active modules. The browser remembers the order locally, including across reloads and open tabs. Another browser or device starts with its own list. On mobile, open the navigation drawer. Expand the compact desktop sidebar to change pins.',
+        screen: 'chat',
+      },
+      {
+        title: 'Find instructions where you work',
+        text: 'Open a feature and expand How to use below its title. Check the setup, field descriptions and troubleshooting before saving. The Help button also opens the module documentation. On a group page check the name on the save button to avoid changing the wrong chat.',
+        screen: 'module-help',
+      },
+      {
+        title: 'Check access and active sessions',
+        text: 'Under Security & Sessions, compare devices and last activity, revoke individual sessions or close other sessions, and inspect recent security events. Save the new key securely before changing the master key.',
+        screen: 'security',
       },
     ],
   },
   {
     id: 'operate',
     title: 'Run a community',
-    intro: 'Bring a group into the Studio, set its rules and design the member experience.',
+    intro: 'Approve a chat, enable its features, then check the result with a regular member.',
     sections: [
       {
-        title: 'Connect the chat',
-        text: 'Add the bot to the Telegram group or channel with the permissions its modules need. Open Chat Connections and sync the directory. You can also enter a private chat ID or public username manually.',
+        title: 'Approve a group or channel',
+        text: 'Add the bot in Telegram. Open Chat Connections → Find my groups and review Awaiting approval. Check the ID before choosing Approve. Refreshing does not approve chats. Automatic approval applies only to new discoveries. Review existing pending or rejected chats individually.',
         screen: 'connections',
+        modules: ['connections'],
       },
       {
-        title: 'Configure a group',
-        text: 'Open the chat workspace. Select Add module, enable the features the group needs, and edit its overrides. Welcome messages, group rules, social rating and achievements can vary between chats.',
-        screen: 'chat',
+        title: 'Set up a group',
+        text: 'Select the approved group and choose Add module. Open the feature and save its settings for the named group. Night mode changes sending permissions daily. Chat Locks blocks whole content types. Use Moderation for allowed domains or files forwarded from other groups.',
+        screen: 'chat-add',
+        modules: ['night-mode', 'locks', 'moderation', 'group-moderation', 'group-tools'],
+      },
+      {
+        title: 'Schedule a post',
+        text: 'In Channel Post Scheduler choose Schedule post. Pick a group, a channel or both. You can approve a channel in the editor. Confirm posting rights, check the local time and save. Review each destination separately in the list. Use Send an announcement for a subscriber audience.',
+        screen: 'schedule-editor',
+        modules: ['scheduler', 'broadcast'],
       },
       {
         title: 'Build an automation',
-        text: 'Open the flow builder and choose a command, keyword or start trigger. Link message, input and condition steps. Save the flow, enable it and try the trigger in the sandbox.',
+        text: 'Choose a command, keyword or start trigger in the flow builder. Link message, input and condition steps. Save the flow, activate it for a test bot and try both outcomes in the simulator.',
         screen: 'flow-canvas',
+        modules: ['flows', 'drip'],
       },
       {
         title: 'Publish a Mini App',
-        text: 'In Mini App Studio, choose a template, assign a slug, and configure its fields and theme. Publish it with a public HTTPS Studio URL. Open it from Telegram to check member-specific data, form submissions or checkout.',
+        text: 'Choose a template and slug, configure its fields and theme, and save. Publish with a public HTTPS Studio URL. Open it from Telegram to check member-specific data, form submissions or checkout.',
         screen: 'mini-studio',
+        modules: ['mini-apps', 'webhooks'],
       },
     ],
   },
@@ -62,16 +106,21 @@ export const guides = [
     sections: [
       {
         title: 'Launch from Telegram',
-        text: 'Set ADMIN_CLIENT_BOT_TOKEN to a dedicated management bot token, ADMIN_CLIENT_USER_IDS to allowed numeric IDs, and APP_URL to the HTTPS Studio URL. Open a private chat with the management bot and send /start.',
+        text: 'Set ADMIN_CLIENT_BOT_TOKEN to a dedicated management bot token, ADMIN_CLIENT_USER_IDS to comma-separated numeric user IDs, and APP_URL to the HTTPS Studio URL. Restart the service. From an allowed account, send /start privately to the management bot. Use /bots, /status or /favorites. Remove an ID and restart to revoke access.',
         screen: 'operator',
       },
       {
         title: 'Connect a machine client',
-        text: 'Configure independent STUDIO_AGENT_READ_TOKEN and STUDIO_AGENT_WRITE_TOKEN values of at least 32 characters. Send the chosen token in X-Studio-Agent-Token over HTTPS. A read client can list bots, module states and templates. Remove its configured token to revoke access.',
+        text: 'Configure only the credentials you need. Use distinct STUDIO_AGENT_READ_TOKEN and STUDIO_AGENT_WRITE_TOKEN values of 32–512 characters. Pass one in X-Studio-Agent-Token over HTTPS. A read credential can use GET /api/bots, GET /api/bots/:id/modules and GET /api/templates. Replace :id with a Studio bot ID.',
       },
       {
-        title: 'Manage group data',
-        text: 'Choose AI target groups and configure member memory separately for each community. Members can inspect stored facts with /me in private and remove stored context with /forget. Back up the data volume alongside SQLite to retain saved AI conversations and games.',
+        title: 'Understand access errors',
+        text: 'Both credentials work only on endpoints marked for agent access. A write credential also allows explicitly marked changes, including scheduler and flow operations. Check the credential on a 401. On a 403 check the endpoint and required scope. Remove the configured credential and restart to revoke it.',
+      },
+      {
+        title: 'Manage group AI data',
+        text: 'Enable group replies and choose target groups. In a selected group, send /me to receive the saved profile privately. If needed, start the bot privately first. Sending /forget in the group also clears your AI chat history and game memory for this bot. To remove only one group profile, use the profile editor.',
+        modules: ['ai-assistant', 'ai-member-profiles'],
       },
     ],
   },

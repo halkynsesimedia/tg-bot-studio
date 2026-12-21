@@ -167,7 +167,7 @@
     "moreActions": "Diğer İşlemler",
     "openTelegram": "Telegram'da Test Et",
     "runtimeInfo": "Çalışma Zamanı Bilgileri",
-    "timezoneDesc": "Zamanlanmış duyurular, günlük sıfırlamalar ve sessiz saatler bu saat dilimine göre işletilir.",
+    "timezoneDesc": "Tekrarlanan sıralama gönderileri bu saat dilimini kullanır. Gece modu her grubun kendi saat dilimine, gönderi düzenleyicisi cihaz saatine göre çalışır.",
     "quickAccess": "Sık kullanılan işler",
     "viewAllModules": "Tüm özellikleri gör",
     "enabledModulesTitle": "Aktif Özellikler",

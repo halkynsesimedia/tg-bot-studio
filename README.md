@@ -22,6 +22,8 @@ A self-hosted web application for managing multiple Telegram bots and Telegram M
 
 ## Workspace shortcuts
 
+[Workspace guide](https://sametcn99.github.io/tg-bot-studio/#guide/workspace) · [Chat lock codes](https://sametcn99.github.io/tg-bot-studio/#modules/locks) · [Night mode](https://sametcn99.github.io/tg-bot-studio/#modules/night-mode)
+
 All Bots, Overview and Modules stay in the sidebar workspace. To add a shortcut, select the pin beside a feature in its category or in search results. Select the filled pin to remove it. Pins are kept in this browser for the current bot or selected chat. The compact sidebar shows pinned icons. Expand it to edit pins.
 
 ## In-app guides and chat locks
@@ -179,7 +181,7 @@ The runtime has 38 toggleable modules. The Studio also provides an AI member pro
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Directory & Content       | Chat Connections, Start Menu, Channel Post Scheduler, Shared Media Library, Group File Search                                                                                                                                                                                                                                 |
 | Communication & CRM       | Support Desk (Livegram), Business Secretary, Drip Sequences, Broadcast Engine, Audience CRM                                                                                                                                                                                                                |
-| Community & Moderation    | Group Welcome & Goodbye, Captcha Gatekeeper, Moderation & Anti-Spam, Group Moderation Commands, Group Admin Tools, Chat Locks, AntiRaid, Group Rules, Admin Log Channel, Message Cleaning, Forum Topic Management, Ban Federations, Achievements, Social Rating, Bot Reply Language, Giveaways Engine, Referral Leaderboard, Quizzes & Polls, Reaction Analytics, Message Score & Leaderboard |
+| Community & Moderation    | Group Welcome & Goodbye, Captcha Gatekeeper, Moderation & Anti-Spam, Group Moderation Commands, Group Admin Tools, Night mode, Chat Locks, AntiRaid, Group Rules, Admin Log Channel, Message Cleaning, Forum Topic Management, Ban Federations, Achievements, Social Rating, Bot Reply Language, Giveaways Engine, Referral Leaderboard, Quizzes & Polls, Reaction Analytics, Message Score & Leaderboard |
 | Automation & Monetization | AI Assistant, AI Member Profiles, Commands & Auto-Responder, Paid Media Paywall, VIP Subscriptions, Webhooks Hub, Bot-to-Bot Commands, Inline Mode Answers, Visual Flow Builder                                                                                                                                                 |
 
 Every module ships with an integrated Documentation & Setup Guide dialog (Overview & Use Cases, Step-by-Step Setup, Placeholders Dictionary, Troubleshooting & Rate Limits) available from its dashboard page.
@@ -189,6 +191,12 @@ Every module ships with an integrated Documentation & Setup Guide dialog (Overvi
 New groups, supergroups and channels appear under **Awaiting approval** in Chat Connections. Check the Telegram chat ID before approving. Until approved, the bot ignores updates from that chat and blocks outgoing actions, including scheduled sends. Refreshing the list never approves a chat. Rejected chats can be approved later, and active connections can be disabled or re-enabled at any time. Adding a connection manually also grants access once its numeric ID is known.
 
 **Automatically approve new groups and channels** is off by default for each bot. Turning it on only affects future discoveries. Existing connections keep their active or disabled state on upgrade. The old auto-sync preference does not grant automatic approval. Private conversations are unaffected by the approval check.
+
+### Channel Post Scheduler
+
+For uploaded albums with buttons or uploads with long captions, the scheduler sends a separate message. After files are accepted, only this message can be retried. Telegram rate limits schedule up to three additional attempts respecting the requested delay. Refresh the table to see delivery progress. On rejection, correct the underlying problem before retrying. On timeout or interrupted dispatch, check the chat before choosing **Mark message delivered** or **Retry message only**. An uncertain file upload requires manual inspection.
+
+Select one or more groups and channels in the post editor. Each destination gets its own delivery record. You can approve a pending channel in the editor, or enter its public @username or private numeric ID and choose **Approve and select**. A manual lookup requires a running bot with permission to post and saves the channel's numeric ID. Approval adds a bot-wide connection even if you cancel the draft. Disabling the connection blocks later sends.
 
 ### Group File Search
 
@@ -203,6 +211,12 @@ Indexes every file shared in the module's target groups (documents, videos, audi
 Scores member activity in every group the bot operates in (messages, replies to others, and media, each with a configurable weight) and ranks the most active members per period (today, 7 days, 30 days, all time). The rich message composer selects one or many target chats, defines header, per-member row template, and footer with placeholders (`{rank}`, `{medal}`, `{mention}`, `{score}`, `{messages}`, `{group_name}`, ...), parse mode, medal emojis, and silent delivery — with a server-rendered live preview. Postings can be sent instantly or automated through schedules (once, hourly, daily, weekly in UTC) managed from the module page.
 
 > **Group privacy note:** Telegram hides regular member messages from bots unless the bot is a group administrator or bot privacy mode is disabled via BotFather. Enable one of the two so the module can score activity.
+
+### Moderation & Anti-Spam
+
+Enable the module, choose an approved group, and give the bot permission to delete messages. Test with a regular member. Administrators, approved members and bots are exempt. Enter one word, phrase or RE2 expression per line, for example **free crypto** or **/sale[0-9]+/i**. Links and words are checked in text and media captions, including edits. Edits do not count toward the flood limit.
+
+Message deletion and penalties are independent. **No penalty** does not add warnings. **Warn** uses the group's shared warning ledger. The separate repeat-offender switch is off by default. If enabled with a positive threshold, repeated word or link violations ban the member in that group and block them for this bot. Per-entry actions take precedence. Flood and repeat-offender counters are in memory and reset on restart.
 
 ### Group Moderation Suite
 
@@ -451,9 +465,7 @@ Unified /start menu: chat folder (addlist), channel, group, and web buttons with
 
 #### Channel Post Scheduler
 
-For uploaded albums with buttons or uploads with long captions, the scheduler sends a separate message. After files are accepted, only this message can be retried. Telegram rate limits schedule up to three additional attempts respecting the requested delay. Refresh the table to see delivery progress. On rejection, correct the underlying problem before retrying. On timeout or interrupted dispatch, check the chat before choosing **Mark message delivered** or **Retry message only**. An uncertain file upload requires manual inspection.
-
-Select one or more groups and channels in the post editor. Each destination gets its own delivery record. You can approve a pending channel in the editor, or enter its public @username or private numeric ID and choose **Approve and select**. A manual lookup requires a running bot with permission to post and saves the channel's numeric ID. Approval adds a bot-wide connection even if you cancel the draft. Disabling the connection blocks later sends.
+Schedule a post for one or more groups and channels.
 
 ![Channel Post Scheduler](website/public/screens/scheduler.jpg)
 
@@ -625,7 +637,7 @@ Stars-locked photos and videos via sendPaidMedia.
 
 #### VIP Subscriptions
 
-Star-priced channel invites with expiry enforcement.
+Star-priced 30-day invites with Telegram membership checks.
 
 ![VIP Subscriptions](website/public/screens/vip-subs.jpg)
 
@@ -644,7 +656,7 @@ Indexes files shared in targeted groups and auto-answers “does anyone have X?�
 </details>
 
 <details>
-<summary>Group management (9)</summary>
+<summary>Group management (10)</summary>
 
 #### Captcha Gatekeeper
 
@@ -654,9 +666,7 @@ Button, math or PM verification with kick timers and join requests.
 
 #### Moderation & Anti-Spam
 
-Enable the module, choose an approved group, and give the bot permission to delete messages. Test with a regular member. Administrators, approved members and bots are exempt. Enter one word, phrase or RE2 expression per line, for example **free crypto** or **/sale[0-9]+/i**. Links and words are checked in text and media captions, including edits. Edits do not count toward the flood limit.
-
-Message deletion and penalties are independent. **No penalty** does not add warnings. **Warn** uses the group's shared warning ledger. The separate repeat-offender switch is off by default. If enabled with a positive threshold, repeated word or link violations ban the member in that group and block them for this bot. Per-entry actions take precedence. Flood and repeat-offender counters are in memory and reset on restart.
+Blacklisted words, link blocking, flood control, strike escalation.
 
 ![Moderation & Anti-Spam](website/public/screens/moderation.jpg)
 
@@ -671,6 +681,12 @@ In-group admin commands: ban, mute, kick, warnings, purges, approvals, silent ac
 Pins, user reports, admin list, /id and /info lookups, echo, and command disabling.
 
 ![Group Admin Tools](website/public/screens/group-tools.jpg)
+
+#### Night mode
+
+Set daily quiet hours for each group. Administrators can still post.
+
+![Night mode](website/public/screens/night-mode.jpg)
 
 #### Chat Locks
 

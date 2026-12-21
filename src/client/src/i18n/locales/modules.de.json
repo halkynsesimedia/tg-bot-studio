@@ -111,31 +111,31 @@
     "description": "Plane einen Beitrag für eine oder mehrere Gruppen und Kanäle.",
     "docs": {
       "overview": [
-        "Beiträge mit präzisen Sendezeiten, reichen Medien und Inline-Buttons in Kanäle einreihen.",
-        "Eine Marken-Wasserzeichenzeile wird an Beschriftungen angehängt für eine konsistente Kanalidentität.",
+        "Gruppen und Kanäle zusammen wählen. Jedes Ziel erhält einen eigenen Beitrag.",
+        "Das Wasserzeichen gilt für geplanten Text und Bildunterschriften dieses Bots.",
         "Ziele stammen aus Chat-Verbindungen und sind mehrfach wählbar: jeder gewählte Chat erhält seinen eigenen Beitrag.",
-        "Der Zeitzonen-Offset speist die Platzhalter {date} und {time}; das Wasserzeichen ist pro Chat überschreibbar."
+        "Der Versatz gilt beim Versand für {date} und {time}. Vor dem Speichern die Gerätezeitzone prüfen."
       ],
       "setup": [
-        "Füge den Bot als Administrator im Zielkanal mit Veröffentlichungsrecht hinzu.",
-        "Wähle im Beitragsformular einen oder mehrere verbundene Chats — pro Chat wird ein eigener Beitrag geplant.",
+        "Dem Bot Senderechte in Gruppen und als Kanaladmin Veröffentlichungsrechte geben.",
+        "Gruppen in den Chatverbindungen bestätigen. Im Editor einen Kanal freigeben oder mit ID oder @Benutzername verbinden.",
         "Plane Beiträge; der Dispatcher prüft alle 30 Sekunden.",
-        "Nutze Broadcast für sofortige Ankündigungen und den Scheduler für geplante Slots — beide kollidieren nie."
+        "Neue Beiträge mit Sofort senden einreihen. Nur ausstehende Beiträge lassen sich bearbeiten."
       ],
       "troubleshooting": [
-        "Beiträge schlagen mit 400 fehl, wenn dem Bot im Ziel-Chat Adminrechte fehlen.",
+        "Bei Fehlern die Senderechte am Ziel und den Anhang prüfen.",
         "Zeiten werden im UTC-ISO-Format gespeichert und verglichen.",
-        "Wasserzeichen gelten nur für geplante Beschriftungen, nicht für über Broadcast gesendete Beiträge."
+        "War der Bot offline, vor erneutem Planen ausstehende Beiträge prüfen."
       ]
     },
     "fields": {
       "watermarkText": {
         "label": "Wasserzeichentext",
-        "help": "Wird an jede geplante Beschriftung angehängt; unten pro Chat überschreibbar"
+        "help": "Wird in geplanten Beiträgen dieses Bots an Text und Beschriftungen angehängt."
       },
       "timezoneOffsetMinutes": {
         "label": "Zeitzonen-Offset (Minuten, z. B. 180 für UTC+3)",
-        "help": "Lokaler Zeitversatz für {date}- und {time}-Platzhalter und Planung"
+        "help": "Verschiebt {date} und {time} im Text. Die Auswahl verwendet die Gerätezeit."
       },
       "targetChatId": {
         "label": "Gruppen und Kanäle",
@@ -154,7 +154,7 @@
         "help": "[{\"text\":\"Öffnen\",\"url\":\"https://...\"}]"
       },
       "scheduledAt": {
-        "label": "Senden um (UTC ISO)",
+        "label": "Versandzeit auf diesem Gerät",
         "help": "Zukünftige lokale Gerätezeit wählen. Vor dem Speichern Ziele prüfen."
       }
     },
@@ -456,9 +456,9 @@
     "description": "Blockierte Wörter, Link-Sperre, Flood-Kontrolle, Strike-Eskalation.",
     "docs": {
       "overview": [
-        "Löscht Nachrichten mit blockierten Wörtern (Klartext oder /regex/), Links oder Flood.",
-        "Wiederholungstäter eskalieren zu einem studio-weiten Bann und Chat-Kick.",
-        "Gesperrte Benutzer werden hier zur Überprüfung und manuellen Entsperrung gelistet.",
+        "Neue und bearbeitete Nachrichten auf Ausdrücke, Links und Weiterleitungen prüfen. Änderungen zählen nicht zum Flood-Limit.",
+        "Automatische Sperren sind anfangs aus. Aktivieren und einen positiven Grenzwert wählen, um bei Wiederholung in der Gruppe und botweit zu sperren.",
+        "Gruppe wählen und Filter speichern. Gruppenbann und botweite Sperre getrennt aufheben.",
         "Läuft Locks ebenfalls, arbeitet dieses Modul davor — Lock-Treffen erreichen nie die Blocklist."
       ],
       "setup": [
@@ -856,7 +856,7 @@
       },
       "groupOwnerId": {
         "label": "Telegram user ID of the group owner",
-        "help": "Numerische Nutzer-ID des Inhabers eingeben, abrufbar mit /id."
+        "help": "Numerische Nutzer-ID eingeben. Mit aktivierten Adminwerkzeugen auf eine Nachricht des Inhabers mit /id antworten. Allein zeigt /id die Chat-ID."
       },
       "groupMentions": {
         "label": "Respond in selected groups",
@@ -1705,7 +1705,7 @@
         "Mitgliedergedächtnis im KI-Assistenten aktivieren. Chat und Nutzer suchen, je Zeile eine Angabe eintragen und speichern."
       ],
       "troubleshooting": [
-        "Bei fehlendem Profil Gruppe und Speicher prüfen. Mitglieder können es mit /me ansehen und mit /forget löschen."
+        "/me in der gewählten Gruppe senden. Bot privat starten, um die Antwort zu erhalten. /forget löscht dort das Profil sowie den KI-Chatverlauf und den Spielspeicher bei diesem Bot."
       ]
     },
     "fields": {

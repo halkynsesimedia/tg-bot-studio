@@ -9,6 +9,12 @@
 
 On a disposable copy, run `bun run storage preflight` with the new CLI and the old database. Follow the [key migration and backup drill](#guide/deploy/backups). Keep existing keys and the original volume intact. Review unsigned webhooks, interrupted legacy broadcasts and historical exports. Legacy campaigns without a reproducible recipient plan cannot resume automatically. Recheck outstanding charges before retrying fulfillment.
 
+## Check active groups and queued posts
+
+Before stopping Studio, review upcoming posts and the next reopening time for groups using [Night mode](#modules/night-mode). Telegram keeps the last applied permissions while Studio is offline. Keep the bot in the group with its restriction rights until reopening succeeds. To retire a schedule, disable it while the bot is online and verify the original sending permissions first.
+
+After startup, verify the bot is polling and check each group's local time and permissions. Night mode checks on startup and every 15 seconds. The [post scheduler](#modules/scheduler) checks due rows for running bots every 30 seconds. Inspect pending and uncertain deliveries before resubmitting a post.
+
 ## Recover a missing Stars receipt
 
 Use **Mini Apps → Stars → Compare with Telegram** for a running bot after an outage. Start with the first page and continue to the end. Each request reads up to 100 [Star transactions](https://core.telegram.org/bots/api#getstartransactions). Only incoming invoice payments with an `order:` payload belonging to a local, unpaid Stars order can create a new review row. Repeating the comparison preserves the original receipt. It never fulfills an order or issues a refund by itself.
@@ -22,7 +28,7 @@ The example uses the Compose files from the VPS guide. Omit the override file if
 ```bash
 git status --short
 git fetch --tags origin
-git switch --detach v1.0.6
+git switch --detach v1.0.11
 
 compose=(docker compose -f docker-compose.yml -f compose.override.yml)
 "${compose[@]}" config --quiet

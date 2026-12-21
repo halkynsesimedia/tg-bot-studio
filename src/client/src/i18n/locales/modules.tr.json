@@ -112,11 +112,11 @@
     "fields": {
       "watermarkText": {
         "label": "Filigran metni",
-        "help": "Zamanlanmış her açıklamaya eklenir; aşağıdan sohbet bazında geçersiz kılınabilir"
+        "help": "Bu botun tüm planlı gönderilerinde metin veya açıklamanın sonuna eklenir."
       },
       "timezoneOffsetMinutes": {
         "label": "Mesajdaki saat farkı (dakika)",
-        "help": "Örneğin İstanbul için 180. Tarih ve saat alanı cihazının yerel saatini kullanır."
+        "help": "Mesajdaki {date} ve {time} için saat farkıdır. Tarih seçici cihaz saatini kullanır."
       },
       "targetChatId": {
         "label": "Gruplar ve kanallar",
@@ -148,21 +148,21 @@
     },
     "docs": {
       "overview": [
-        "Seçtiğin grup ve kanallara metin, medya ve düğmeler içeren gönderiler planlayabilirsin.",
-        "Tutarlı kanal kimliği için açıklamalara marka filigranı satırı eklenir.",
+        "Bir veya daha fazla grup ve kanalı birlikte seç. Her hedef için ayrı gönderi oluşturulur.",
+        "Filigran bu botun planlı mesaj metnine veya medya açıklamasına eklenir.",
         "Hedefler Sohbet Bağlantıları'ndan gelir ve çoklu seçilebilir: seçilen her sohbet kendi gönderisini alır.",
-        "Saat dilimi kayması {date} ve {time} yer tutucularını besler; filigran sohbet bazında geçersiz kılınabilir."
+        "Saat farkı gönderim anındaki {date} ve {time} değerlerini etkiler. Kaydetmeden önce cihazın saat dilimini kontrol et."
       ],
       "setup": [
-        "Botu hedef kanala gönderim yetkisi olan bir yönetici olarak ekleyin.",
-        "Gönderi formunda bağlı sohbetlerden bir veya birkaçını seçin — her sohbet için ayrı bir gönderi zamanlanır.",
+        "Bota gruplarda mesaj gönderme, kanallarda yönetici olarak gönderi yayımlama izni ver.",
+        "Grupları sohbet bağlantılarında onayla. Düzenleyicide bekleyen bir kanalı onaylayabilir veya kanal kimliği ya da @kullanıcıadı ile bağlayabilirsin.",
         "Gönderileri zamanlayın; dağıtıcı 30 saniyede bir kontrol eder.",
-        "Anlık duyurular için Broadcast, planlı aralıklar için Scheduler kullanın — ikisi çatışmaz."
+        "Yeni gönderiyi hemen sıraya almak için Şimdi gönder’i onayla. Yalnızca bekleyen gönderiler düzenlenebilir."
       ],
       "troubleshooting": [
-        "Bot hedef sohbette yönetici haklarına sahip değilse gönderiler 400 hatasıyla başarısız olur.",
+        "Başarısız hedefte botun gönderim iznini ve ekin gönderilebilir olduğunu kontrol et.",
         "Zamanlar UTC ISO biçiminde saklanır ve karşılaştırılır.",
-        "Filigran yalnızca zamanlanmış açıklamalara uygulanır, Broadcast ile gönderilenlere değil."
+        "Bot çevrimdışı kaldıysa aynı gönderiyi tekrar planlamadan önce bekleyenleri kontrol et."
       ]
     },
     "searchTerms": "Kanal Gönderi Zamanlayıcı ileri tarih zamanlı mesaj zamanla yarın mesaj gönder ileri tarihli yayınla"
@@ -518,9 +518,9 @@
     },
     "docs": {
       "overview": [
-        "Kara listedeki kelimelerle (düz veya /regex/ biçimi), bağlantılarla veya flood ile eşleşen mesajları siler.",
-        "Otomatik yasaklamayı açarsan tekrarlayan kelime ve bağlantı ihlallerinde üye gruptan yasaklanır ve bu botta engellenir.",
-        "Banlanan kullanıcılar inceleme ve manuel ban kaldırma için burada listelenir.",
+        "Yeni mesajlarda ve düzenlemelerde yasaklı ifade, bağlantı ve iletilen dosyalar denetlenir. Düzenlemeler mesaj hızına eklenmez.",
+        "Otomatik yasak başlangıçta kapalıdır. Açıp pozitif bir eşik seçersen tekrarlayan ihlallerde üye bu gruptan yasaklanır ve bu botta engellenir.",
+        "Grubu seçip filtreleri kaydet. Telegram yasağını kaldırmak ve bot genelindeki engeli silmek ayrı işlemlerdir.",
         "İkisi de etkinken Locks bu modülden önce çalışır; kilit isabetleri blacklist'e ulaşmaz."
       ],
       "setup": [
@@ -836,7 +836,7 @@
       },
       "groupOwnerId": {
         "label": "Grup sahibinin Telegram kimliği",
-        "help": "Grup sahibinin sayısal kullanıcı kimliğini gir. Üye kendi kimliğini /id ile öğrenebilir."
+        "help": "Sayısal kullanıcı kimliğini gir. Grup yöneticisi araçları açıkken sahibin mesajını /id ile yanıtla. Tek başına /id sohbet kimliğini verir."
       },
       "groupMentions": {
         "label": "Seçilen gruplarda yanıt ver",
@@ -1707,7 +1707,7 @@
         "Yapay zekâ asistanında üye hafızasını aç. Listede doğru sohbet ve üye kimliğini bul. Düzenlemeyi açıp her satıra tek bilgi yaz ve kaydet."
       ],
       "troubleshooting": [
-        "Kayıt görünmüyorsa hafızanın açık olduğunu ve grubu kontrol et. Üye /me ile profilini görebilir, /forget ile silebilir."
+        "Seçili grupta /me yaz. Sonucu almak için botu özelden başlat. Gruptaki /forget bu profili ve bu bottaki yapay zekâ sohbet geçmişini ve oyun hafızanı siler."
       ]
     },
     "fields": {

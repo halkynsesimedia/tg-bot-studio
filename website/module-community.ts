@@ -5,12 +5,12 @@ export const communityGuides = {
     prerequisites:
       'Add the running bot to the group or channel. Grant the rights required by the feature you will use. For private destinations, use the numeric chat ID.',
     setup: [
-      'Open Chat Connections. Import discovered chats with Find groups, or add a supported destination using its chat ID or public username.',
-      'Confirm the chat title, type, status and Telegram identity. Open connection settings to configure an individual chat, or the chat workspace to add features.',
+      'Open Chat Connections → Find my groups. Under Awaiting approval, check the title, type and numeric ID. Choose Approve or Reject. Rejected chats can be reviewed and approved later.',
+      'If needed, add a chat manually by numeric ID or public @username. The bot tries to resolve a username to a numeric ID. Use the chat workspace to add features once the connection is active.',
       'Enable the connection and select it in features that send to or listen in a chat.',
     ],
     operation: [
-      'Sync works from chats the bot has discovered through Telegram updates. A numeric group or channel ID is required by features that match live events or manage subscriptions.',
+      'Discovery uses updates received by this bot. Refreshing the list does not approve chats. Automatic approval is off by default and affects only newly discovered chats. Existing pending and rejected entries still require a decision.',
       'Use Scan Accounts when you need optional history import. A scan account is a Telegram user account with access to the group and its history.',
       'A bot can be limited to one active supergroup from Chat Connections. Deactivating or removing a Studio connection does not remove the bot from Telegram.',
     ],
@@ -20,7 +20,7 @@ export const communityGuides = {
       'If a chat is missing, verify membership, generate an update or enter its numeric ID. Check posting rights for channels and topic permissions for forums.',
       'If a chat picker hides an entry, confirm it is active and its chat type satisfies the feature’s requirements.',
     ],
-    related: ['welcome', 'file-search', 'scheduler', 'support'],
+    related: ['welcome', 'file-search', 'scheduler', 'support', 'night-mode', 'moderation'],
     extraScreens: ['chat', 'chat-add', 'chat-settings', 'scan-accounts', 'scan-wizard'],
   },
   welcome: {
@@ -229,15 +229,15 @@ export const communityGuides = {
   },
   'ai-member-profiles': {
     prerequisites:
-      'Choose a target group in AI Assistant and enable member memory there. Use a working AI provider for automatic collection.',
+      'Enable group replies in AI Assistant and select the target groups. Enable member memory and configure a provider for automatic extraction. Profiles are stored separately for each bot, group and user.',
     setup: [
       'Open AI member profiles and locate the record by group and member identity.',
-      'Review the stored preferred name and facts. Edit the name or rewrite facts one per line when necessary.',
-      'Save the revised record, or remove it when the member’s profile should be cleared.',
+      'Enter a preferred name of up to 40 characters. Enter up to 12 facts, one per line, with at most 120 characters each.',
+      'Save the record or delete it to remove this group profile. A member who sends /forget in the group also clears their AI chat history and game memory for this bot. Other group profiles are separate.',
     ],
     operation: [
       'Profiles are scoped to a chat and member. The assistant can collect facts when member memory is enabled.',
-      'Members can use /me and /forget to inspect or remove their stored information in the supported Telegram conversation.',
+      'Send /me in the selected group. The bot sends the profile privately. If delivery fails, start a private chat with /start and repeat /me in the group.',
     ],
     example:
       'Correct a member’s preferred name and remove an outdated fact from their Workshop Commons record.',

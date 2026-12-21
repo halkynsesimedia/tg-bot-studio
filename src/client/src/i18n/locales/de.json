@@ -167,7 +167,7 @@
     "moreActions": "Weitere Aktionen",
     "openTelegram": "In Telegram testen",
     "runtimeInfo": "Laufzeit-Details",
-    "timezoneDesc": "Geplante Sendungen, tägliche Zurücksetzungen und Ruhezeiten laufen nach dieser Zeitzone.",
+    "timezoneDesc": "Wiederkehrende Ranglisten verwenden diese Zeitzone. Der Nachtmodus nutzt die Gruppenzone, der Beitragseditor die Gerätezeit.",
     "quickAccess": "Schnellzugriff & Werkzeuge",
     "viewAllModules": "Alle Module anzeigen",
     "enabledModulesTitle": "Aktive Funktionen",

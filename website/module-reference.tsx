@@ -7,10 +7,8 @@ import {
 import { groupFeatures, matchesFeature } from '../src/client/src/registry/featureNavigation';
 import english from '../src/client/src/i18n/locales/modules.en.json';
 import { groups, screens } from './catalog';
-import { moduleGuides, type ModuleGuide } from './module-guides';
-import { communityGuides } from './module-community';
-import { operationGuides } from './module-operations';
-import { commerceGuides } from './module-commerce';
+import { articles } from './articles';
+import { lockKeys, lockPresets } from '../src/client/src/registry/locks';
 import { guides } from './guides';
 import { deploymentGroups, deploymentHref } from './deployment';
 import { ScreenshotButton } from './screenshot-viewer';
@@ -23,13 +21,6 @@ type EnglishEntry = {
 };
 
 const labels: Record<string, EnglishEntry> = english;
-const articles: Record<string, ModuleGuide> = {
-  ...moduleGuides,
-  ...communityGuides,
-  ...operationGuides,
-  ...commerceGuides,
-};
-
 const entries = [...MODULES, MINI_APPS_DOCS_ENTRY].map((entry) => {
   const text = labels[entry.key];
   return {
@@ -268,6 +259,40 @@ type Field =
   | NonNullable<ModuleEntry['configFields']>[number]
   | NonNullable<ModuleEntry['crud']>['formFields'][number];
 
+function LockReference() {
+  const { picker, types } = english.locks;
+  return (
+    <section className="step">
+      <h2>Ready-made selections</h2>
+      <ul>
+        {Object.entries(lockPresets).map(([key, values]) => (
+          <li key={key}>
+            <strong>{picker[key as keyof typeof lockPresets]}</strong> —{' '}
+            {values.map((value) => types[value]).join(', ')}
+          </li>
+        ))}
+      </ul>
+      <p>{picker.files}</p>
+      <details className="lock-reference">
+        <summary>All {lockKeys.length} lock types and command codes</summary>
+        <p>
+          Use a code after /lock or /unlock. Take care with <code>all</code>. {picker.all}
+        </p>
+        <dl className="module-fields">
+          {lockKeys.map((code) => (
+            <div key={code}>
+              <dt>{types[code]}</dt>
+              <dd>
+                <code>{code}</code>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </section>
+  );
+}
+
 function Fields({
   title,
   moduleKey,
@@ -370,6 +395,7 @@ export function ModulePage({ moduleKey }: { moduleKey: string }) {
               <p key={note}>{note}</p>
             ))}
           </section>
+          {entry.key === 'locks' && <LockReference />}
           <Fields title="Module settings" moduleKey={entry.key} fields={entry.configFields} />
           <Fields title="Editor fields" moduleKey={entry.key} fields={entry.crud?.formFields} />
           <section className="step">

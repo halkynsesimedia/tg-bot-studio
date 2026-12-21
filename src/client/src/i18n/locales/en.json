@@ -167,7 +167,7 @@
     "moreActions": "More actions",
     "openTelegram": "Test in Telegram",
     "runtimeInfo": "Runtime Details",
-    "timezoneDesc": "Scheduled broadcasts, daily resets, and quiet hours operate according to this timezone.",
+    "timezoneDesc": "Recurring leaderboard schedules use this time zone. Night mode uses the zone saved for each group. The post editor uses your device clock.",
     "quickAccess": "Quick Access & Tools",
     "viewAllModules": "View All Modules",
     "enabledModulesTitle": "Active Features",

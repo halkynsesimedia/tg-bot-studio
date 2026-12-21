@@ -292,6 +292,15 @@ function Guide({ id, topic }: { id: string; topic?: string }) {
                   <code>{s.code}</code>
                 </pre>
               )}
+              {s.modules && (
+                <ul className="module-links">
+                  {s.modules.map((key) => (
+                    <li key={key}>
+                      <a href={moduleHref(key)}>{moduleTitle(key)}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {'screen' in s && s.screen && (
                 <a className="text-link" href={screenLink(s.screen)}>
                   See the screen ↗

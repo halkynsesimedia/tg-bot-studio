@@ -9,6 +9,13 @@ Telegram allows one active `getUpdates` consumer per token. For a `409 Conflict`
 
 For group features that need ordinary messages, check BotFather privacy settings and the bot's actual permissions in the chat. Test a regular member's interaction as well as an administrator's. [Telegram bot FAQ](https://core.telegram.org/bots/faq#what-messages-will-my-bot-get)
 
+## Approve and test a destination
+
+1. In [Chat Connections](#modules/connections) choose **Find my groups** after the bot receives an update. Check the numeric ID in **Awaiting approval**, then approve the correct chat. Refreshing the directory leaves pending chats pending. Automatic approval affects only new discoveries.
+2. For [group moderation](#modules/group-moderation), check both the issuing administrator and the bot have the necessary rights. Give the bot Delete Messages for filters and Restrict Members for bans, mutes and [Night mode](#modules/night-mode). Test ordinary member traffic in a dedicated group.
+3. For a channel, grant posting rights. In [Channel Post Scheduler](#modules/scheduler), use **Approve and select** for a pending channel or connect by public username or numeric ID. Manual lookup requires a running bot. Closing the draft leaves the approved connection in place.
+4. If you use the single-supergroup restriction, verify the selected chat before testing group workflows. The Studio connection list and Telegram membership are separate.
+
 ## Publish a Mini App
 
 1. Confirm the public HTTPS URL loads a trusted certificate and `/api/health` responds from outside your network.
