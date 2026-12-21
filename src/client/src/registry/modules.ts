@@ -1,7 +1,7 @@
 /**
  * Client-side module catalog mirroring the server MODULE_REGISTRY. Carries
  * the dashboard page type, configuration field definitions, CRUD resource
- * descriptors, and the per-module documentation shown in help dialogs.
+ * descriptors, and the per-module documentation shown in usage guides.
  * @module registry/modules
  */
 
@@ -132,7 +132,7 @@ export type ModulePageType =
  * define its own values on top of the bot-level defaults (per-chat editor).
  * @property {ConfigField[]} [configFields] - Fields for `config` pages.
  * @property {CrudResource} [crud] - Resource descriptor for `crud` pages.
- * @property {{overview: string[]; setup: string[]; troubleshooting: string[]}} docs - Help dialog content.
+ * @property {{overview: string[]; setup: string[]; troubleshooting: string[]}} docs - Usage guide content.
  */
 export interface ModuleEntry {
   searchTerms?: string;
@@ -770,15 +770,15 @@ export const MODULES: ModuleEntry[] = [
         'Required channels are picked from Chat Connections; membership checks need bot admin rights in those channels.',
       ],
       setup: [
-        'Add the bot as an administrator in every required channel.',
-        'Create the giveaway with channel ids and an end time.',
-        'Announce /giveaway in your community to start collecting participants.',
-        'Announce with Broadcast right after creating a giveaway for maximum participation.',
-        'Select all channels replaces the required list with active channels. Remove exceptions before saving. Members need to join every required channel.',
+        'Enable the feature and save Message winners to notify winners privately and post a summary to required channels.',
+        'Choose Create giveaway. Enter the title, prize delivery details and number of winners.',
+        'Select required channels if needed. Select all replaces the list with active channels. Entrants must belong to every selected channel.',
+        'Choose a future end time for an automatic draw. Leaving it blank schedules no draw. Save and check the time in the list.',
+        'Share /giveaway and explain the join button. Optionally announce via Broadcast. Check the participant count in the list.',
       ],
       troubleshooting: [
         'Verification fails when the bot cannot see the channel member list.',
-        'Draws run every 60 seconds after ends_at passes.',
+        'Expired draws are checked every minute. If no announcement arrives, check bot status, notification settings and channel posting rights.',
         'Point rewards are not part of giveaways — winners are drawn, not scored.',
       ],
     },
@@ -1127,9 +1127,12 @@ export const MODULES: ModuleEntry[] = [
       ],
       setup: [
         'Enable member memory in the AI assistant. Find the chat and user IDs, edit one fact per line and save.',
+        'Limit the preferred name to 40 characters. Keep up to 12 facts with at most 120 characters per line.',
+        'Verify the chat and member before deleting. Deleting in Studio removes just that group profile.',
       ],
       troubleshooting: [
         'Send /me in the selected group. Start the bot privately to receive the result. In that group /forget clears your profile and also your AI chat history and game memory for this bot.',
+        'If deleted facts return, check whether automatic memory is still enabled in that group.',
       ],
     },
   },
@@ -1432,10 +1435,12 @@ export const MODULES: ModuleEntry[] = [
       ],
       setup: [
         'Choose when this group closes and reopens each day. The interval can cross midnight.',
-        'Give the bot permission to restrict members and select a group and local hours.',
+        'Grant the bot permission to restrict members. Hours repeat daily. Previous sending permissions are restored when the interval ends.',
+        'Choose different start and end times. Check the time zone. Saving within quiet hours can close the group on the next check.',
       ],
       troubleshooting: [
-        'Keep the bot online with administrator rights. It checks the schedule again after restarting.',
+        'Keep the bot online as an administrator. It checks the schedule again after a restart.',
+        'Checks run every 15 seconds. If posting stays locked, restore restriction rights and keep the bot in the group until permissions return.',
       ],
     },
   },
@@ -1546,9 +1551,12 @@ export const MODULES: ModuleEntry[] = [
       overview: ['Members unlock achievements as they reach configurable thresholds.'],
       setup: [
         'Connect a group, enable the module, and create achievements from the chat workspace.',
+        'Enter a title, description, condition and threshold. For a rating goal enable Social rating in the same group.',
+        'Configure the notice and its button. Save the group’s Mini App link and try /profile or /achievements in the group.',
       ],
       troubleshooting: [
         'Check the selected group, achievement threshold and announcement permissions.',
+        'If the collection is empty, check the Mini App targets the same chat and the member has joined it.',
       ],
     },
   },
@@ -1604,8 +1612,13 @@ export const MODULES: ModuleEntry[] = [
       ],
       setup: [
         'Enable the module in a group and configure gratitude phrases and the reaction emoji.',
+        'Set the award message and deletion delay. Decide whether to announce points awarded for reactions.',
+        'Use /rating for your balance and /toprating for standings. Authorized moderators can reply with /minus and reverse a penalty with /undo_minus.',
       ],
-      troubleshooting: ['Repeated gratitude and self-awards are ignored.'],
+      troubleshooting: [
+        'Repeated gratitude and self-awards are ignored.',
+        'For missing reaction points, check the emoji and whether the bot can identify the reacting member.',
+      ],
     },
   },
   {
@@ -2027,7 +2040,7 @@ export const MODULES: ModuleEntry[] = [
 
 /**
  * Documentation-only catalog entry for the Mini App Studio page. Not part of
- * the toggleable module list; it feeds the standard help dialog.
+ * the toggleable module list; it feeds the shared usage guide.
  * @type {ModuleEntry}
  */
 export const MINI_APPS_DOCS_ENTRY: ModuleEntry = {

@@ -28,7 +28,7 @@ All Bots, Overview and Modules stay in the sidebar workspace. To add a shortcut,
 
 ## In-app guides and chat locks
 
-Expand the usage guide on a feature page to see setup instructions, field examples and troubleshooting. Group editors also show the guide when opened from a chat.
+Choose **How to use** below a feature title or **Usage guide** in the catalog. The dialog includes a worked example, setup steps, field explanations where available, variables and troubleshooting. Group editors open the same guide. Close it with Escape or the close button to return to your draft.
 
 Open Chat Locks, select an approved group and choose one or more content types. Search for a label or a code such as `document`. Presets add to your selection. Leave the allowlist blank unless you need exceptions. Each line, such as `command:/id`, exempts the entire matching message from these locks. Save for the group. The bot needs permission to delete messages.
 
@@ -257,9 +257,11 @@ Test commands (`/start`, `/help`, etc.), interactive inline buttons, and AI assi
 
 Manage and reply to customer tickets directly from the web dashboard. Features canned replies and an AI Copilot that drafts contextual answers based on conversation history.
 
+Support uses forum topics by default. For a private staff group, enable group replies and choose English or Turkish. Every member can reply to cards and attachments and run support commands. Only connect a trusted team. Reply mappings expire with support history. The Start Menu can show a contact button when both its label and instructions are filled.
+
 ## Documentation
 
-- Placeholder dictionary (`{first_name}`, `{user_id}`, `{mention}`, `{group_name}`, ...) is available inside every module's help dialog with one-click copy.
+- Placeholder dictionary (`{first_name}`, `{user_id}`, `{mention}`, `{group_name}`, ...) is available in each module’s usage guide with one-click copy.
 - Telegram rate limit guidance (429 backoff) and required bot permissions are documented per module in the dashboard.
 - Four interface languages (English, Turkish, German, Russian) switchable instantly from the top navigation bar; bots themselves reply in any of 14 languages, settable per group.
 - API reference lives at `/api/docs` (OpenAPI/Swagger UI) on any running instance.
@@ -425,13 +427,7 @@ Adjust the mobile layout for your own operator account.
 </details>
 
 <details>
-<summary>Messaging & automation (15)</summary>
-
-#### Module help
-
-Access the setup guide from inside the Studio.
-
-![Module help](website/public/screens/module-help.jpg)
+<summary>Messaging & automation (14)</summary>
 
 #### Scheduled post editor
 
@@ -471,7 +467,7 @@ Schedule a post for one or more groups and channels.
 
 #### Support Desk (Livegram)
 
-Support uses forum topics by default. For a private staff group, enable group replies and choose English or Turkish. Every member can reply to cards and attachments and run support commands. Only connect a trusted team. Reply mappings expire with support history. The Start Menu can show a contact button when both its label and instructions are filled.
+Support accepts a staff forum or a private staff group with group replies enabled.
 
 ![Support Desk (Livegram)](website/public/screens/support.jpg)
 
@@ -520,7 +516,13 @@ Multi-step conversation trees with message, input, condition, delay, and tag nod
 </details>
 
 <details>
-<summary>People & community (16)</summary>
+<summary>People & community (17)</summary>
+
+#### Module usage guide
+
+Open the guide to see a worked example, setup steps, fields, variables and troubleshooting.
+
+![Module usage guide](website/public/screens/module-help.jpg)
 
 #### Giveaway editor
 

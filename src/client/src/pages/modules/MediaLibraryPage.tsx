@@ -15,7 +15,6 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../services/api';
 import PageHeader from '../../components/PageHeader';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import MediaPicker from '../../components/MediaPicker';
 import type { ModuleEntry } from '../../registry/modules';
@@ -49,7 +48,6 @@ export default function MediaLibraryPage({
   module: ModuleEntry;
 }): React.ReactElement {
   const { t } = useTranslation();
-  const { openDocs } = useModuleDocs();
   const [assets, setAssets] = useState<MediaAsset[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -90,7 +88,6 @@ export default function MediaLibraryPage({
         title={module.name}
         subtitle={module.description}
         guide={module}
-        onDocs={() => openDocs(module)}
         actions={
           <Button
             size="small"

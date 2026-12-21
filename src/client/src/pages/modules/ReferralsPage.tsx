@@ -15,7 +15,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../services/api';
 import PageHeader from '../../components/PageHeader';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import ModuleConfigPage from '../ModuleConfigPage';
 import type { ModuleEntry } from '../../registry/modules';
 
@@ -50,7 +49,6 @@ export default function ReferralsPage({
 }): React.ReactElement {
   const { t } = useTranslation();
   const [leaders, setLeaders] = useState<LeaderRow[]>([]);
-  const { openDocs } = useModuleDocs();
 
   useEffect(() => {
     apiFetch<LeaderRow[]>(`/api/bots/${botId}/users`)
@@ -67,12 +65,7 @@ export default function ReferralsPage({
 
   return (
     <Box>
-      <PageHeader
-        title={module.name}
-        subtitle={module.description}
-        guide={module}
-        onDocs={() => openDocs(module)}
-      />
+      <PageHeader title={module.name} subtitle={module.description} guide={module} />
 
       <Stack spacing={3}>
         <ModuleConfigPage botId={botId} module={module} embedded={true} />

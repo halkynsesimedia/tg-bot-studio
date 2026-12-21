@@ -20,7 +20,6 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../services/api';
 import PageHeader from '../../components/PageHeader';
 import { useSnackbar } from '../../context/SnackbarContext';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import { formatDateTime } from '../../utils/format';
 import ModuleConfigPage from '../ModuleConfigPage';
 import { useLiveStream } from '../../hooks/useLiveStream';
@@ -109,7 +108,6 @@ export default function SupportPage({
     String(selectedUser ?? '');
   const [sending, setSending] = useState(false);
   const [copilotLoading, setCopilotLoading] = useState(false);
-  const { openDocs } = useModuleDocs();
 
   // Escalations load through the standard hook so failures surface with a
   // retry instead of silently hiding open escalations.
@@ -241,12 +239,7 @@ export default function SupportPage({
 
   return (
     <Box>
-      <PageHeader
-        title={module.name}
-        subtitle={module.description}
-        guide={module}
-        onDocs={() => openDocs(module)}
-      />
+      <PageHeader title={module.name} subtitle={module.description} guide={module} />
       {(error || escalationsError) && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {error ?? escalationsError}

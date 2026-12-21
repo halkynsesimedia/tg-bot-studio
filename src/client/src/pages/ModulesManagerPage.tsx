@@ -809,6 +809,7 @@ export default function ModulesManagerPage(): React.ReactElement {
                                       <Button
                                         size="small"
                                         startIcon={<MenuBookOutlinedIcon />}
+                                        aria-haspopup="dialog"
                                         disabled={!entry}
                                         onClick={() => {
                                           if (entry) openDocs(entry);
@@ -875,6 +876,7 @@ export default function ModulesManagerPage(): React.ReactElement {
                                   <span>
                                     <IconButton
                                       size="small"
+                                      aria-haspopup="dialog"
                                       disabled={!entry}
                                       aria-label={`${name} ${t('modules.docsLink')}`}
                                       onClick={() => {

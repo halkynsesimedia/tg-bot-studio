@@ -1,6 +1,6 @@
 /**
  * Shared per-module icon registry consumed by the sidebar navigation and the
- * module help dialog header, so both surfaces render the same brand mark for
+ * module guide header, so both surfaces render the same brand mark for
  * a module key.
  * @module components/ModuleIcons
  */

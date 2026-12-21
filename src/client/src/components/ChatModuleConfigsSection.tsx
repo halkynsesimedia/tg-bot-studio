@@ -529,12 +529,9 @@ function ChatConfigEditor({
 
   const fields = module.configFields ?? [];
   const welcome = module.key === 'welcome';
-  const basicFields = welcome
-    ? fields.filter((field) => field.key === 'welcomeEnabled' || field.key === 'template')
-    : [];
-  const extraFields = fields.filter((field) => !basicFields.includes(field));
-  const switchFields = extraFields.filter((field) => field.type === 'switch');
-  const contentFields = extraFields.filter((field) => field.type !== 'switch');
+  // Keep the greeting, media, buttons and cleanup controls in registry order.
+  const switchFields = welcome ? [] : fields.filter((field) => field.type === 'switch');
+  const contentFields = welcome ? fields : fields.filter((field) => field.type !== 'switch');
 
   const dirty = draft !== null && !sameConfig(draft, baseline);
 
@@ -657,63 +654,41 @@ function ChatConfigEditor({
           </Paper>
         )}
 
-        {welcome && (
-          <Stack spacing={1.5}>
-            <Typography>{t('guide.groupScope', { name: chatLabel })}</Typography>
-            {basicFields.map((field) => (
-              <ConfigFieldInput
-                key={field.key}
-                botId={botId}
-                field={field}
-                value={draft[field.key]}
-                onChange={(value) => setField(field.key, value)}
-              />
+        {welcome && <Typography>{t('guide.groupScope', { name: chatLabel })}</Typography>}
+        {switchFields.length > 0 && (
+          <Paper variant="outlined" sx={{ px: 2, py: 0.5 }}>
+            {switchFields.map((field, index) => (
+              <React.Fragment key={field.key}>
+                {index > 0 && <Divider />}
+                <ConfigFieldInput
+                  botId={botId}
+                  field={field}
+                  value={draft[field.key]}
+                  onChange={(value) => setField(field.key, value)}
+                />
+              </React.Fragment>
             ))}
-            <Button
-              sx={{ alignSelf: 'flex-start' }}
-              onClick={() => setField('template', t('guide.greeting'))}
-            >
-              {t('guide.example')}
-            </Button>
-          </Stack>
+          </Paper>
         )}
-        <Box component={welcome ? 'details' : 'div'}>
-          {welcome && <summary>{t('guide.moreSettings')}</summary>}
-          <Stack spacing={2}>
-            {switchFields.length > 0 && (
-              <Paper variant="outlined" sx={{ px: 2, py: 0.5 }}>
-                {switchFields.map((field, index) => (
-                  <React.Fragment key={field.key}>
-                    {index > 0 && <Divider />}
-                    <ConfigFieldInput
-                      botId={botId}
-                      field={field}
-                      value={draft[field.key]}
-                      onChange={(value) => setField(field.key, value)}
-                    />
-                  </React.Fragment>
-                ))}
-              </Paper>
+        {contentFields.map((field) => (
+          <React.Fragment key={field.key}>
+            <ConfigFieldInput
+              botId={botId}
+              field={field}
+              value={draft[field.key]}
+              onChange={(value) => setField(field.key, value)}
+              onUploadBusyChange={(busy) => setPendingUploads((count) => count + (busy ? 1 : -1))}
+            />
+            {welcome && field.key === 'template' && (
+              <Button
+                sx={{ alignSelf: 'flex-start' }}
+                onClick={() => setField('template', t('guide.greeting'))}
+              >
+                {t('guide.example')}
+              </Button>
             )}
-
-            {contentFields.length > 0 && (
-              <Stack spacing={2.5}>
-                {contentFields.map((field) => (
-                  <ConfigFieldInput
-                    key={field.key}
-                    botId={botId}
-                    field={field}
-                    value={draft[field.key]}
-                    onChange={(value) => setField(field.key, value)}
-                    onUploadBusyChange={(busy) =>
-                      setPendingUploads((count) => count + (busy ? 1 : -1))
-                    }
-                  />
-                ))}
-              </Stack>
-            )}
-          </Stack>
-        </Box>
+          </React.Fragment>
+        ))}
         {fields.length === 0 && (
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             {t('chatConfigs.noFields')}

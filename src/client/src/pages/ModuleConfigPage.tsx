@@ -25,7 +25,6 @@ import { LoadingState } from '../components/Feedback';
 import { ConfigFieldInput } from '../components/ConfigFieldInput';
 import { ChatModuleConfigsSection } from '../components/ChatModuleConfigsSection';
 import { useSnackbar } from '../context/SnackbarContext';
-import { useModuleDocs } from '../context/ModuleDocsContext';
 import type { ModuleEntry } from '../registry/modules';
 import { localizedErrorMessage } from '../utils/errors';
 
@@ -109,7 +108,6 @@ export default function ModuleConfigPage({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const { openDocs } = useModuleDocs();
   const [state, setState] = useState<ModuleState | null>(null);
   const [baseline, setBaseline] = useState<Record<string, unknown>>({});
   const [pendingUploads, setPendingUploads] = useState(0);
@@ -135,9 +133,7 @@ export default function ModuleConfigPage({
   if (!state) {
     return (
       <Box>
-        {!embedded && (
-          <PageHeader title={module.name} guide={module} onDocs={() => openDocs(module)} />
-        )}
+        {!embedded && <PageHeader title={module.name} guide={module} />}
         {error ? (
           <Alert severity="error">{error}</Alert>
         ) : (
@@ -284,7 +280,6 @@ export default function ModuleConfigPage({
           title={module.name}
           subtitle={module.description}
           guide={module}
-          onDocs={() => openDocs(module)}
           actions={
             <EnabledToggle enabled={state.isEnabled} onChange={handleToggle} label={module.name} />
           }

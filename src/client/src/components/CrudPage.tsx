@@ -46,7 +46,6 @@ import VisualButtonBuilder from './VisualButtonBuilder';
 import VisualDripStepsBuilder from './VisualDripStepsBuilder';
 import { LoadingState } from './Feedback';
 import { useSnackbar } from '../context/SnackbarContext';
-import { useModuleDocs } from '../context/ModuleDocsContext';
 import { openSimulatorWith } from '../utils/simulatorBus';
 import AiGenerateButton from './AiGenerateButton';
 import TemplatePicker from './TemplatePicker';
@@ -102,7 +101,7 @@ const WIDE_FORM_FIELD_TYPES = new Set(['textarea', 'json', 'mediaUpload', 'strin
  * Generic bot-scoped CRUD page driven by a registry resource descriptor:
  * a searchable/sortable/paginated data table, a create/edit dialog with
  * busy-state protection, delete confirmation, row reordering for ordered
- * resources, an optional module configuration card, and the standard docs
+ * resources, an optional module configuration card, and the shared usage guide
  * dialog.
  * @param {object} props - Component props.
  * @param {number} props.botId - Active bot id.
@@ -118,7 +117,6 @@ export default function CrudPage({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const { openDocs } = useModuleDocs();
   const resource = module.crud!;
   const endpoint = resource.endpoint.replace('{botId}', String(botId));
 
@@ -574,7 +572,6 @@ export default function CrudPage({
         title={module.name}
         subtitle={module.description}
         guide={module}
-        onDocs={() => openDocs(module)}
         actions={
           <Stack direction="row" spacing={1}>
             <Tooltip title={t('actions.refresh')}>

@@ -45,7 +45,6 @@ import { LiveTelegramProfile } from '../components/TelegramProfileSummary';
 import ScanAccountsSection from '../components/ScanAccountsSection';
 import { LoadingState } from '../components/Feedback';
 import { useConnections } from '../context/ConnectionsContext';
-import { useModuleDocs } from '../context/ModuleDocsContext';
 import type { ChatConnection } from '../context/ConnectionsContext';
 import type { ModuleEntry } from '../registry/modules';
 import { localizedErrorMessage } from '../utils/errors';
@@ -299,7 +298,6 @@ export default function ConnectionsPage({
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'scan-accounts' ? 'scan-accounts' : 'chats';
   const { connections, loading, refresh, loadError } = useConnections();
-  const { openDocs } = useModuleDocs();
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ChatConnection | null>(null);
@@ -427,7 +425,6 @@ export default function ConnectionsPage({
         title={module.name}
         subtitle={module.description}
         guide={module}
-        onDocs={() => openDocs(module)}
         actions={
           tab === 'chats' ? (
             <Button variant="contained" startIcon={<SyncIcon />} onClick={sync}>

@@ -45,7 +45,7 @@ export const guides = [
       },
       {
         title: 'Find instructions where you work',
-        text: 'Open a feature and expand How to use below its title. Check the setup, field descriptions and troubleshooting before saving. The Help button also opens the module documentation. On a group page check the name on the save button to avoid changing the wrong chat.',
+        text: 'Choose How to use below a feature title or Usage guide on its catalog card. The same dialog opens with an example and a check you can run. Switch tabs for setup, field descriptions where available, copyable variables and troubleshooting. Press Escape or use the close button to return to the editor. On a group page check the name on the save button to avoid changing the wrong chat.',
         screen: 'module-help',
       },
       {

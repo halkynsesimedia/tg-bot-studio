@@ -21,7 +21,6 @@ import { useTranslation } from 'react-i18next';
 import { operationId } from '../../utils/operationId';
 import { apiFetch } from '../../services/api';
 import PageHeader from '../../components/PageHeader';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import {
   ConnectionSelect,
   ConnectionMultiSelect,
@@ -77,7 +76,6 @@ export default function MonetizationPage({
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [sendingPaid, setSendingPaid] = useState(false);
-  const { openDocs } = useModuleDocs();
   const vip = useApi<VipRow[]>(tab === 1 ? `/api/bots/${botId}/monetization/vip` : null);
   const [invite, setInvite] = useState<{ link: string; botId: string; id: string } | null>(null);
   const [revoke, setRevoke] = useState<string | null>(null);
@@ -234,7 +232,6 @@ export default function MonetizationPage({
         title={t('monetization.title')}
         subtitle={t('monetization.subtitle')}
         guide={module}
-        onDocs={() => openDocs(module)}
       />
       {status && (
         <Alert severity="success" sx={{ mb: 2 }}>

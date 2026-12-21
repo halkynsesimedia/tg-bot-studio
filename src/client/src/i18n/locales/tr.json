@@ -196,7 +196,7 @@
     "chatScopedNote": "Önce bir grup veya kanal seç. Burada kaydettiğin ayarlar yalnızca seçtiğin sohbette geçerli olur.",
     "noOptions": "Bu özellik için ek ayar gerekmiyor.",
     "onePerLine": "Satır başına bir kayıt",
-    "docsLink": "Yardım",
+    "docsLink": "Kullanım rehberi",
     "configureLink": "Aç",
     "settings": "Özellik ayarları",
     "recordRemoved": "Bu kayıt kalıcı olarak silinecek.",
@@ -258,15 +258,15 @@
     "clearTargets": "Seçimi temizle"
   },
   "help": {
-    "open": "Dokümantasyon & Kurulum Rehberi",
-    "overview": "Genel Bakış & Kullanım Alanları",
-    "setup": "Adım Adım Kurulum",
-    "placeholders": "Değişkenler & Yer Tutucular",
-    "troubleshooting": "Sorun Giderme & Hız Limitleri",
+    "open": "Rehber bölümleri",
+    "overview": "Genel bakış",
+    "setup": "Adım adım kurulum",
+    "placeholders": "Değişkenler",
+    "troubleshooting": "Sorun giderme",
     "escHint": "kapatmak için",
-    "placeholdersHint": "Kopyalamak için bir değişken kartına tıklayın. Yer tutucular bu modülün tüm mesaj alanlarında çalışır.",
+    "placeholdersHint": "Bir değişkeni kopyalamak için kartına dokun. Bu sözlük Studio genelinde kullanılır. Yalnızca değişkenleri destekleyen mesaj alanlarına yapıştır. Göndermeden önce hedef sohbette değerin doğru göründüğünü kontrol et.",
     "howTo": "Kullanım rehberi · {{name}}",
-    "fieldGuide": "Alanlara ne yazılır?",
+    "fieldGuide": "Alanlar ve seçenekler",
     "screens": {
       "bots": [
         "Bot kartlarında durumu ve son 24 saatteki mesaj sayısını karşılaştır. Bot adına basarak yönetimi aç.",
@@ -288,7 +288,10 @@
         "Cihazı, tarayıcıyı ve son etkinliği karşılaştır. Tanımadığın oturumu sonlandır. Diğer oturumları kapat seçeneği mevcut oturumu korur.",
         "Anahtarı değiştirmek için mevcut ve yeni yönetici anahtarını gir. Yeni anahtarı güvenli bir yerde sakla. Olay geçmişinde zamanı ve cihaz bilgilerini kontrol et."
       ]
-    }
+    },
+    "example": "Örnek ve kontrol",
+    "recordFields": "Kayıt alanları",
+    "chatScope": "Kaydetmeden önce hedef sohbetin adını kontrol et. Her gruptaki ayarları ayrı ayrı doğrula."
   },
   "crud": {
     "moveUp": "Yukarı taşı",

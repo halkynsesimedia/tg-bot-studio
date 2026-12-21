@@ -28,7 +28,7 @@ export const communityGuides = {
       'Connect a group or supergroup and let the bot receive membership updates. Give it permission to delete messages if you enable cleanup.',
     setup: [
       'Enable the module for the bot, then add a group entry and turn on the greeting for that chat.',
-      'Write the greeting and use placeholders such as {mention} and {group_name}. Add optional media and inline buttons. Enable and compose a separate goodbye if needed.',
+      'Write the greeting using {mention} or {group_name}. Media, buttons, goodbyes and cleanup appear in the same group form. To add a link, choose Add button, enter the label and URL and save for this group. Leave the button list empty for a greeting without a keyboard.',
       'Decide whether to replace previous welcomes or delete greetings after a delay. Test an actual join and leave in a test group.',
     ],
     operation: [

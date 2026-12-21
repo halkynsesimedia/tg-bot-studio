@@ -196,7 +196,7 @@
     "chatScopedNote": "Dieses Modul wird pro Chat konfiguriert: Füge unten eine Gruppe oder einen Kanal hinzu und setze eigene Werte — jeder Chat kann sich anders verhalten.",
     "noOptions": "Dieses Modul hat keine konfigurierbaren Optionen.",
     "onePerLine": "Ein Eintrag pro Zeile",
-    "docsLink": "Doku",
+    "docsLink": "Anleitung",
     "configureLink": "Konfigurieren",
     "settings": "Moduleinstellungen",
     "recordRemoved": "Dieser Datensatz wird dauerhaft entfernt.",
@@ -258,15 +258,15 @@
     "clearTargets": "Auswahl aufheben"
   },
   "help": {
-    "open": "Dokumentation & Einrichtungsleitfaden",
-    "overview": "Überblick & Anwendungsfälle",
-    "setup": "Schritt-für-Schritt-Einrichtung",
-    "placeholders": "Variablen & Platzhalter",
-    "troubleshooting": "Fehlerbehebung & Ratenlimits",
+    "open": "Abschnitte der Anleitung",
+    "overview": "Überblick",
+    "setup": "Einrichtung",
+    "placeholders": "Platzhalter",
+    "troubleshooting": "Fehlerbehebung",
     "escHint": "zum Schließen",
-    "placeholdersHint": "Klicke auf eine Variablenkarte, um sie zu kopieren. Platzhalter funktionieren in jedem Nachrichtenfeld dieses Moduls.",
+    "placeholdersHint": "Wähle eine Karte zum Kopieren. Dieses Verzeichnis gilt für ganz Studio. Nutze Platzhalter nur in unterstützten Nachrichtenfeldern und prüfe das Ergebnis im Zielchat.",
     "howTo": "Anleitung für {{name}}",
-    "fieldGuide": "Was gehört in welches Feld?",
+    "fieldGuide": "Felder und Optionen",
     "screens": {
       "bots": [
         "Status und Nachrichten der letzten 24 Stunden vergleichen. Botnamen zur Verwaltung öffnen.",
@@ -288,7 +288,10 @@
         "Gerät, Browser und letzte Aktivität prüfen. Unbekannte Sitzungen beenden. Andere abmelden behält die aktuelle Sitzung.",
         "Zum Wechsel bisherigen und neuen Admin-Schlüssel eingeben. Neuen Schlüssel sicher speichern und Ereignisprotokoll prüfen."
       ]
-    }
+    },
+    "example": "Beispiel und Prüfung",
+    "recordFields": "Eintragsfelder",
+    "chatScope": "Prüfe vor dem Speichern den Chatnamen und die Einstellungen jeder Gruppe einzeln."
   },
   "crud": {
     "moveUp": "Nach oben",

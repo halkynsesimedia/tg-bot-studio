@@ -181,6 +181,14 @@ describe('registry content coverage', () => {
         expect(getPath(tree, 'modules.locks.picker.' + key)).toBeTruthy();
     });
 
+    it(`includes a distinct worked example for each guide in ${code}`, () => {
+      const examples = entries.map(({ key }) => getPath(tree, `modules.${key}.docs.example`));
+      expect(examples.every((value) => typeof value === 'string' && value.trim().length > 0)).toBe(
+        true,
+      );
+      expect(new Set(examples).size).toBe(entries.length);
+    });
+
     it(`keeps docs arrays complete in ${code}`, () => {
       for (const entry of entries) {
         for (const section of ['overview', 'setup', 'troubleshooting'] as const) {

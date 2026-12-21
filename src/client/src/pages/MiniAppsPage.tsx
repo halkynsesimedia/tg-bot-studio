@@ -46,7 +46,6 @@ import VisualMiniAppConfigBuilder from '../components/VisualMiniAppConfigBuilder
 import { EmptyState } from '../components/Feedback';
 import { useMiniAppsDocsEntry } from '../registry/localize';
 import { localizedErrorMessage } from '../utils/errors';
-import { useModuleDocs } from '../context/ModuleDocsContext';
 
 /**
  * Mini App row from the studio API (config and theme parsed).
@@ -97,7 +96,6 @@ export default function MiniAppsPage(): React.ReactElement {
 function MiniAppsEditor({ botId }: { botId: string }) {
   const { t, i18n } = useTranslation();
   const miniAppsDocsEntry = useMiniAppsDocsEntry();
-  const { openDocs } = useModuleDocs();
   const [apps, setApps] = useState<MiniApp[]>([]);
   const [selected, setSelected] = useState<MiniApp | null>(null);
   const [params, setParams] = useSearchParams();
@@ -238,7 +236,6 @@ function MiniAppsEditor({ botId }: { botId: string }) {
         title={t('nav.miniApps')}
         subtitle={t('miniApps.subtitle')}
         guide={miniAppsDocsEntry}
-        onDocs={() => openDocs(miniAppsDocsEntry)}
         actions={
           <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>
             <Button onClick={() => setPaymentsOpen(true)}>{t('reliability.payments')}</Button>

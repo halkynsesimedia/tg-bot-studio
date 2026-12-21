@@ -18,7 +18,6 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../services/api';
 import PageHeader from '../../components/PageHeader';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import { useSnackbar } from '../../context/SnackbarContext';
 import type { ModuleEntry } from '../../registry/modules';
 import { localizedErrorMessage } from '../../utils/errors';
@@ -52,7 +51,6 @@ export default function InlineModePage({
   module: ModuleEntry;
 }): React.ReactElement {
   const { t } = useTranslation();
-  const { openDocs } = useModuleDocs();
   const { showSuccess, showError } = useSnackbar();
   const [state, setState] = useState<ModuleState | null>(null);
   const [suggestions, setSuggestions] = useState<InlineSuggestion[]>([]);
@@ -121,7 +119,7 @@ export default function InlineModePage({
   if (!state) {
     return (
       <Box>
-        <PageHeader title={module.name} guide={module} onDocs={() => openDocs(module)} />
+        <PageHeader title={module.name} guide={module} />
         {error && <Alert severity="error">{error}</Alert>}
       </Box>
     );
@@ -133,7 +131,6 @@ export default function InlineModePage({
         title={module.name}
         subtitle={module.description}
         guide={module}
-        onDocs={() => openDocs(module)}
         actions={
           <Stack
             direction="row"

@@ -179,7 +179,12 @@ export const screens: Screen[] = [
       'Review the delivery timestamp and HTTP response for outgoing events.',
       'webhooks',
     ],
-    ['module-help', 'Module help', 'Access the setup guide from inside the Studio.', 'flows'],
+    [
+      'module-help',
+      'Module usage guide',
+      'Open the guide to see a worked example, setup steps, fields, variables and troubleshooting.',
+      'giveaways',
+    ],
     [
       'schedule-editor',
       'Scheduled post editor',

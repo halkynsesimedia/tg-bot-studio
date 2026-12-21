@@ -196,7 +196,7 @@
     "chatScopedNote": "This module is configured per chat: add a group or channel below and set its own values — each chat can behave differently.",
     "noOptions": "This module has no configurable options.",
     "onePerLine": "One entry per line",
-    "docsLink": "Docs",
+    "docsLink": "Usage guide",
     "configureLink": "Configure",
     "settings": "Module settings",
     "recordRemoved": "This record will be permanently removed.",
@@ -258,15 +258,15 @@
     "clearTargets": "Clear selection"
   },
   "help": {
-    "open": "Documentation & Setup Guide",
-    "overview": "Overview & Use Cases",
-    "setup": "Step-by-Step Setup",
-    "placeholders": "Variables & Placeholders",
-    "troubleshooting": "Troubleshooting & Rate Limits",
+    "open": "Guide sections",
+    "overview": "Overview",
+    "setup": "Step-by-step setup",
+    "placeholders": "Variables",
+    "troubleshooting": "Troubleshooting",
     "escHint": "to close",
-    "placeholdersHint": "Click any variable card to copy it. Placeholders work in every messaging field of this module.",
+    "placeholdersHint": "Select a card to copy a variable. This is the shared Studio dictionary. Use it only in message fields that support substitution and verify the result in the intended chat.",
     "howTo": "How to use {{name}}",
-    "fieldGuide": "What goes in each field?",
+    "fieldGuide": "Fields and options",
     "screens": {
       "bots": [
         "Compare status and daily messages on the cards. Select a bot name to manage it.",
@@ -288,7 +288,10 @@
         "Review device, browser and last activity. Revoke unfamiliar sessions. Revoking others keeps the current one.",
         "To rotate access, enter the current and new admin keys. Store the new key securely. Review timestamps and activity in the event log."
       ]
-    }
+    },
+    "example": "Example and verification",
+    "recordFields": "Record fields",
+    "chatScope": "Check the target chat name before saving. Verify each group’s settings separately."
   },
   "crud": {
     "moveUp": "Move up",

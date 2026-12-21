@@ -480,6 +480,31 @@ try {
 
   assert.equal(await domains.inputValue(), 'example.org');
   assert.equal(await forwards.isChecked(), true);
+  phase = 'welcome fields and buttons are visible together and survive a reload';
+  await page.goto(origin + '/bots/smoke/m/welcome');
+  await page.getByRole('combobox', { name: tr.chatConfigs.addChat, exact: true }).click();
+  await page.getByRole('option', { name: /Reading Club/ }).click();
+  const welcomeFields = modulesTr.welcome.fields;
+  await page.getByText(welcomeFields.welcomeEnabled.label, { exact: true }).waitFor();
+  await page.getByText(welcomeFields.goodbyeEnabled.label, { exact: true }).waitFor();
+  await page.getByText(welcomeFields.deleteLeaveMessages.label, { exact: true }).waitFor();
+  assert.equal(await page.getByText(tr.guide.moreSettings, { exact: true }).count(), 0);
+  await page.getByRole('button', { name: tr.buttons.addButton, exact: true }).click();
+  const buttonText = page.getByRole('textbox', { name: tr.buttons.text, exact: true });
+  const buttonUrl = page.getByRole('textbox', { name: tr.buttons.url, exact: true });
+  await buttonText.fill('Workshop');
+  await buttonUrl.fill('https://example.org/workshop');
+  const welcomeSave = page.waitForResponse(
+    (r) => r.url().endsWith('/chat-settings/-10042/welcome') && r.request().method() === 'PUT',
+  );
+  await page
+    .getByRole('button', { name: tr.ux.saveGroup.replace('{{name}}', 'Reading Club') })
+    .click();
+  assert.ok((await welcomeSave).ok());
+  await page.reload();
+  assert.equal(await buttonText.inputValue(), 'Workshop');
+  assert.equal(await buttonUrl.inputValue(), 'https://example.org/workshop');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
   phase = 'mobile night mode';
   await page.goto(origin + '/bots/smoke/m/night-mode');
   await page.getByRole('combobox', { name: tr.connections.typeGroup, exact: true }).click();
@@ -524,24 +549,41 @@ try {
   phase = 'embedded settings keep a single guide';
   await page.goto(origin + '/bots/smoke/m/reactions');
   await page.getByRole('heading', { name: tr.engagement.reactionSummary }).waitFor();
-  const reactionGuide = page.locator('summary').filter({ hasText: modulesTr.reactions.name });
+  const guideFor = (name: string) =>
+    page.getByRole('button', { name: tr.help.howTo.replace('{{name}}', name), exact: true });
+  const reactionGuide = guideFor(modulesTr.reactions.name);
+  await reactionGuide.waitFor();
+  assert.equal(await reactionGuide.count(), 1);
+  assert.equal(await page.getByRole('button', { name: tr.common.help, exact: true }).count(), 0);
   await reactionGuide.click();
-  await page
-    .locator('details[open]')
+  const openGuide = page.getByRole('dialog');
+  const section = (name: string) => openGuide.getByRole('tab', { name, exact: true });
+  await openGuide.getByText(modulesTr.reactions.docs.example, { exact: true }).waitFor();
+  await section(tr.help.fieldGuide).click();
+  await openGuide
     .getByText(modulesTr.reactions.fields.pointsPerReaction.help, { exact: true })
     .waitFor();
-  assert.equal(await reactionGuide.count(), 1);
+  await page.keyboard.press('Escape');
+  await openGuide.waitFor({ state: 'hidden' });
+  assert.ok(await reactionGuide.evaluate((button) => document.activeElement === button));
   phase = 'mobile guide and sharing permissions';
   await page.goto(origin + '/bots/smoke/m/locks');
   const locks = modulesTr.locks;
-  const guide = page.locator('summary').filter({ hasText: locks.name });
-  const openGuide = page.locator('details[open]').filter({ has: guide });
+  const guide = guideFor(locks.name);
   await guide.click();
+  await section(tr.help.setup).click();
   await openGuide.getByText(locks.docs.setup[0], { exact: true }).waitFor();
+  await section(tr.help.fieldGuide).click();
   await openGuide.getByText(locks.fields.allowlist.help, { exact: true }).waitFor();
+  await section(tr.help.placeholders).click();
+  await openGuide.getByText('{first_name}', { exact: true }).waitFor();
+  await section(tr.help.troubleshooting).click();
   await openGuide.getByText(locks.docs.troubleshooting[0], { exact: true }).waitFor();
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+  assert.ok(await openGuide.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
+  await openGuide.getByRole('button', { name: tr.actions.close }).click();
   await guide.click();
+  await openGuide.getByText(locks.docs.example, { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
   await page.getByRole('combobox', { name: tr.connections.typeGroup, exact: true }).click();
   await page.getByRole('option', { name: /Reading Club/ }).click();
   const findType = page.getByRole('textbox', { name: locks.picker.search });

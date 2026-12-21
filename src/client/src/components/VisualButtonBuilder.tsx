@@ -422,6 +422,8 @@ export default function VisualButtonBuilder({
         sx={{
           justifyContent: 'space-between',
           alignItems: 'center',
+          flexWrap: 'wrap',
+          rowGap: 1,
           mb: 1.5,
         }}
       >
@@ -444,7 +446,10 @@ export default function VisualButtonBuilder({
         <Tabs
           value={tab}
           onChange={(_, v) => setTab(v)}
+          variant="scrollable"
+          scrollButtons={false}
           sx={{
+            maxWidth: '100%',
             minHeight: 32,
             '& .MuiTab-root': { minHeight: 32, py: 0.5, px: 1.5, fontSize: '0.75rem' },
           }}

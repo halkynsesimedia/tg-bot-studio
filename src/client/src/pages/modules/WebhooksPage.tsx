@@ -35,7 +35,6 @@ import PageHeader from '../../components/PageHeader';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import DataTable, { type Column } from '../../components/DataTable';
 import { useSnackbar } from '../../context/SnackbarContext';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import { ConnectionSelect, NoConnectionsNotice } from '../../components/ConnectionSelect';
 import { useConnections } from '../../context/ConnectionsContext';
 import type { ModuleEntry } from '../../registry/modules';
@@ -115,7 +114,6 @@ function HookSettings({
   const [page, setPage] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { openDocs } = useModuleDocs();
 
   const [outForm, setOutForm] = useState({ url: '', secret: '', events: '' });
   const [inForm, setInForm] = useState({ targetChatId: '', template: 'Event: {payload.event}' });
@@ -270,12 +268,7 @@ function HookSettings({
 
   return (
     <Box>
-      <PageHeader
-        title={module.name}
-        subtitle={module.description}
-        guide={module}
-        onDocs={() => openDocs(module)}
-      />
+      <PageHeader title={module.name} subtitle={module.description} guide={module} />
       <Dialog open={!!issued} aria-labelledby="key-issued" maxWidth="sm">
         <DialogTitle id="key-issued">{t('webhooks.keyOnce')}</DialogTitle>
         <DialogContent>

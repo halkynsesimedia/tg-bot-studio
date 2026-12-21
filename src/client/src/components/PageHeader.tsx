@@ -1,19 +1,15 @@
 import type { ModuleEntry } from '../registry/modules';
 import ModuleGuide from './ModuleGuide';
-import { useTranslation } from 'react-i18next';
 import React from 'react';
-import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutlined';
+import { Box, IconButton, Stack, Typography } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 
 /**
- * Standard page header with title, subtitle, action slot, and the mandatory
- * per-module Documentation & Setup Guide button. Wraps responsively on
- * narrow viewports.
+ * Standard page header with title, subtitle, action slot, and an optional usage guide.
  * @param {object} props - Component props.
  * @param {string} props.title - Page title.
  * @param {string} [props.subtitle] - Muted subtitle line.
- * @param {() => void} [props.onDocs] - Opens the module documentation dialog.
+ * @param {ModuleEntry} [props.guide] - Localized module guide.
  * @param {React.ReactNode} [props.actions] - Additional action elements.
  * @param {() => void} [props.onBack] - Optional back navigation action.
  * @param {React.ReactNode} [props.backIcon] - Back icon override.
@@ -22,7 +18,6 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 export default function PageHeader({
   title,
   subtitle,
-  onDocs,
   guide,
   actions,
   onBack,
@@ -30,13 +25,11 @@ export default function PageHeader({
 }: {
   title: string;
   subtitle?: string;
-  onDocs?: () => void;
   guide?: ModuleEntry;
   actions?: React.ReactNode;
   onBack?: () => void;
   backIcon?: React.ReactNode;
 }): React.ReactElement {
-  const { t } = useTranslation();
   return (
     <>
       <Stack
@@ -79,28 +72,20 @@ export default function PageHeader({
             ) : null}
           </Box>
         </Box>
-        <Stack
-          direction={{ xs: 'row', sm: 'row' }}
-          spacing={1}
-          sx={{
-            alignItems: 'center',
-            flexShrink: 0,
-            flexWrap: 'wrap',
-            gap: 1,
-          }}
-        >
-          {actions}
-          {onDocs ? (
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<HelpOutlineIcon />}
-              onClick={onDocs}
-            >
-              {t('common.help')}
-            </Button>
-          ) : null}
-        </Stack>
+        {actions && (
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{
+              alignItems: 'center',
+              flexShrink: 0,
+              flexWrap: 'wrap',
+              gap: 1,
+            }}
+          >
+            {actions}
+          </Stack>
+        )}
       </Stack>
       {guide && <ModuleGuide key={guide.key} entry={guide} />}
     </>

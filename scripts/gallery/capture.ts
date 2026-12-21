@@ -149,7 +149,6 @@ async function prepare(page: Page, screen: Screen) {
     diagnostics: 'Bot Diagnostics & Health',
     presets: 'Apply Preset',
     simulator: 'Live Bot Simulator',
-    'module-help': 'Help',
     'schedule-editor': 'Schedule post',
     'drip-editor': 'Create message series',
     'menu-editor': 'Add',
@@ -157,6 +156,10 @@ async function prepare(page: Page, screen: Screen) {
     'mini-form': 'Workshop registration',
     'mini-shop': 'Field shop',
   };
+  if (screen.id === 'module-help') {
+    await page.getByRole('button', { name: /^How to use / }).click();
+    await page.getByRole('dialog').getByRole('tabpanel').waitFor();
+  }
   if (buttons[screen.id])
     await page.getByRole('button', { name: buttons[screen.id], exact: true }).first().click();
   if (screen.id === 'clone' || screen.id === 'bot-templates') {

@@ -31,7 +31,6 @@ import { useApi } from '../../hooks/useApi';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import PageHeader from '../../components/PageHeader';
 import { LoadingState } from '../../components/Feedback';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import { formatDateTime } from '../../utils/format';
 import VisualButtonBuilder from '../../components/VisualButtonBuilder';
 import AiTranslateDialog from '../../components/AiTranslateDialog';
@@ -120,7 +119,6 @@ function BroadcastEditor({
   module: ModuleEntry;
 }): React.ReactElement {
   const { t } = useTranslation();
-  const { openDocs } = useModuleDocs();
   const [targetType, setTargetType] = useState('all');
   const [language, setLanguage] = useState('en');
   const [recentDays, setRecentDays] = useState(7);
@@ -458,12 +456,7 @@ function BroadcastEditor({
 
   return (
     <Box>
-      <PageHeader
-        title={module.name}
-        subtitle={module.description}
-        guide={module}
-        onDocs={() => openDocs(module)}
-      />
+      <PageHeader title={module.name} subtitle={module.description} guide={module} />
       {uncertain && (
         <Alert
           severity="warning"
