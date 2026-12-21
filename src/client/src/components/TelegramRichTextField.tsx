@@ -42,6 +42,7 @@ import HtmlIcon from '@mui/icons-material/Html';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
 import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 import { useTranslation } from 'react-i18next';
+import FooterPresetsMenu from './FooterPresetsMenu';
 import {
   insertTelegramImage,
   insertTelegramLink,
@@ -621,6 +622,15 @@ export default function TelegramRichTextField({
     insertVisualHtml('<hr/><p><br/></p>');
   }
 
+  function appendFooterHtml(footerHtml: string): void {
+    const trimmed = footerHtml.trim();
+    if (!trimmed) return;
+    const nextValue = value.trim() ? `${value.trimEnd()}\n\n${trimmed}` : trimmed;
+    pushUndo(value);
+    lastEmittedRef.current = '__force_sync__';
+    onChange(nextValue);
+  }
+
   const filteredSlashCommands = useMemo(() => {
     if (slashQuery === null) return [];
     const q = slashQuery.trim().toLowerCase();
@@ -1003,6 +1013,10 @@ export default function TelegramRichTextField({
               </IconButton>
             </span>
           </Tooltip>
+
+          <Divider orientation="vertical" flexItem sx={{ mx: 0.4 }} />
+
+          <FooterPresetsMenu onInsert={appendFooterHtml} disabled={disabled} />
         </Stack>
 
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>

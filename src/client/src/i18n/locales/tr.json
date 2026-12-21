@@ -1584,6 +1584,23 @@
     "mathBlockLabel": "Ortalanmış blok olarak göster",
     "visualMode": "Görsel",
     "htmlSource": "HTML",
-    "slashHint": "Başlık, tablo, liste, görsel veya formül için / yaz..."
+    "slashHint": "Başlık, tablo, liste, görsel veya formül için / yaz...",
+    "footers": "Footer",
+    "footersTooltip": "Kayıtlı kanal footer / imzasını tek tıkla ekle",
+    "noFootersYet": "Henüz kayıtlı footer yok",
+    "manageFooters": "Footerları yönet...",
+    "manageFootersTitle": "Kayıtlı Footer ve İmzalar",
+    "addFooter": "Yeni footer ekle",
+    "editFooter": "Footer düzenle",
+    "insertNow": "Ekle",
+    "footerNameLabel": "Footer adı",
+    "footerNamePlaceholder": "Örn. Haber Kanalı Footer",
+    "footerContentLabel": "Footer içeriği (Telegram HTML)",
+    "footerContentPlaceholder": "📢 <b>Kanal Adı</b>\n👉 <a href=\"https://t.me/kanal\">Takip Et</a>",
+    "footerSaved": "Footer şablonları kaydedildi",
+    "snippetDivider": "+ Ayraç",
+    "snippetChannel": "+ Kanal Adı",
+    "snippetLink": "+ CTA Linki",
+    "snippetSocials": "+ Sosyal Medya"
   }
 }

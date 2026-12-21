@@ -61,7 +61,7 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
     category: 'Directory & Content',
     description:
       'Schedules future channel posts with inline buttons and branded caption watermarking.',
-    defaultConfig: { watermarkText: '', timezoneOffsetMinutes: 0 },
+    defaultConfig: { watermarkText: '', timezoneOffsetMinutes: 0, footerPresets: [] },
   },
   {
     key: 'youtube-rss',

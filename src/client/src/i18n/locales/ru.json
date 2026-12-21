@@ -1584,6 +1584,23 @@
     "mathBlockLabel": "Показать отдельным блоком",
     "visualMode": "Визуально",
     "htmlSource": "HTML",
-    "slashHint": "Введите / для заголовков, таблиц, списков, изображений или формул..."
+    "slashHint": "Введите / для заголовков, таблиц, списков, изображений или формул...",
+    "footers": "Подпись",
+    "footersTooltip": "Вставить сохранённый футер / подпись канала в один клик",
+    "noFootersYet": "Сохранённых подписей пока нет",
+    "manageFooters": "Управление подписями...",
+    "manageFootersTitle": "Сохранённые футеры и подписи",
+    "addFooter": "Добавить подпись",
+    "editFooter": "Редактировать подпись",
+    "insertNow": "Вставить",
+    "footerNameLabel": "Название подписи",
+    "footerNamePlaceholder": "Напр. Футер новостного канала",
+    "footerContentLabel": "Текст подписи (Telegram HTML)",
+    "footerContentPlaceholder": "📢 <b>Название канала</b>\n👉 <a href=\"https://t.me/channel\">Подписаться</a>",
+    "footerSaved": "Шаблоны подписей сохранены",
+    "snippetDivider": "+ Разделитель",
+    "snippetChannel": "+ Канал",
+    "snippetLink": "+ CTA-ссылка",
+    "snippetSocials": "+ Соцсети"
   }
 }

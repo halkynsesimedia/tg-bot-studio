@@ -1584,6 +1584,23 @@
     "mathBlockLabel": "Display as centered block",
     "visualMode": "Visual",
     "htmlSource": "HTML",
-    "slashHint": "Type / for headings, tables, lists, images, or formulas..."
+    "slashHint": "Type / for headings, tables, lists, images, or formulas...",
+    "footers": "Footer",
+    "footersTooltip": "Insert a saved channel footer / signature",
+    "noFootersYet": "No saved footers yet",
+    "manageFooters": "Manage footers...",
+    "manageFootersTitle": "Saved Footers & Signatures",
+    "addFooter": "Add footer",
+    "editFooter": "Edit footer",
+    "insertNow": "Insert",
+    "footerNameLabel": "Footer name",
+    "footerNamePlaceholder": "e.g. News Channel Footer",
+    "footerContentLabel": "Footer content (Telegram HTML)",
+    "footerContentPlaceholder": "📢 <b>Channel Name</b>\n👉 <a href=\"https://t.me/channel\">Follow us</a>",
+    "footerSaved": "Footer presets saved",
+    "snippetDivider": "+ Divider",
+    "snippetChannel": "+ Channel",
+    "snippetLink": "+ CTA link",
+    "snippetSocials": "+ Social links"
   }
 }
