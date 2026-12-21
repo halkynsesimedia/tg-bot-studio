@@ -1,3 +1,4 @@
+import { ScreenGuide } from '../components/ModuleGuide';
 import { useState } from 'react';
 import {
   Alert,
@@ -56,7 +57,10 @@ export default function ChatWorkspacePage() {
     setActionError('');
     try {
       const { override } = await apiFetch<{ override: Record<string, unknown> }>(path);
-      await apiFetch(path, { method: 'PUT', body: JSON.stringify({ ...override, enabled: true }) });
+      await apiFetch(path, {
+        method: 'PUT',
+        body: JSON.stringify(key === 'locks' ? { enabled: true } : { ...override, enabled: true }),
+      });
       if (!enabledForBot) {
         await apiFetch(`/api/bots/${botId}/modules/${key}`, {
           method: 'PUT',
@@ -90,6 +94,7 @@ export default function ChatWorkspacePage() {
           </Typography>
         </Box>
       </Stack>
+      {!selected && <ScreenGuide topic="chat" name={t('nav.chatOverview')} />}
       {selected?.key === 'achievements' && (
         <AchievementEditor
           key={connection.id}

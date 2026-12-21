@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.11
+
+### Sidebar shortcuts
+
+- All Bots, Overview and Modules stay in the workspace. These three links cannot be unpinned. The other shortcuts start empty.
+- Pin a feature from a sidebar category or a search result, then open it directly from the workspace even when its category is closed. Use the pin again to remove the shortcut.
+- The browser remembers pin order separately for each bot and selected chat. Pinned links work in the mobile drawer and the compact desktop rail.
+- Quick replies and the Mini Apps list remain available from their categories. The registration form has a separate shortcut.
+- No database migration is required from 1.0.10.
+
+### Usage guides and sharing permissions
+
+- Open an inline guide for each of the 41 feature entries, including Mini Apps. Read setup steps, field descriptions and troubleshooting in English, Turkish, German or Russian.
+- Find 46 supported chat locks by label or code, add presets, review selected items and remove them individually or together. Save exceptions one per line.
+- Keep Telegram command penalties for selected locks when editing a group. Removing a lock clears its custom penalty.
+
 ## 1.0.10
 
 ### Group management

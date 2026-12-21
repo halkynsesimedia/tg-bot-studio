@@ -227,6 +227,7 @@ export default function MonetizationPage({
       <PageHeader
         title={t('monetization.title')}
         subtitle={t('monetization.subtitle')}
+        guide={module}
         onDocs={() => openDocs(module)}
       />
       {status && (

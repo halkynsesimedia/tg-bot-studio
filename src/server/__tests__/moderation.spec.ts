@@ -271,3 +271,61 @@ test('allowed domains require exact hosts or subdomains and do not excuse anothe
   expect(deleted()).toEqual([bad, other, mixed, masked]);
   await expect(save({ allowedDomains: ['https://example.org/path'] })).rejects.toThrow();
 });
+
+test('the picker keeps command-only penalties for selected locks and discards removed ones', async () => {
+  const id = String(chat.id);
+  await fixture.db.chatModuleSetting.create({
+    data: {
+      botId,
+      chatId: id,
+      moduleKey: 'locks',
+      configJson: JSON.stringify({
+        lockedTypes: ['gif', 'document'],
+        lockRules: { gif: { action: 'mute' }, document: { action: 'ban' } },
+      }),
+    },
+  });
+  await settings.save(botId, id, 'locks', {
+    lockedTypes: [' GIF ', 'gif', 'url'],
+    allowlist: ['command:/id'],
+    lockWarns: false,
+  });
+  const expected = {
+    lockedTypes: ['gif', 'url'],
+    allowlist: ['command:/id'],
+    lockWarns: false,
+    lockRules: { gif: { action: 'mute' } },
+  };
+  expect((await settings.read(botId, id, 'locks')).override).toEqual(expected);
+  await settings.save(botId, id, 'locks', { enabled: false });
+  expect((await settings.read(botId, id, 'locks')).override).toEqual({
+    ...expected,
+    enabled: false,
+  });
+  for (const invalid of [
+    { lockRules: { url: { action: 'ban' } } },
+    { lockedTypes: 'all' },
+    { allowlist: [3] },
+    { lockWarns: 'false' },
+  ]) {
+    await expect(settings.save(botId, id, 'locks', invalid)).rejects.toThrow();
+  }
+  await settings.save(botId, id, 'locks', { lockedTypes: [] });
+  expect((await settings.read(botId, id, 'locks')).override.lockRules).toEqual({});
+});
+
+test('saved sharing permissions delete selected types, honor exceptions and stop after clearing', async () => {
+  const id = String(chat.id);
+  await settings.save(botId, id, 'locks', {
+    lockedTypes: ['command', 'document'],
+    allowlist: ['command:/id'],
+  });
+  const ok = await send({ text: '/id', entities: [{ type: 'bot_command', offset: 0, length: 3 }] });
+  const blocked = await send({ text: '/other' });
+  const pdf = { document: { file_id: 'pdf', file_unique_id: 'file', file_name: 'report.pdf' } };
+  const doc = await send(pdf);
+  await settings.save(botId, id, 'locks', { lockedTypes: [] });
+  const allowed = await send(pdf);
+  expect(deleted()).toEqual([blocked, doc]);
+  expect(passed).toEqual([ok, allowed]);
+});

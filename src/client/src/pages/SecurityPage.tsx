@@ -1,3 +1,4 @@
+import { ScreenGuide } from '../components/ModuleGuide';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -141,6 +142,7 @@ export default function SecurityPage(): React.ReactElement {
     <Box>
       <PageHeader title={t('nav.security')} />
 
+      <ScreenGuide topic="security" name={t('nav.security')} />
       {status && (
         <Alert severity="success" sx={{ mb: 2 }}>
           {status}

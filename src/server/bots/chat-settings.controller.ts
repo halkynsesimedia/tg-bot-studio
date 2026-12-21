@@ -132,6 +132,37 @@ export class ChatSettingsController {
     this.assertChatScoped(moduleKey);
     this.assertNumericChatId(chatId);
     this.assertOverrideFields(moduleKey, body ?? {});
+    if (moduleKey === 'locks') {
+      if (body?.lockWarns !== undefined && typeof body.lockWarns !== 'boolean')
+        throw new BadRequestException('Invalid lock warning setting');
+      for (const field of ['lockedTypes', 'allowlist']) {
+        const list = body?.[field];
+        if (list === undefined) continue;
+        if (!Array.isArray(list) || list.some((item) => typeof item !== 'string'))
+          throw new BadRequestException('Expected a list of strings for ' + field);
+        body = {
+          ...body,
+          [field]: [
+            ...new Set(list.map((item: string) => item.trim().toLowerCase()).filter(Boolean)),
+          ],
+        };
+      }
+      const previous = await this.chatSettings.getOverride(botId, chatId, moduleKey);
+      if (previous && typeof body?.enabled === 'boolean' && Object.keys(body).length === 1) {
+        body = { ...previous, enabled: body.enabled };
+      }
+      // Only Telegram commands can set penalties. Removing a lock also removes its penalty.
+      if (previous?.lockRules && typeof previous.lockRules === 'object') {
+        const selected = body?.lockedTypes;
+        const rules = Object.entries(previous.lockRules);
+        body = {
+          ...body,
+          lockRules: Object.fromEntries(
+            rules.filter(([key]) => !Array.isArray(selected) || selected.includes(key)),
+          ),
+        };
+      }
+    }
     if (moduleKey === 'night-mode') {
       const config = { ...nightDefaults, ...body };
       if (!validSchedule(config))

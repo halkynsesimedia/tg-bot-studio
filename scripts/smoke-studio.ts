@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { strict as assert } from 'node:assert';
 import en from '../src/client/src/i18n/locales/en.json';
+import modulesEn from '../src/client/src/i18n/locales/modules.en.json';
 import modulesTr from '../src/client/src/i18n/locales/modules.tr.json';
 import tr from '../src/client/src/i18n/locales/tr.json';
 
@@ -54,7 +55,7 @@ try {
   try {
     sql.exec(`INSERT INTO bots(id,name,token,is_active) VALUES ('smoke','Smoke Studio','fixture-offline',0);
     INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('smoke',-10042,'Reading Club','supergroup');
-    INSERT INTO bot_modules(bot_id,module_key,is_enabled,config_json) VALUES ('smoke','webhooks',1,'{}'),('smoke','broadcast',1,'{}'),('smoke','moderation',1,'{}'),('smoke','scheduler',1,'{}'),('smoke','night-mode',1,'{}');
+    INSERT INTO bot_modules(bot_id,module_key,is_enabled,config_json) VALUES ('smoke','webhooks',1,'{}'),('smoke','broadcast',1,'{}'),('smoke','moderation',1,'{}'),('smoke','scheduler',1,'{}'),('smoke','night-mode',1,'{}'),('smoke','locks',1,'{}');
     INSERT INTO mini_apps(id,bot_id,name,slug,title,template_type,config_json) VALUES
       ('help','smoke','Help QA','help','Support QA','support','{}'),
       ('store','smoke','Store QA','store','Store QA','ecommerce','{"products":[{"id":"sku","title":"QA book","price":7}]}'),
@@ -340,6 +341,55 @@ try {
   }
   await card.click();
   await page.waitForURL(origin + '/bots/smoke');
+  phase = 'workspace fixed links and pin controls';
+  await page.setViewportSize({ width: 1280, height: 844 });
+  const sidebar = page.getByRole('navigation', { name: en.nav.primary, exact: true });
+  const shortcuts = sidebar.getByRole('list', { name: en.nav.studio, exact: true });
+  const linksInWorkspace = () =>
+    shortcuts.getByRole('link').evaluateAll((items) => items.map((el) => el.getAttribute('href')));
+  const permanent = ['/', '/bots/smoke', '/bots/smoke/modules'];
+  await shortcuts.locator('a[href="/bots/smoke/modules"]').waitFor();
+  assert.deepEqual(await linksInWorkspace(), permanent);
+  assert.equal(await shortcuts.getByRole('button').count(), 0);
+  const group = sidebar.getByRole('button', { name: /messages and replies/i });
+  await group.click();
+  const messages = sidebar.getByRole('list', { name: en.features.groups.messages, exact: true });
+  const broadcastName = modulesEn.broadcast.name;
+  const pin = (name: string) => en.nav.pin.replace('{{name}}', name);
+  const unpin = (name: string) => en.nav.unpin.replace('{{name}}', name);
+  const broadcastButton = messages.getByRole('button', { name: pin(broadcastName), exact: true });
+  await broadcastButton.focus();
+  await broadcastButton.press('Enter');
+  const broadcastRoute = '/bots/smoke/m/broadcast';
+  const schedulerRoute = '/bots/smoke/m/scheduler';
+  await shortcuts.locator('a[href="' + broadcastRoute + '"]').waitFor();
+  assert.equal(page.url(), origin + '/bots/smoke');
+  assert.equal(
+    await messages.getByRole('button', { name: unpin(broadcastName) }).getAttribute('aria-pressed'),
+    'true',
+  );
+  await group.click();
+  assert.deepEqual(await linksInWorkspace(), [...permanent, broadcastRoute]);
+  const search = sidebar.getByRole('textbox', { name: en.nav.searchModules });
+  await search.fill('scheduler');
+  await sidebar.getByRole('button', { name: pin(modulesEn.scheduler.name), exact: true }).click();
+  assert.equal(await search.inputValue(), 'scheduler');
+  await search.press('Escape');
+  await shortcuts.locator('a[href="' + schedulerRoute + '"]').waitFor();
+  assert.deepEqual(await linksInWorkspace(), [...permanent, broadcastRoute, schedulerRoute]);
+  await page.reload();
+  await shortcuts.locator('a[href="' + schedulerRoute + '"]').waitFor();
+  assert.deepEqual(await linksInWorkspace(), [...permanent, broadcastRoute, schedulerRoute]);
+  await sidebar.getByRole('button', { name: en.nav.collapseSidebar, exact: true }).click();
+  await sidebar.getByRole('button', { name: en.nav.expandSidebar, exact: true }).last().waitFor();
+  assert.equal(await shortcuts.getByRole('button').count(), 0);
+  await shortcuts.getByRole('link', { name: modulesEn.scheduler.name, exact: true }).click();
+  await page.waitForURL(origin + schedulerRoute);
+  await sidebar.getByRole('button', { name: en.nav.expandSidebar, exact: true }).last().click();
+  await shortcuts.getByRole('button', { name: unpin(broadcastName), exact: true }).click();
+  assert.deepEqual(await linksInWorkspace(), [...permanent, schedulerRoute]);
+  assert.equal(page.url(), origin + schedulerRoute);
+
   phase = 'mobile translations';
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => localStorage.setItem('studio_language', 'tr'));
@@ -348,6 +398,31 @@ try {
   assert.equal(await page.locator('html').getAttribute('lang'), 'tr');
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2))
     throw new Error('Mobile overflow');
+  phase = 'mobile workspace pins';
+  await page.getByRole('button', { name: tr.nav.openMenu }).click();
+  const drawer = page.getByRole('navigation', { name: tr.nav.primary, exact: true });
+  const mobilePins = drawer.getByRole('list', { name: tr.nav.studio, exact: true });
+  const removeSchedule = tr.nav.unpin.replace('{{name}}', modulesTr.scheduler.name);
+  await mobilePins.getByRole('button', { name: removeSchedule, exact: true }).click();
+  assert.equal(await mobilePins.getByRole('link').count(), 3);
+  assert.equal(await mobilePins.getByRole('button').count(), 0);
+  const mobileSearch = drawer.getByRole('textbox', { name: tr.nav.searchModules });
+  await mobileSearch.fill('gece');
+  await drawer
+    .getByRole('button', {
+      name: tr.nav.pin.replace('{{name}}', modulesTr['night-mode'].name),
+      exact: true,
+    })
+    .click();
+  await drawer.getByRole('button', { name: tr.nav.clearSearch }).click();
+  const nightLink = mobilePins.locator('a[href="/bots/smoke/m/night-mode"]');
+  await nightLink.click();
+  await page.waitForURL(origin + '/bots/smoke/m/night-mode');
+  await mobilePins.waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await nightLink.waitFor();
+  assert.equal(await mobilePins.getByRole('link').count(), 4);
+  await page.setViewportSize({ width: 390, height: 844 });
   phase = 'mobile chat approval';
   await page.goto(origin + '/bots/smoke/m/connections', { waitUntil: 'domcontentloaded' });
   const autoApprove = page.getByLabel(tr.connections.autoApprove);
@@ -371,13 +446,15 @@ try {
   await page.goto(origin + '/bots/smoke/m/moderation');
   await page.getByRole('combobox', { name: tr.connections.typeGroup, exact: true }).click();
   await page.getByRole('option', { name: /Reading Club/ }).click();
-  const words = page.getByLabel(modulesTr.moderation.fields.blockedWords.label);
+  const words = page.getByLabel(modulesTr.moderation.fields.blockedWords.label, { exact: true });
   await words.pressSequentially('free crypto');
   await words.press('Enter');
   await words.pressSequentially('/sale/i');
   const links = page.getByRole('switch', { name: modulesTr.moderation.fields.blockLinks.label });
   await links.click();
-  const domains = page.getByLabel(modulesTr.moderation.fields.allowedDomains.label);
+  const domains = page.getByLabel(modulesTr.moderation.fields.allowedDomains.label, {
+    exact: true,
+  });
   await domains.fill('example.org');
   const forwards = page.getByRole('switch', {
     name: modulesTr.moderation.fields.deleteForwardedFiles.label,
@@ -425,6 +502,92 @@ try {
   assert.equal(await start.inputValue(), '23:30');
   assert.equal(await end.inputValue(), '06:45');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+  phase = 'chat-specific pins';
+  const connected = (await (await ctx.request.get(origin + root + '/connections')).json()).data;
+  const club = connected.find((row: { title: string }) => row.title === 'Reading Club');
+  const chatPath = '/bots/smoke/chats/' + club.id;
+  await page.goto(origin + chatPath);
+  await page.getByRole('button', { name: tr.nav.openMenu }).click();
+  const chatPin = drawer.getByRole('button', {
+    name: tr.nav.pin.replace('{{name}}', modulesTr['night-mode'].name),
+    exact: true,
+  });
+  await chatPin.waitFor();
+  assert.equal(await mobilePins.getByRole('link').count(), 3);
+  await chatPin.click();
+  await mobilePins.locator('a[href="' + chatPath + '/night-mode"]').click();
+  await page.waitForURL(origin + chatPath + '/night-mode');
+  await page.reload();
+  await page.getByRole('button', { name: tr.nav.openMenu }).click();
+  await mobilePins.locator('a[href="' + chatPath + '/night-mode"]').waitFor();
+  assert.equal(await nightLink.count(), 0);
+  phase = 'embedded settings keep a single guide';
+  await page.goto(origin + '/bots/smoke/m/reactions');
+  await page.getByRole('heading', { name: tr.engagement.reactionSummary }).waitFor();
+  const reactionGuide = page.locator('summary').filter({ hasText: modulesTr.reactions.name });
+  await reactionGuide.click();
+  await page
+    .locator('details[open]')
+    .getByText(modulesTr.reactions.fields.pointsPerReaction.help, { exact: true })
+    .waitFor();
+  assert.equal(await reactionGuide.count(), 1);
+  phase = 'mobile guide and sharing permissions';
+  await page.goto(origin + '/bots/smoke/m/locks');
+  const locks = modulesTr.locks;
+  const guide = page.locator('summary').filter({ hasText: locks.name });
+  const openGuide = page.locator('details[open]').filter({ has: guide });
+  await guide.click();
+  await openGuide.getByText(locks.docs.setup[0], { exact: true }).waitFor();
+  await openGuide.getByText(locks.fields.allowlist.help, { exact: true }).waitFor();
+  await openGuide.getByText(locks.docs.troubleshooting[0], { exact: true }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+  await guide.click();
+  await page.getByRole('combobox', { name: tr.connections.typeGroup, exact: true }).click();
+  await page.getByRole('option', { name: /Reading Club/ }).click();
+  const findType = page.getByRole('textbox', { name: locks.picker.search });
+  const pdf = page.getByRole('checkbox', { name: locks.types.document, exact: true });
+  const urlLock = page.getByRole('checkbox', { name: locks.types.url, exact: true });
+  await findType.fill('pdf');
+  assert.equal(await page.getByRole('checkbox').count(), 1);
+  await pdf.check();
+  await page.getByText(locks.picker.files).waitFor();
+  await findType.fill('missing-key');
+  await page.getByText(locks.picker.empty).waitFor();
+  await page.getByRole('button', { name: locks.picker.links }).click();
+  await findType.clear();
+  assert.equal(await page.getByRole('checkbox').count(), Object.keys(locks.types).length);
+  assert.ok(await urlLock.isChecked());
+  assert.ok(await pdf.isChecked());
+  const allow = page.getByRole('textbox', { name: locks.fields.allowlist.label });
+  await allow.fill('command:/id\nstickerpack:Pack');
+  async function saveLocks() {
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith('/chat-settings/-10042/locks') && r.request().method() === 'PUT',
+    );
+    await page
+      .getByRole('button', { name: tr.ux.saveGroup.replace('{{name}}', 'Reading Club') })
+      .click();
+    assert.ok((await saved).ok());
+  }
+  await saveLocks();
+  await page.goto(origin + chatPath + '/locks');
+  await guide.waitFor();
+  assert.ok(await pdf.isChecked());
+  assert.ok(await urlLock.isChecked());
+  assert.equal(await allow.inputValue(), 'command:/id\nstickerpack:pack');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+  const allTypes = page.getByRole('checkbox', { name: locks.types.all, exact: true });
+  await allTypes.check();
+  await page.getByText(locks.picker.all, { exact: true }).waitFor();
+  await allTypes.uncheck();
+  await pdf.uncheck();
+  assert.ok(await urlLock.isChecked());
+  await page.getByRole('button', { name: locks.picker.clear }).click();
+  await saveLocks();
+  await page.reload();
+  assert.equal(await urlLock.isChecked(), false);
+  assert.equal(await pdf.isChecked(), false);
+  assert.equal(await allow.inputValue(), 'command:/id\nstickerpack:pack');
   phase = 'mobile group and channel scheduling';
   const seed = new Database(dbPath);
   try {
@@ -449,7 +612,9 @@ try {
     .getByText(/Kanal · Club News · -10093/)
     .first()
     .waitFor();
-  await dialog.getByLabel(modulesTr.scheduler.fields.messageText.label).fill('Merhaba');
+  await dialog
+    .getByLabel(modulesTr.scheduler.fields.messageText.label, { exact: true })
+    .fill('Merhaba');
   await dialog.getByText(tr.common.plus1h, { exact: true }).click();
   const scheduled = page.waitForResponse(
     (r) => r.url().endsWith('/scheduler/posts') && r.request().method() === 'POST',
@@ -469,7 +634,9 @@ try {
   phase = 'channel-only scheduling after reload';
   await page.getByRole('option', { name: /Kanal · Club News/ }).click();
   await page.keyboard.press('Escape');
-  await dialog.getByLabel(modulesTr.scheduler.fields.messageText.label).fill('Yalnızca kanal');
+  await dialog
+    .getByLabel(modulesTr.scheduler.fields.messageText.label, { exact: true })
+    .fill('Yalnızca kanal');
   await dialog.getByText(tr.common.plus24h, { exact: true }).click();
   const channelOnly = page.waitForResponse(
     (r) => r.url().endsWith('/scheduler/posts') && r.request().method() === 'POST',
@@ -495,7 +662,7 @@ try {
   assert.ok(bytes.length > 1000 && !bytes.includes(Buffer.from('SQLite format 3')));
   assert.equal(issues.length, 0, issues.join(', '));
   console.log(
-    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, responsive bot cards, Turkish mobile layout, chat approval, moderation settings, night mode, mixed and channel-only scheduling and encrypted download.',
+    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, responsive bot cards, fixed workspace links, keyboard, search, compact rail, mobile and chat pins, Turkish mobile layout, chat approval, moderation settings, usage guides, lock presets and saved exceptions, night mode, mixed and channel-only scheduling and encrypted download.',
   );
 } catch (error) {
   // Never echo generated keys, API bodies or DOM text.

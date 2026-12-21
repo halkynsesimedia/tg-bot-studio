@@ -244,6 +244,7 @@ export default function SupportPage({
       <PageHeader
         title={module.name}
         subtitle={module.description}
+        guide={module}
         onDocs={() => openDocs(module)}
       />
       {(error || escalationsError) && (

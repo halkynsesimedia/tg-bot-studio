@@ -51,6 +51,8 @@
     "selectBotHint": "Pick a bot to manage",
     "noBots": "No bots registered",
     "allBots": "View all bots",
+    "pin": "Pin {{name}} to workspace",
+    "unpin": "Unpin {{name}} from workspace",
     "workspace": "Workspace",
     "categories": {
       "directory": "Directory & Content",
@@ -256,7 +258,31 @@
     "placeholders": "Variables & Placeholders",
     "troubleshooting": "Troubleshooting & Rate Limits",
     "escHint": "to close",
-    "placeholdersHint": "Click any variable card to copy it. Placeholders work in every messaging field of this module."
+    "placeholdersHint": "Click any variable card to copy it. Placeholders work in every messaging field of this module.",
+    "howTo": "How to use {{name}}",
+    "fieldGuide": "What goes in each field?",
+    "screens": {
+      "bots": [
+        "Compare status and daily messages on the cards. Select a bot name to manage it.",
+        "Choose Add Bot, validate the token from BotFather and save. Keep the token private."
+      ],
+      "dashboard": [
+        "Check the bot name and status, then enable a feature from Modules. Approve the chat connection for group tasks.",
+        "Use the pin beside a feature or search result. Select it again to remove the shortcut. Pins are local to this browser, bot and chat."
+      ],
+      "features": [
+        "Search for a task. Clear category and status filters if there are no results.",
+        "Open the feature, follow its guide and save. Pick a target for group settings. Pinning alone does not activate a module."
+      ],
+      "chat": [
+        "Check the chat name, then choose and enable a module from the add list. Only compatible features appear.",
+        "Open the module and save for the named chat. For a missing chat, check connection approval and Telegram permissions."
+      ],
+      "security": [
+        "Review device, browser and last activity. Revoke unfamiliar sessions. Revoking others keeps the current one.",
+        "To rotate access, enter the current and new admin keys. Store the new key securely. Review timestamps and activity in the event log."
+      ]
+    }
   },
   "crud": {
     "moveUp": "Move up",

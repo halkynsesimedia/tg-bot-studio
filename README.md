@@ -20,6 +20,18 @@ A self-hosted web application for managing multiple Telegram bots and Telegram M
 | Mini Apps | React + Vite shell with the official Telegram WebApp SDK                |
 | Runtime   | Bun (`oven/bun:1.5.0` on Debian in Docker)                                     |
 
+## Workspace shortcuts
+
+All Bots, Overview and Modules stay in the sidebar workspace. To add a shortcut, select the pin beside a feature in its category or in search results. Select the filled pin to remove it. Pins are kept in this browser for the current bot or selected chat. The compact sidebar shows pinned icons. Expand it to edit pins.
+
+## In-app guides and chat locks
+
+Expand the usage guide on a feature page to see setup instructions, field examples and troubleshooting. Group editors also show the guide when opened from a chat.
+
+Open Chat Locks, select an approved group and choose one or more content types. Search for a label or a code such as `document`. Presets add to your selection. Leave the allowlist blank unless you need exceptions. Each line, such as `command:/id`, exempts the entire matching message from these locks. Save for the group. The bot needs permission to delete messages.
+
+The document lock also affects direct PDF uploads. To remove only files forwarded from other groups, use the forwarded-file filter in Moderation instead. Removing a lock also clears its custom Telegram penalty when you save.
+
 ## Quick Start (Local Development)
 
 ```bash

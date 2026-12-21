@@ -6,6 +6,7 @@
  */
 import React from 'react';
 import NightsStayIcon from '@mui/icons-material/NightsStay';
+import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import TuneIcon from '@mui/icons-material/Tune';
 import CableIcon from '@mui/icons-material/Cable';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
@@ -43,6 +44,8 @@ import FindInPageIcon from '@mui/icons-material/FindInPage';
 
 /** Module keys mapped to their icon components. */
 const MODULE_ICON_COMPONENTS: Record<string, React.ElementType> = {
+  'quick-reply': ForumIcon,
+  'mini-app-list': PhoneIphoneIcon,
   connections: CableIcon,
   'start-menu': MenuBookIcon,
   scheduler: ScheduleIcon,

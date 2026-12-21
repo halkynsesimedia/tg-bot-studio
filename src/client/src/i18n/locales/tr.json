@@ -51,6 +51,8 @@
     "selectBotHint": "Yönetmek için bir bot seçin",
     "noBots": "Kayıtlı bot yok",
     "allBots": "Tüm botları gör",
+    "pin": "{{name}} öğesini çalışma alanına sabitle",
+    "unpin": "{{name}} öğesini çalışma alanından kaldır",
     "workspace": "Çalışma Alanı",
     "categories": {
       "directory": "Dizin & İçerik",
@@ -256,7 +258,31 @@
     "placeholders": "Değişkenler & Yer Tutucular",
     "troubleshooting": "Sorun Giderme & Hız Limitleri",
     "escHint": "kapatmak için",
-    "placeholdersHint": "Kopyalamak için bir değişken kartına tıklayın. Yer tutucular bu modülün tüm mesaj alanlarında çalışır."
+    "placeholdersHint": "Kopyalamak için bir değişken kartına tıklayın. Yer tutucular bu modülün tüm mesaj alanlarında çalışır.",
+    "howTo": "Kullanım rehberi · {{name}}",
+    "fieldGuide": "Alanlara ne yazılır?",
+    "screens": {
+      "bots": [
+        "Bot kartlarında durumu ve son 24 saatteki mesaj sayısını karşılaştır. Bot adına basarak yönetimi aç.",
+        "Yeni bot için Bot ekle’yi seç, BotFather’dan aldığın anahtarı doğrula ve kaydet. Anahtarı kimseyle paylaşma."
+      ],
+      "dashboard": [
+        "Önce bot adını ve durumunu kontrol et. Tüm özellikler’den ihtiyacın olan modülü aç. Grup işlemleri için sohbet bağlantısını onayla.",
+        "Yan menüde kategori veya arama sonucundaki raptiyeye bas. Tekrar basarsan kısayol kalkar. Seçim bu tarayıcıda bot ve sohbet için ayrı tutulur."
+      ],
+      "features": [
+        "Aramaya yapmak istediğin işi yaz. Sonuç çıkmazsa kategori ve durum filtrelerini temizle.",
+        "Modülü aç, kullanım rehberindeki adımları izle ve ayarları kaydet. Gruba özel özellikler için hedefi de seç. Sabitlemek tek başına modülü etkinleştirmez."
+      ],
+      "chat": [
+        "Sohbet adını kontrol et. Özellik eklemek için listeden bir modül seç ve etkinleştir. Yalnız bu sohbete uygun özellikler görünür.",
+        "Modülü açıp grup adına ait kaydet düğmesine bas. Bir sohbet eksikse önce bağlantılardan onayla ve botun Telegram yetkilerini denetle."
+      ],
+      "security": [
+        "Cihazı, tarayıcıyı ve son etkinliği karşılaştır. Tanımadığın oturumu sonlandır. Diğer oturumları kapat seçeneği mevcut oturumu korur.",
+        "Anahtarı değiştirmek için mevcut ve yeni yönetici anahtarını gir. Yeni anahtarı güvenli bir yerde sakla. Olay geçmişinde zamanı ve cihaz bilgilerini kontrol et."
+      ]
+    }
   },
   "crud": {
     "moveUp": "Yukarı taşı",

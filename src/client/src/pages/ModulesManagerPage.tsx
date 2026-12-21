@@ -1,3 +1,4 @@
+import { ScreenGuide } from '../components/ModuleGuide';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams, useNavigationType } from 'react-router-dom';
 import {
@@ -417,6 +418,7 @@ export default function ModulesManagerPage(): React.ReactElement {
   return (
     <Box>
       <PageHeader title={t('modules.managerTitle')} subtitle={subtitle} />
+      <ScreenGuide topic="features" name={t('modules.managerTitle')} />
       {error && (
         <Alert
           severity="error"

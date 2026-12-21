@@ -34,8 +34,7 @@ export function localizeModuleEntry(entry: ModuleEntry, t: TFunction): ModuleEnt
     return {
       ...field,
       label: t(`${fieldBase}.label`, { defaultValue: field.label }),
-      help:
-        field.help === undefined ? undefined : t(`${fieldBase}.help`, { defaultValue: field.help }),
+      help: t(`${fieldBase}.help`, { defaultValue: field.help ?? '' }),
     };
   };
   return {

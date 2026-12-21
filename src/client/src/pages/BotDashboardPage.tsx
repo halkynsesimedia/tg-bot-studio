@@ -1,3 +1,4 @@
+import { ScreenGuide } from '../components/ModuleGuide';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -460,6 +461,7 @@ export default function BotDashboardPage(): React.ReactElement {
         </Typography>
       </Stack>
 
+      <ScreenGuide topic="dashboard" name={t('nav.botDashboard')} />
       {/* Unified Security Alerts */}
       {securityAlerts.length > 0 && (
         <Stack spacing={1} sx={{ mb: 3 }}>

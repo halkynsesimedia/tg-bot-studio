@@ -14,6 +14,7 @@ import modulesEn from '../locales/modules.en.json';
 import modulesTr from '../locales/modules.tr.json';
 import modulesDe from '../locales/modules.de.json';
 import modulesRu from '../locales/modules.ru.json';
+import { lockKeys } from '../../registry/locks';
 import { MODULES, MINI_APPS_DOCS_ENTRY, PLACEHOLDERS } from '../../registry/modules';
 
 type Json = Record<string, unknown>;
@@ -125,7 +126,7 @@ describe('registry content coverage', () => {
     ];
     for (const field of [...(entry.configFields ?? []), ...(entry.crud?.formFields ?? [])]) {
       keys.push(`${base}.fields.${field.key}.label`);
-      if (field.help !== undefined) keys.push(`${base}.fields.${field.key}.help`);
+      keys.push(`${base}.fields.${field.key}.help`);
     }
     for (const column of entry.crud?.columns ?? []) {
       keys.push(`${base}.columns.${column.key}`);
@@ -136,15 +137,48 @@ describe('registry content coverage', () => {
   for (const [code, catalogs] of Object.entries(LANGUAGES)) {
     const tree = { modules: catalogs.modules } as Json;
 
+    it(`gives steps for each workspace guide in ${code}`, () => {
+      for (const screen of ['bots', 'dashboard', 'features', 'chat', 'security']) {
+        const steps = getPath(catalogs.shell, 'help.screens.' + screen);
+        expect(
+          Array.isArray(steps) &&
+            steps.length >= 2 &&
+            steps.every((step) => typeof step === 'string' && step.trim()),
+        ).toBe(true);
+      }
+    });
+
     it(`covers every registry string in ${code}`, () => {
       const missing: string[] = [];
       for (const entry of entries) {
         for (const key of requiredKeys(entry)) {
           const value = getPath(tree, key);
-          if (value === undefined) missing.push(key);
+          if (
+            value === undefined ||
+            (key.endsWith('.help') && (typeof value !== 'string' || !value.trim()))
+          )
+            missing.push(key);
         }
       }
       expect(missing).toEqual([]);
+    });
+
+    it(`labels every lock and preset in ${code}`, () => {
+      const types = getPath(tree, 'modules.locks.types') as Record<string, string>;
+      expect(Object.keys(types).sort()).toEqual([...lockKeys].sort());
+      expect(new Set(Object.values(types).map((name) => name.trim())).size).toBe(lockKeys.length);
+      for (const key of [
+        'links',
+        'forwards',
+        'fun',
+        'files',
+        'search',
+        'empty',
+        'clear',
+        'selected',
+        'all',
+      ])
+        expect(getPath(tree, 'modules.locks.picker.' + key)).toBeTruthy();
     });
 
     it(`keeps docs arrays complete in ${code}`, () => {
@@ -152,6 +186,7 @@ describe('registry content coverage', () => {
         for (const section of ['overview', 'setup', 'troubleshooting'] as const) {
           const localized = getPath(tree, `modules.${entry.key}.docs.${section}`);
           expect(Array.isArray(localized)).toBe(true);
+          expect((localized as string[]).some((line) => line.trim().length > 0)).toBe(true);
           expect((localized as string[]).length).toBe(entry.docs[section].length);
         }
       }

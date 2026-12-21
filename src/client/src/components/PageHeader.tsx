@@ -1,3 +1,5 @@
+import type { ModuleEntry } from '../registry/modules';
+import ModuleGuide from './ModuleGuide';
 import { useTranslation } from 'react-i18next';
 import React from 'react';
 import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
@@ -21,6 +23,7 @@ export default function PageHeader({
   title,
   subtitle,
   onDocs,
+  guide,
   actions,
   onBack,
   backIcon,
@@ -28,69 +31,78 @@ export default function PageHeader({
   title: string;
   subtitle?: string;
   onDocs?: () => void;
+  guide?: ModuleEntry;
   actions?: React.ReactNode;
   onBack?: () => void;
   backIcon?: React.ReactNode;
 }): React.ReactElement {
   const { t } = useTranslation();
   return (
-    <Stack
-      direction={{ xs: 'column', sm: 'row' }}
-      spacing={1.5}
-      sx={{
-        alignItems: { xs: 'stretch', sm: 'flex-start' },
-        justifyContent: 'space-between',
-        mb: 3,
-        gap: 2,
-      }}
-    >
-      <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
-        {onBack ? (
-          <IconButton size="small" onClick={onBack} aria-label="back" sx={{ mt: 0.25 }}>
-            {backIcon ?? <ArrowBackIcon fontSize="small" />}
-          </IconButton>
-        ) : null}
-        <Box sx={{ minWidth: 0 }}>
-          <Typography
-            variant="h5"
-            component="h1"
-            sx={{
-              fontWeight: 700,
-              letterSpacing: '-0.01em',
-            }}
-          >
-            {title}
-          </Typography>
-          {subtitle ? (
-            <Typography
-              variant="body2"
-              sx={{
-                color: 'text.secondary',
-                mt: 0.5,
-              }}
-            >
-              {subtitle}
-            </Typography>
-          ) : null}
-        </Box>
-      </Box>
+    <>
       <Stack
-        direction={{ xs: 'row', sm: 'row' }}
-        spacing={1}
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1.5}
         sx={{
-          alignItems: 'center',
-          flexShrink: 0,
-          flexWrap: 'wrap',
-          gap: 1,
+          alignItems: { xs: 'stretch', sm: 'flex-start' },
+          justifyContent: 'space-between',
+          mb: 3,
+          gap: 2,
         }}
       >
-        {actions}
-        {onDocs ? (
-          <Button size="small" variant="outlined" startIcon={<HelpOutlineIcon />} onClick={onDocs}>
-            {t('common.help')}
-          </Button>
-        ) : null}
+        <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
+          {onBack ? (
+            <IconButton size="small" onClick={onBack} aria-label="back" sx={{ mt: 0.25 }}>
+              {backIcon ?? <ArrowBackIcon fontSize="small" />}
+            </IconButton>
+          ) : null}
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              variant="h5"
+              component="h1"
+              sx={{
+                fontWeight: 700,
+                letterSpacing: '-0.01em',
+              }}
+            >
+              {title}
+            </Typography>
+            {subtitle ? (
+              <Typography
+                variant="body2"
+                sx={{
+                  color: 'text.secondary',
+                  mt: 0.5,
+                }}
+              >
+                {subtitle}
+              </Typography>
+            ) : null}
+          </Box>
+        </Box>
+        <Stack
+          direction={{ xs: 'row', sm: 'row' }}
+          spacing={1}
+          sx={{
+            alignItems: 'center',
+            flexShrink: 0,
+            flexWrap: 'wrap',
+            gap: 1,
+          }}
+        >
+          {actions}
+          {onDocs ? (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<HelpOutlineIcon />}
+              onClick={onDocs}
+            >
+              {t('common.help')}
+            </Button>
+          ) : null}
+        </Stack>
       </Stack>
-    </Stack>
+      {guide && <ModuleGuide key={guide.key} entry={guide} />}
+    </>
   );
 }

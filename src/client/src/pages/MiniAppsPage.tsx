@@ -237,6 +237,7 @@ function MiniAppsEditor({ botId }: { botId: string }) {
       <PageHeader
         title={t('nav.miniApps')}
         subtitle={t('miniApps.subtitle')}
+        guide={miniAppsDocsEntry}
         onDocs={() => openDocs(miniAppsDocsEntry)}
         actions={
           <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>

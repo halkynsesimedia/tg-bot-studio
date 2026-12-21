@@ -68,27 +68,32 @@
         "help": "Users can re-open the menu anytime with /menu"
       },
       "trackClicks": {
-        "label": "Track clicks via redirect"
+        "label": "Track clicks via redirect",
+        "help": "Count clicks on menu links."
       },
       "publicBaseUrl": {
         "label": "Public base URL",
         "help": "Required for click tracking, e.g. https://studio.example.com"
       },
       "title": {
-        "label": "Title"
+        "label": "Title",
+        "help": "Use a short button name like Study notes."
       },
       "type": {
         "label": "Type",
         "help": "folder = chat folder (t.me/addlist/...) share link"
       },
       "url": {
-        "label": "URL"
+        "label": "URL",
+        "help": "Enter a full destination like https://example.org."
       },
       "description": {
-        "label": "Description"
+        "label": "Description",
+        "help": "Describe the destination in one sentence."
       },
       "orderIndex": {
-        "label": "Order"
+        "label": "Order",
+        "help": "Lower numbers appear first."
       }
     },
     "columns": {
@@ -137,17 +142,20 @@
         "help": "Every selected chat receives its own scheduled post; manage the list in Chat Connections"
       },
       "messageText": {
-        "label": "Message text"
+        "label": "Message text",
+        "help": "Write the post for all targets. Check the caption if attaching media."
       },
       "mediaUrl": {
-        "label": "Attachment"
+        "label": "Attachment",
+        "help": "Attach a photo or video. Leave empty for text only."
       },
       "buttons": {
         "label": "Buttons (JSON array)",
         "help": "[{\"text\":\"Open\",\"url\":\"https://...\"}]"
       },
       "scheduledAt": {
-        "label": "Dispatch at (UTC ISO)"
+        "label": "Dispatch at (UTC ISO)",
+        "help": "Choose a future time on this device’s clock. Review targets before saving."
       }
     },
     "columns": {
@@ -187,10 +195,12 @@
         "help": "Forum-enabled admin group; manage the list in Chat Connections"
       },
       "welcomeText": {
-        "label": "Auto-reply text"
+        "label": "Auto-reply text",
+        "help": "Tell people what to send, such as an order number."
       },
       "autoReplyThrottleMinutes": {
-        "label": "Auto-reply throttle (minutes)"
+        "label": "Auto-reply throttle (minutes)",
+        "help": "Minutes to wait before replying automatically to the same person again."
       }
     },
     "searchTerms": "Support Desk (Livegram)"
@@ -222,7 +232,8 @@
         "help": "Leave empty to answer every connection"
       },
       "autoReplyText": {
-        "label": "Auto-reply text"
+        "label": "Auto-reply text",
+        "help": "Write the business reply, for example opening hours."
       }
     },
     "searchTerms": "Business Secretary"
@@ -251,10 +262,12 @@
     },
     "fields": {
       "subscribeOnStart": {
-        "label": "Auto-subscribe on /start"
+        "label": "Auto-subscribe on /start",
+        "help": "Enroll users in the sequence when they send /start."
       },
       "name": {
-        "label": "Campaign name"
+        "label": "Campaign name",
+        "help": "Name the sequence for your list, such as First week."
       },
       "steps": {
         "label": "Steps (JSON)",
@@ -320,16 +333,20 @@
     "description": "Media greetings with buttons, goodbyes, clean-welcome, and service cleanup.",
     "fields": {
       "welcomeEnabled": {
-        "label": "Welcome messages enabled"
+        "label": "Welcome messages enabled",
+        "help": "Greet each new member in the group."
       },
       "template": {
-        "label": "Welcome template"
+        "label": "Welcome template",
+        "help": "Give a first step, such as sending /rules to read the rules."
       },
       "autoDeleteSeconds": {
-        "label": "Auto-delete after (seconds, 0 = off)"
+        "label": "Auto-delete after (seconds, 0 = off)",
+        "help": "Use 60 to remove the greeting after a minute."
       },
       "cleanWelcome": {
-        "label": "Replace previous greeting"
+        "label": "Replace previous greeting",
+        "help": "Remove the previous greeting when a new one is sent."
       },
       "mediaUrl": {
         "label": "Welcome media",
@@ -340,20 +357,24 @@
         "help": "Inline buttons under the greeting (URL, callback, Web App, copy text)"
       },
       "goodbyeEnabled": {
-        "label": "Goodbye messages enabled"
+        "label": "Goodbye messages enabled",
+        "help": "Post a farewell when a member leaves."
       },
       "goodbyeText": {
-        "label": "Goodbye template"
+        "label": "Goodbye template",
+        "help": "Write the farewell, for example Thanks for joining us."
       },
       "goodbyeMediaUrl": {
         "label": "Goodbye media",
         "help": "Media sent with the goodbye message"
       },
       "deleteServiceMessages": {
-        "label": "Delete join service messages"
+        "label": "Delete join service messages",
+        "help": "Remove Telegram join notices. The bot greeting has its own setting."
       },
       "deleteLeaveMessages": {
-        "label": "Delete leave service messages"
+        "label": "Delete leave service messages",
+        "help": "Grant deletion rights to remove Telegram leave notices."
       }
     },
     "docs": {
@@ -390,19 +411,24 @@
         "help": "pm-math challenges in PM and falls back to a button"
       },
       "timeoutSeconds": {
-        "label": "Timeout (seconds)"
+        "label": "Timeout (seconds)",
+        "help": "Set the time to verify. Use 120 for two minutes."
       },
       "kickOnFail": {
-        "label": "Kick on timeout"
+        "label": "Kick on timeout",
+        "help": "Remove unverified members on timeout. Requires restriction rights."
       },
       "successText": {
-        "label": "Success message"
+        "label": "Success message",
+        "help": "Enter a short confirmation for successful verification."
       },
       "buttonText": {
-        "label": "Verify button label"
+        "label": "Verify button label",
+        "help": "Label the verification button, for example I am human."
       },
       "joinRequestIntegration": {
-        "label": "Handle join requests via PM captcha"
+        "label": "Handle join requests via PM captcha",
+        "help": "Send a private check to people requesting to join."
       }
     },
     "docs": {
@@ -448,29 +474,36 @@
     },
     "fields": {
       "blockedWords": {
-        "label": "Blocked words (one per line or /regex/)"
+        "label": "Blocked words (one per line or /regex/)",
+        "help": "One phrase per line, e.g. free ads or /sale/i. Test a normal message first."
       },
       "blockLinks": {
-        "label": "Block links"
+        "label": "Block links",
+        "help": "One link outside the allowed domains triggers the rule."
       },
       "floodMessageLimit": {
-        "label": "Flood limit (0 = off)"
+        "label": "Flood limit (0 = off)",
+        "help": "A limit of 5 triggers on the sixth message from one member in the window."
       },
       "floodWindowSeconds": {
-        "label": "Flood window (seconds)"
+        "label": "Flood window (seconds)",
+        "help": "Use 10 to count messages in the last ten seconds."
       },
       "autoBanAfterStrikes": {
-        "label": "Auto-ban after strikes (0 = off)"
+        "label": "Auto-ban after strikes (0 = off)",
+        "help": "Also enable automatic bans. Restarting the bot resets the counter."
       },
       "blocklistMode": {
         "label": "Blocklist mode",
         "help": "Punishment for blocklist hits; per-entry {action} overrides this"
       },
       "blocklistDelete": {
-        "label": "Delete matching messages"
+        "label": "Delete matching messages",
+        "help": "Deletion is separate from the penalty. Disabling it still allows penalties."
       },
       "floodMode": {
-        "label": "Flood punishment"
+        "label": "Flood punishment",
+        "help": "Choose the action for excess messages. Muting needs restriction rights."
       },
       "blocklistDurationSeconds": {
         "label": "Blocklist tban/tmute duration (seconds)",
@@ -481,17 +514,20 @@
         "help": "Duration for tmute/tban flood punishments (0 = default)"
       },
       "enabled": {
-        "label": "Filter messages in this group"
+        "label": "Filter messages in this group",
+        "help": "Apply the filters in this group. Check the bot’s permissions there."
       },
       "autoBanEnabled": {
-        "label": "Ban repeat offenders in this group and block them for this bot"
+        "label": "Ban repeat offenders in this group and block them for this bot",
+        "help": "At the threshold, ban from the group and block across the bot. Set a positive threshold."
       },
       "allowedDomains": {
         "label": "Allowed domains (one per line)",
         "help": "For example, example.org includes subdomains. Omit protocols and paths. Any other link triggers the rule."
       },
       "deleteForwardedFiles": {
-        "label": "Delete files and media forwarded from other groups"
+        "label": "Delete files and media forwarded from other groups",
+        "help": "Match files forwarded from other groups. Direct PDF uploads pass this filter."
       },
       "deleteUnknownForwardedFiles": {
         "label": "Also delete forwarded files and media when the source chat is unknown",
@@ -524,23 +560,28 @@
     },
     "fields": {
       "announceWinners": {
-        "label": "Message winners"
+        "label": "Message winners",
+        "help": "Publish results at the end. Check posting permissions."
       },
       "title": {
-        "label": "Title"
+        "label": "Title",
+        "help": "Give the giveaway a short name identifying the prize."
       },
       "prizeDetails": {
-        "label": "Prize details"
+        "label": "Prize details",
+        "help": "Describe the prize, quantity and delivery terms."
       },
       "requiredChannels": {
         "label": "Required channels",
         "help": "Membership gates verified on join; manage the list in Chat Connections"
       },
       "winnersCount": {
-        "label": "Winners count"
+        "label": "Winners count",
+        "help": "Enter the number of distinct winners as a whole number."
       },
       "endsAt": {
-        "label": "Ends at (UTC ISO, empty = manual)"
+        "label": "Ends at (UTC ISO, empty = manual)",
+        "help": "Choose a future deadline for entries."
       }
     },
     "columns": {
@@ -574,10 +615,12 @@
     },
     "fields": {
       "pointsPerReferral": {
-        "label": "Points per referral"
+        "label": "Points per referral",
+        "help": "Points for the inviter per qualifying referral."
       },
       "leaderboardSize": {
-        "label": "Leaderboard size"
+        "label": "Leaderboard size",
+        "help": "Use 10 to show the ten highest scores."
       }
     },
     "searchTerms": "Referral Leaderboard"
@@ -627,7 +670,8 @@
     },
     "fields": {
       "pointsPerReaction": {
-        "label": "Points per reaction"
+        "label": "Points per reaction",
+        "help": "Set the score for one eligible reaction."
       }
     },
     "searchTerms": "Reaction Analytics"
@@ -707,7 +751,8 @@
         "help": "Ignored for openai/openrouter. Custom example: http://localhost:11434/v1 (Ollama), https://api.deepseek.com/v1"
       },
       "apiKey": {
-        "label": "API key"
+        "label": "API key",
+        "help": "Enter the provider secret only here. Keep it out of prompts and messages."
       },
       "model": {
         "label": "Model",
@@ -718,13 +763,16 @@
         "help": "Model for voice notes on the OpenAI-compatible /audio/transcriptions endpoint; empty = whisper-1"
       },
       "systemPrompt": {
-        "label": "System prompt"
+        "label": "System prompt",
+        "help": "Specify role, language and limits. For example, reply in two sentences."
       },
       "maxTokens": {
-        "label": "Max tokens"
+        "label": "Max tokens",
+        "help": "Cap output per reply. Small limits can truncate longer answers."
       },
       "historyLimit": {
-        "label": "History turns"
+        "label": "History turns",
+        "help": "Set how many past turns to include. More context may cost more."
       },
       "smartHandoff": {
         "label": "Smart human handoff (AI classifier)",
@@ -747,39 +795,48 @@
         "help": "Set the base URL for the conversation model. Supply its model and key together."
       },
       "chatApiKey": {
-        "label": "Conversation provider API key"
+        "label": "Conversation provider API key",
+        "help": "Enter a separate chat provider’s secret here if used."
       },
       "chatModel": {
-        "label": "Conversation model"
+        "label": "Conversation model",
+        "help": "Use the exact model ID accepted by the chat service."
       },
       "rawMode": {
         "label": "Send only the original message to the model",
         "help": "Send the user message alone. Images, files and games use their configured handlers."
       },
       "freshFacts": {
-        "label": "Verify current facts using provider search"
+        "label": "Verify current facts using provider search",
+        "help": "Allow searches for current facts. This can make extra requests."
       },
       "spontaneousReplies": {
-        "label": "Allow unsolicited group replies"
+        "label": "Allow unsolicited group replies",
+        "help": "Let the assistant join selected group conversations without a mention."
       },
       "spontaneousPhotos": {
-        "label": "Allow unsolicited replies to photos"
+        "label": "Allow unsolicited replies to photos",
+        "help": "Group photos may be sent to the vision model for comments."
       },
       "spontaneousPerHour": {
         "label": "Unsolicited replies per hour",
         "help": "Choose 1 to 20. Replies are spaced evenly within the hour."
       },
       "codeMaxTokens": {
-        "label": "Output tokens for code and files"
+        "label": "Output tokens for code and files",
+        "help": "Raise within model limits if generated code is cut off."
       },
       "gameModel": {
-        "label": "Game model"
+        "label": "Game model",
+        "help": "Enter the provider model ID for writing HTML games."
       },
       "gameMaxTokens": {
-        "label": "Output tokens for games"
+        "label": "Output tokens for games",
+        "help": "Output budget per game. Low limits can leave files incomplete."
       },
       "codeModel": {
-        "label": "Code and file model"
+        "label": "Code and file model",
+        "help": "Enter the full model ID used for code requests."
       },
       "drawModel": {
         "label": "Drawing model for SVG and icons",
@@ -790,28 +847,36 @@
         "help": "Applies when a drawing model is configured."
       },
       "visionModel": {
-        "label": "Image understanding model"
+        "label": "Image understanding model",
+        "help": "Choose a model that accepts image input for photos."
       },
       "commentChannelPosts": {
-        "label": "Comment on linked channel posts"
+        "label": "Comment on linked channel posts",
+        "help": "Allow replies to channel posts automatically forwarded to the discussion group."
       },
       "groupOwnerId": {
-        "label": "Telegram user ID of the group owner"
+        "label": "Telegram user ID of the group owner",
+        "help": "Enter the owner’s numeric user ID. They can check it with /id."
       },
       "groupMentions": {
-        "label": "Respond in selected groups"
+        "label": "Respond in selected groups",
+        "help": "Enable group replies and choose at least one group below."
       },
       "targetChats": {
-        "label": "AI group targets"
+        "label": "AI group targets",
+        "help": "Choose the groups to serve. An empty list excludes live groups."
       },
       "generatedFiles": {
-        "label": "Generate and edit text files in groups"
+        "label": "Generate and edit text files in groups",
+        "help": "Let members request generated text files."
       },
       "generatedGames": {
-        "label": "Generate HTML games in groups"
+        "label": "Generate HTML games in groups",
+        "help": "Allow HTML game requests. Check the configured game host."
       },
       "officialDollarRate": {
-        "label": "Use the official USD/RUB exchange rate"
+        "label": "Use the official USD/RUB exchange rate",
+        "help": "Use official data for USD/RUB questions."
       },
       "memberMemory": {
         "label": "Remember information about members",
@@ -862,29 +927,36 @@
     },
     "fields": {
       "startMessage": {
-        "label": "Default /start message"
+        "label": "Default /start message",
+        "help": "Enter the first instructions users see on /start."
       },
       "command": {
         "label": "Triggers (comma-separated)",
         "help": "One rule can answer several commands/keywords, e.g. /price, /pricing, fiyat"
       },
       "responseText": {
-        "label": "Response text"
+        "label": "Response text",
+        "help": "Write the reply to a match. Test with a sample after saving."
       },
       "mediaUrl": {
-        "label": "Attachment"
+        "label": "Attachment",
+        "help": "Choose an attachment or leave blank for text only."
       },
       "buttons": {
-        "label": "Buttons (JSON array)"
+        "label": "Buttons (JSON array)",
+        "help": "Set each button’s label and action, such as opening a form."
       },
       "scope": {
-        "label": "Scope"
+        "label": "Scope",
+        "help": "Choose whether this rule listens in private chats or groups."
       },
       "chatId": {
-        "label": "Target chat (optional)"
+        "label": "Target chat (optional)",
+        "help": "Pick one chat to narrow the rule. Leave blank for the whole scope."
       },
       "matchMode": {
-        "label": "Match mode"
+        "label": "Match mode",
+        "help": "Exact compares the whole message. Contains finds a phrase inside it."
       },
       "replyToMessage": {
         "label": "Reply to user message",
@@ -929,10 +1001,12 @@
     },
     "fields": {
       "starCount": {
-        "label": "Default price (Stars)"
+        "label": "Default price (Stars)",
+        "help": "Stars required to unlock the media."
       },
       "protectCaption": {
-        "label": "Protect caption content"
+        "label": "Protect caption content",
+        "help": "Apply Telegram’s saving and forwarding restrictions to the post."
       }
     },
     "searchTerms": "Paid Media Paywall"
@@ -963,7 +1037,8 @@
         "help": "Private channel the bot administrates; manage the list in Chat Connections"
       },
       "starPrice": {
-        "label": "Price (Stars)"
+        "label": "Price (Stars)",
+        "help": "Stars charged for one subscription period."
       }
     },
     "searchTerms": "VIP Subscriptions"
@@ -1031,7 +1106,8 @@
         "help": "Punishment applied when the warn limit is reached"
       },
       "warnTimeSeconds": {
-        "label": "Warn expiry (seconds, 0 = off)"
+        "label": "Warn expiry (seconds, 0 = off)",
+        "help": "Seconds to count warnings. Use 0 for no expiry."
       },
       "silentActions": {
         "label": "Silent actions",
@@ -1078,7 +1154,8 @@
         "help": "/report and @admin notify group admins"
       },
       "antichannelPins": {
-        "label": "Unpin linked channel posts"
+        "label": "Unpin linked channel posts",
+        "help": "Unpin posts automatically forwarded from the linked channel."
       },
       "cleanLinked": {
         "label": "Delete linked channel posts",
@@ -1112,15 +1189,16 @@
     "description": "Fine-grained content locks: stickers, gifs, polls, forwards, links, scripts and more.",
     "fields": {
       "lockedTypes": {
-        "label": "Locked types (one per line)",
-        "help": "Run /locktypes in the group for the full list"
+        "label": "Content to block",
+        "help": "Check types or add presets. Any match triggers deletion. Clear all to disable these locks. Save for the group."
       },
       "lockWarns": {
-        "label": "Warn instead of just deleting"
+        "label": "Delete and warn the member",
+        "help": "Off means deletion only. When on, violations count toward the warning limit. Custom /lock penalties take priority."
       },
       "allowlist": {
-        "label": "Allowlist entries (one per line)",
-        "help": "Domains, stickerpack:<name>, forward:<id>, command:/cmd"
+        "label": "Allowlist (optional)",
+        "help": "Leave blank for no exceptions. Enter one rule per line, such as command:/id, stickerpack:PackName or forward:123456789. A match bypasses all locks in this section for that message."
       },
       "lockRules": {
         "label": "Custom lock rules JSON",
@@ -1129,37 +1207,99 @@
     },
     "docs": {
       "overview": [
-        "45+ lock types: media kinds, stickers, polls, forwards, links, buttons.",
-        "Script locks (rtl, cjk, cyrillic, zalgo) and anonymous-channel protection.",
-        "Allowlist entries exempt specific domains, packs, forwards and commands.",
-        "Custom punishments per lock via /lock <types> ### reason {action}.",
-        "Lock violations can write warnings that share the Group Moderation warn limit and mode."
+        "Locks check new group messages. Admins and approved members are exempt.",
+        "Select Polls to block only polls. All recognized types also deletes ordinary text.",
+        "Exceptions affect only these locks. Other message filters still apply.",
+        "Use /locks to see active types. Send /lock gif to block GIFs and /unlock gif to allow them again.",
+        "The first matching lock determines the custom penalty. Removing and saving a lock also removes its penalty."
       ],
       "setup": [
-        "Enable the module and lock content types with /lock gif poll url.",
-        "Admins and approved users are always exempt.",
-        "Lock evaluation runs before blocklists — enable Locks alongside Moderation for predictable stacking."
+        "Give the bot permission to delete messages, enable the module and select the group.",
+        "Select types. The links preset adds web URLs, t.me links and URL buttons.",
+        "Save your exceptions. Test an allowed and a blocked message as a regular member."
       ],
       "troubleshooting": [
-        "Locks run before blocklists.",
-        "Bot senders and service messages are never locked.",
+        "If a message remains, check the group, deletion rights and sender exemptions.",
+        "Use the spam filter for domain restrictions. Here a URL substring match exempts the entire message.",
         "Grouped media counts per item; the album lock catches media groups even when single types pass."
       ]
     },
-    "searchTerms": "Chat Locks"
+    "searchTerms": "Chat Locks",
+    "types": {
+      "all": "All recognized types",
+      "album": "Albums",
+      "anonchannel": "Sent as a channel",
+      "audio": "Audio files",
+      "bot": "Bot messages",
+      "botlink": "t.me username links",
+      "button": "URL buttons",
+      "cashtag": "Cashtags ($ABC)",
+      "checklist": "Checklists",
+      "cjk": "Chinese, Japanese and Korean scripts",
+      "command": "Bot commands",
+      "comment": "Automatic channel forwards",
+      "contact": "Contacts",
+      "cyrillic": "Cyrillic script",
+      "document": "Documents and files (including PDFs)",
+      "email": "Email addresses",
+      "emoji": "Messages with emoji",
+      "emojicustom": "Custom emoji",
+      "emojigame": "Dice and game emoji",
+      "emojionly": "Emoji only",
+      "externalreply": "External replies",
+      "forward": "All forwarded messages",
+      "forwardbot": "Forwarded from bots",
+      "forwardchannel": "Forwarded from channels",
+      "forwardstory": "Forwarded stories",
+      "forwarduser": "Forwarded from users",
+      "game": "Games",
+      "gif": "GIFs and animations",
+      "guestbot": "Messages via bots",
+      "inline": "Inline bot results",
+      "invitelink": "Telegram links (t.me)",
+      "location": "Locations and venues",
+      "phone": "Phone numbers",
+      "photo": "Photos",
+      "poll": "Polls",
+      "rtl": "Right-to-left scripts",
+      "spoiler": "Text spoilers",
+      "sticker": "All stickers",
+      "stickeranimated": "Animated stickers",
+      "stickerpremium": "Premium stickers",
+      "text": "Text messages",
+      "url": "Web links",
+      "video": "Videos",
+      "videonote": "Video notes",
+      "voice": "Voice notes",
+      "zalgo": "Stacked marks (Zalgo)"
+    },
+    "picker": {
+      "links": "Add links",
+      "forwards": "Add all forwards",
+      "fun": "Add stickers, GIFs and games",
+      "selected": "{{n}} selected",
+      "clear": "Clear selection",
+      "search": "Search by type or code",
+      "empty": "No matches. Try PDF or gif.",
+      "files": "Documents include direct PDF uploads. All forwards also blocks forwarded text. To remove only files forwarded from other groups, use the spam filter.",
+      "all": "This blocks all recognized content, including ordinary text, photos and PDFs. Uncheck it to block specific types only."
+    }
   },
   "antiraid": {
     "name": "AntiRaid",
     "description": "Temporarily bans joiners during raid attacks, manually or automatically.",
     "fields": {
       "raidTimeSeconds": {
-        "label": "Raid mode duration (seconds)"
+        "label": "Raid mode duration (seconds)",
+        "help": "Time to protect against new joins. 600 means ten minutes."
       },
       "raidActionTimeSeconds": {
-        "label": "Per-joiner ban (seconds)"
+        "label": "Per-joiner ban (seconds)",
+        "help": "Set the ban duration for each person joining during protection."
       },
       "autoRaidJoinThreshold": {
-        "label": "Auto-enable after joins/minute (0 = off)"
+        "label": "Auto-enable after joins/minute (0 = off)",
+        "help": "Joins in one minute that start protection. Choose above normal traffic."
       }
     },
     "docs": {
@@ -1187,13 +1327,16 @@
     "description": "Per-group rules with /rules delivery and the {rules} placeholder button.",
     "fields": {
       "rulesText": {
-        "label": "Rules text"
+        "label": "Rules text",
+        "help": "List the rules members can read with /rules."
       },
       "privateRules": {
-        "label": "Deliver rules via PM button"
+        "label": "Deliver rules via PM button",
+        "help": "Show a button to read the rules in private chat."
       },
       "rulesButton": {
-        "label": "Button label"
+        "label": "Button label",
+        "help": "Label the private chat button, e.g. Read rules."
       }
     },
     "docs": {
@@ -1254,14 +1397,16 @@
     "description": "Auto-deletes used commands, service messages, and bot action messages.",
     "fields": {
       "cleanCommand": {
-        "label": "Clean used commands"
+        "label": "Clean used commands",
+        "help": "Remove handled commands from the group. Requires deletion rights."
       },
       "cleanServiceTypes": {
         "label": "Service types (one per line)",
         "help": "join, leave, pin, title, photo, videochat, other"
       },
       "cleanBotMessages": {
-        "label": "Delete bot messages after 5 minutes"
+        "label": "Delete bot messages after 5 minutes",
+        "help": "Clean up temporary bot replies. Keep off for persistent information."
       }
     },
     "docs": {
@@ -1318,13 +1463,16 @@
     "description": "Shared ban lists enforced across all joined chats of every studio bot.",
     "fields": {
       "quietFed": {
-        "label": "Suppress fed-ban announcements"
+        "label": "Suppress fed-ban announcements",
+        "help": "Suppress group announcements while still enforcing shared bans."
       },
       "fedNotif": {
-        "label": "Notify the fed owner on actions"
+        "label": "Notify the fed owner on actions",
+        "help": "Notify the owner about ban changes. The owner should start the bot privately."
       },
       "fedReasonRequired": {
-        "label": "Require a reason on /fban"
+        "label": "Require a reason on /fban",
+        "help": "Require a reason with shared ban commands."
       }
     },
     "docs": {
@@ -1353,7 +1501,8 @@
     "description": "Per-group bot reply language (/setlang) for moderation and system messages.",
     "fields": {
       "language": {
-        "label": "Default language"
+        "label": "Default language",
+        "help": "Choose the bot reply language here. Dashboard language is separate."
       }
     },
     "docs": {
@@ -1551,12 +1700,14 @@
     "name": "AI member profiles",
     "description": "Review information remembered by the group AI assistant.",
     "docs": {
-      "overview": ["Review, edit and remove facts the AI assistant remembers about group members."],
+      "overview": [
+        "Review, correct or remove the assistant’s saved name preferences and facts about a member."
+      ],
       "setup": [
-        "Enable member memory in AI Assistant settings to collect member facts automatically."
+        "Enable member memory in the AI assistant. Find the chat and user IDs, edit one fact per line and save."
       ],
       "troubleshooting": [
-        "Members can inspect their stored profile with /me and erase it with /forget in private."
+        "Check memory and the group if a record is missing. Members can use /me to review and /forget to erase their profile."
       ]
     },
     "fields": {
@@ -1588,28 +1739,34 @@
       "setup": [
         "Connect a group, enable the module, and create achievements from the chat workspace."
       ],
-      "troubleshooting": []
+      "troubleshooting": [
+        "Check the selected group, achievement threshold and announcement permissions."
+      ]
     },
     "fields": {
       "notifyUnlock": {
-        "label": "Announce new achievements"
+        "label": "Announce new achievements",
+        "help": "Announce when a member reaches a goal."
       },
       "noticeDeleteSeconds": {
         "label": "Delete notices after this many seconds (0 to keep)",
         "help": "Defaults to 60 seconds. Maximum 86,400 seconds."
       },
       "unlockHtml": {
-        "label": "Format the announcement as Telegram HTML"
+        "label": "Format the announcement as Telegram HTML",
+        "help": "Use Telegram HTML in notices. Close all tags."
       },
       "unlockText": {
         "label": "Achievement card caption",
         "help": "Available placeholders are {name}, {title}, {description}, {opened}, and {total}."
       },
       "unlockButton": {
-        "label": "Collection button label"
+        "label": "Collection button label",
+        "help": "Caption for the collection button, e.g. My achievements."
       },
       "launchUrl": {
-        "label": "Telegram Mini App link"
+        "label": "Telegram Mini App link",
+        "help": "Paste the Telegram Mini App link and test it in Telegram."
       }
     },
     "searchTerms": "Achievements"
@@ -1628,7 +1785,8 @@
     },
     "fields": {
       "reactionEmoji": {
-        "label": "Gratitude reaction"
+        "label": "Gratitude reaction",
+        "help": "Choose the reaction that awards points on another member’s message."
       },
       "minusText": {
         "label": "Penalty message for /minus",
@@ -1639,29 +1797,36 @@
         "help": "Available placeholders are {name} and {reason}."
       },
       "notifyReactionAward": {
-        "label": "Announce points earned by reaction"
+        "label": "Announce points earned by reaction",
+        "help": "Announce points awarded by reactions."
       },
       "noticeDeleteSeconds": {
         "label": "Delete notices after this many seconds (0 to keep)",
         "help": "Defaults to 60 seconds. Maximum 86,400 seconds."
       },
       "awardText": {
-        "label": "Point award message"
+        "label": "Point award message",
+        "help": "Use {name} for the recipient and {giver} for the sender."
       },
       "balanceText": {
-        "label": "Reply to /rating"
+        "label": "Reply to /rating",
+        "help": "Example — {name} has {score} points."
       },
       "topTitle": {
-        "label": "Leaderboard heading"
+        "label": "Leaderboard heading",
+        "help": "Heading for /toprating, such as Most helpful members."
       },
       "topRow": {
-        "label": "Leaderboard row"
+        "label": "Leaderboard row",
+        "help": "One row per member, e.g. {medal} {name} — {score}."
       },
       "rankMedals": {
-        "label": "Rank medals separated by spaces"
+        "label": "Rank medals separated by spaces",
+        "help": "Separate medals with spaces in rank order, e.g. 🥇 🥈 🥉."
       },
       "emptyText": {
-        "label": "Empty leaderboard message"
+        "label": "Empty leaderboard message",
+        "help": "Explain how to earn the first point, e.g. thank a member."
       },
       "thanksWords": {
         "label": "Gratitude words and phrases",
@@ -1675,16 +1840,20 @@
     "description": "Set daily quiet hours for each group. Administrators can still post.",
     "fields": {
       "enabled": {
-        "label": "Enable night mode in this group"
+        "label": "Enable night mode in this group",
+        "help": "Pause member posting daily in this group and restore previous permissions."
       },
       "startTime": {
-        "label": "Close chat"
+        "label": "Close chat",
+        "help": "Start of quiet hours. Choose 00:00 for midnight."
       },
       "endTime": {
-        "label": "Reopen chat"
+        "label": "Reopen chat",
+        "help": "When to restore permissions. 23:00–07:00 ends the next morning."
       },
       "timeZone": {
-        "label": "Time zone"
+        "label": "Time zone",
+        "help": "Both times follow this zone. For Türkiye choose Europe/Istanbul."
       }
     },
     "docs": {

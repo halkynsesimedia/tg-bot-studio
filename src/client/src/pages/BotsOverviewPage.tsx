@@ -1,3 +1,4 @@
+import { ScreenGuide } from '../components/ModuleGuide';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -59,6 +60,7 @@ export default function BotsOverviewPage(): React.ReactElement {
         }
       />
 
+      <ScreenGuide topic="bots" name={t('nav.overview')} />
       {error && (
         <Alert severity="error" action={<Button onClick={refresh}>{t('actions.refresh')}</Button>}>
           {error}

@@ -20,6 +20,7 @@ export interface ConfigField {
   label: string;
   type:
     | 'text'
+    | 'lockTypes'
     | 'time'
     | 'timeZone'
     | 'number'
@@ -1419,11 +1420,11 @@ export const MODULES: ModuleEntry[] = [
     configFields: [
       {
         key: 'lockedTypes',
-        label: 'Locked types (one per line)',
-        type: 'stringList',
+        label: 'Blocked content types',
+        type: 'lockTypes',
         help: 'Run /locktypes in the group for the full list',
       },
-      { key: 'lockWarns', label: 'Warn instead of just deleting', type: 'switch' },
+      { key: 'lockWarns', label: 'Also warn the member', type: 'switch' },
       {
         key: 'allowlist',
         label: 'Allowlist entries (one per line)',
@@ -1516,7 +1517,9 @@ export const MODULES: ModuleEntry[] = [
       setup: [
         'Connect a group, enable the module, and create achievements from the chat workspace.',
       ],
-      troubleshooting: [],
+      troubleshooting: [
+        'Check the selected group, achievement threshold and announcement permissions.',
+      ],
     },
   },
   {

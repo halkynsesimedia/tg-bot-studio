@@ -214,6 +214,7 @@ export default function FlowBuilderPage({
       <PageHeader
         title={module.name}
         subtitle={module.description}
+        guide={module}
         onDocs={() => openDocs(module)}
         actions={
           <Button

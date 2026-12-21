@@ -135,7 +135,9 @@ export default function ModuleConfigPage({
   if (!state) {
     return (
       <Box>
-        <PageHeader title={module.name} onDocs={() => openDocs(module)} />
+        {!embedded && (
+          <PageHeader title={module.name} guide={module} onDocs={() => openDocs(module)} />
+        )}
         {error ? (
           <Alert severity="error">{error}</Alert>
         ) : (
@@ -281,6 +283,7 @@ export default function ModuleConfigPage({
         <PageHeader
           title={module.name}
           subtitle={module.description}
+          guide={module}
           onDocs={() => openDocs(module)}
           actions={
             <EnabledToggle enabled={state.isEnabled} onChange={handleToggle} label={module.name} />
