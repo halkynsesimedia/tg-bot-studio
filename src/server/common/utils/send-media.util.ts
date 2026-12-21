@@ -1,6 +1,45 @@
 import type { Api } from 'grammy';
 
 /**
+ * Matches Telegram Bot API 10.1+ Rich Message HTML tags that are only
+ * supported by `sendRichMessage` (headings, lists, tables, inline media,
+ * dividers, details, math expressions, mark/sub/sup, etc.).
+ */
+const RICH_ARTICLE_TAG_RE =
+  /<\/?(?:h[1-6]|p|ul|ol|li|table|thead|tbody|tr|th|td|hr|footer|aside|figure|figcaption|img|video|audio|details|summary|mark|sub|sup|tg-math|tg-math-block|tg-document|tg-collage|tg-slideshow|tg-map|tg-button|tg-button-row|tg-reference|input)\b/i;
+
+/**
+ * Returns true when `text` requires Telegram's `sendRichMessage` API
+ * (contains article-level HTML blocks or exceeds the 4096-char standard limit).
+ */
+export function requiresRichMessage(text: string): boolean {
+  if (!text) return false;
+  return text.length > 4096 || RICH_ARTICLE_TAG_RE.test(text);
+}
+
+/**
+ * Sends a text or rich article message, automatically choosing Telegram's
+ * `sendRichMessage({ html })` when article blocks or >4096 chars are present.
+ */
+export async function sendTelegramTextOrRich(
+  api: Api,
+  chatId: number | string,
+  text: string,
+  extraOptions: Record<string, unknown> = {},
+): Promise<void> {
+  if (requiresRichMessage(text)) {
+    const richOptions = { ...extraOptions };
+    delete richOptions.parse_mode;
+    await api.sendRichMessage(chatId, { html: text }, richOptions);
+    return;
+  }
+  await api.sendMessage(chatId, text, {
+    parse_mode: 'HTML',
+    ...extraOptions,
+  });
+}
+
+/**
  * Infers a Telegram media kind from a URL path extension when no explicit
  * library asset kind is known.
  */

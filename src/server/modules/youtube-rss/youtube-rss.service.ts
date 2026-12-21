@@ -11,6 +11,7 @@ import { InlineKeyboard } from 'grammy';
 import { BotPoolService } from '../../bot-engine/bot-pool.service';
 import { BotModel } from '../../bots/bot.model';
 import { normalizeChatTargets } from '../../common/utils/chat-targets.util';
+import { sendTelegramTextOrRich } from '../../common/utils/send-media.util';
 import { safeTimeZone } from '../../common/utils/tz.util';
 import { SchedulerService } from '../scheduler/scheduler.service';
 import { YoutubeRssModel } from './youtube-rss.model';
@@ -429,9 +430,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
             parse_mode: 'HTML',
           });
         } else {
-          await bot.api.sendMessage(chatId, text, {
-            parse_mode: 'HTML',
-          });
+          await sendTelegramTextOrRich(bot.api, chatId, text);
         }
         delivered += 1;
       } catch (error) {

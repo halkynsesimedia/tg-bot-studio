@@ -21,7 +21,10 @@ import { toScheduledPostRow } from './scheduler.mapper';
 import { type ScheduledPostRow } from './scheduler.entity';
 import { BotModel } from '../../bots/bot.model';
 import { MediaAssetModel } from '../media-library/media-asset.model';
-import { sendTelegramMediaByKind } from '../../common/utils/send-media.util';
+import {
+  sendTelegramMediaByKind,
+  sendTelegramTextOrRich,
+} from '../../common/utils/send-media.util';
 import { parseAttachmentUpload } from '../../common/utils/attachment-upload.util';
 import { UploadsService } from '../../uploads/uploads.service';
 import { attachmentPreviewMime } from '../../common/utils/attachment-preview.util';
@@ -387,10 +390,7 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
                 },
               );
             } else if (remaining === null) {
-              await bot.api.sendMessage(targetChat, text, {
-                parse_mode: 'HTML',
-                ...options,
-              });
+              await sendTelegramTextOrRich(bot.api, targetChat, text, options);
             }
             if (remaining !== null) {
               await bot.api.sendMessage(

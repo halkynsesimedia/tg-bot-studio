@@ -12,7 +12,10 @@ import { InlineKeyboard, GrammyError } from 'grammy';
 import { BotPoolService } from '../../bot-engine/bot-pool.service';
 import { BroadcastModel, type AudienceFilter } from './broadcast.model';
 import { MediaAssetModel } from '../media-library/media-asset.model';
-import { sendTelegramMediaByKind } from '../../common/utils/send-media.util';
+import {
+  sendTelegramMediaByKind,
+  sendTelegramTextOrRich,
+} from '../../common/utils/send-media.util';
 import type { AudienceUser } from './broadcast.model';
 import { toBroadcastRow } from './broadcast.mapper';
 import { type BroadcastRow } from './broadcast.entity';
@@ -302,7 +305,7 @@ export class BroadcastService implements OnModuleInit, OnApplicationShutdown {
             options,
           );
         } else {
-          await bot.api.sendMessage(recipient, text, options);
+          await sendTelegramTextOrRich(bot.api, recipient, text, options);
         }
       } catch (err) {
         // Only a definitive rejection is a failure. A transport error may follow acceptance.
