@@ -1,6 +1,6 @@
 ## Check the service and each bot separately
 
-`GET /api/health` reports HTTP liveness, uptime and a timestamp. It can respond successfully while an individual Telegram bot is disconnected. Monitor the public URL and check bot runtime status separately through the bot dashboard or metrics.
+`GET /api/health` checks the HTTP listener and a bounded SQLite read, then reports uptime and a timestamp. A database failure returns HTTP 503 without exposing the underlying error. It can respond successfully while an individual Telegram bot is disconnected. Monitor the public URL and check bot runtime status separately through the bot dashboard or metrics.
 
 ```bash
 curl -fsS https://studio.example.com/api/health
@@ -41,7 +41,7 @@ Check whether `/api/health` works inside the host first. If it does, check DNS, 
 
 ### Sign-in fails after a proxy change
 
-Verify that the browser reaches the exact public HTTPS origin and the proxy sends the correct `X-Forwarded-Proto`. Match `TRUST_PROXY` to your path and `CORS_ORIGINS` to the browser origin. If `ADMIN_MASTER_KEY` was changed only in the environment, an existing database still holds its stored key. If `JWT_SECRET` changed, open a new session and verify any scan accounts.
+Verify that the browser reaches the exact public HTTPS origin and the proxy sends the correct `X-Forwarded-Proto`. Verify `TRUST_PROXY` against the forwarding path. Keep `CORS_ORIGINS` empty for the same origin and add only explicit HTTPS origins for split hosting. If `ADMIN_MASTER_KEY` was changed only in the environment, an existing database still holds its stored key. If `JWT_SECRET` changed, open a new session and verify any scan accounts.
 
 ### SQLite is empty, locked or unwritable
 
@@ -56,7 +56,14 @@ Use [Bot diagnostics](#screen/diagnostics) to check token validity, the poller, 
 - **Mini App opens the wrong origin** — correct `APP_URL` and republish. Test the menu from Telegram with a trusted certificate and ensure `/tma/*` reaches Studio.
 - **Live screens load but lag** — check the SSE request in the Network panel. Disable proxy buffering for streams, allow streaming timeouts and preserve any query string without logging sensitive tickets.
 - **HTTP 413** — check proxy or CDN request limits for the 4 MiB upload chunks. If Telegram rejects the send after the upload succeeds, check which Bot API server is in use and its outgoing file limit.
-- **Nightly backups fail** — inspect free space, permissions for `DATA_DIR/backups` and the startup log. Confirm `DISABLE_NIGHTLY_BACKUP` and check the newest backup with an offline integrity check.
+- **Nightly backups fail** — inspect free space, owner-only permissions for `STUDIO_KEYS_DIR`, `STUDIO_BACKUP_DIR` and `DATA_DIR/backup-staging` and the startup log. Confirm `DISABLE_NIGHTLY_BACKUP` and check the newest backup with an offline integrity check.
+
+## Review delivery and storage
+
+- Review **Mini Apps → Stars** for unresolved payments. Verify the Telegram charge, bot, order, buyer, XTR currency and total before rechecking a receipt. A mismatch never authorizes fulfillment.
+- Review failures in **Webhooks → Delivery log**. Fix receiver configuration or signing keys before retrying the same event. A successful delivery removes its stored payload.
+- **Broadcast** separates confirmed successes, failures and unconfirmed attempts. An interrupted campaign can resume only with a valid saved audience. Verify unconfirmed scheduled posts and claimed Drip steps with a null due time before any manual resubmission.
+- Run `bun run storage uploads` to inspect references, orphan bytes, available disk and the last backup duration. Monitor space separately on every mounted volume.
 
 ## Maintain the installation
 

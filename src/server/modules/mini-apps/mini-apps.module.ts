@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MiniAppsController } from './mini-apps.controller';
 import { TmaController } from './tma.controller';
 import { MiniAppsService } from './mini-apps.service';
+import { StarsReviewService } from './stars-review.service';
 import { StarsFulfilmentService } from './stars-fulfilment.service';
 import { WebhooksModule } from '../webhooks/webhooks.module';
 
@@ -13,7 +14,7 @@ import { WebhooksModule } from '../webhooks/webhooks.module';
 @Module({
   imports: [WebhooksModule],
   controllers: [MiniAppsController, TmaController],
-  providers: [MiniAppsService, StarsFulfilmentService],
+  providers: [MiniAppsService, StarsFulfilmentService, StarsReviewService],
   exports: [MiniAppsService],
 })
 export class MiniAppsModule {}

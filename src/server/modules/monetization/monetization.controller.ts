@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { Body, Header, Controller, Delete, Get, Param, Post } from '@nestjs/common';
 import { MonetizationService } from './monetization.service';
 
 /**
@@ -26,9 +26,10 @@ export class MonetizationController {
    * Grants a VIP subscription and sends the Star-priced invite link.
    * @param {number} botId - Owning bot id.
    * @param {Record<string, unknown>} body - telegramId, channelChatId, periodDays, starPrice.
-   * @returns {Promise<{inviteLink: string; expiresAt: string}>} Link and expiry.
+   * @returns Link and DM delivery state. Membership is checked separately.
    */
   @Post('vip/grant')
+  @Header('Cache-Control', 'no-store')
   grantVip(@Param('botId') botId: string, @Body() body: Record<string, unknown>) {
     return this.service.grantVip(botId, body);
   }
@@ -41,6 +42,11 @@ export class MonetizationController {
   @Get('vip')
   listVip(@Param('botId') botId: string) {
     return this.service.listVip(botId);
+  }
+
+  @Post('vip/:id/check')
+  checkVip(@Param('botId') botId: string, @Param('id') id: string) {
+    return this.service.checkVip(botId, id);
   }
 
   /**

@@ -85,6 +85,12 @@
     "discard": "Geri al"
   },
   "status": {
+    "partial_retry": "Dosyalar gitti · mesaj tekrar denenecek",
+    "partial_failed": "Dosyalar gitti · mesaj reddedildi",
+    "partial_unknown": "Dosyalar gitti · mesajı kontrol et",
+    "retryMessage": "Yalnızca mesajı tekrar gönder",
+    "confirmMessage": "Mesajı teslim edildi işaretle",
+    "checkMessage": "Önce sohbeti kontrol et. Mesaj iki kez gidebilir. Dosyalar tekrar gönderilmeyecek.",
     "active": "Aktif",
     "starting": "Başlatılıyor",
     "failed": "Hata",
@@ -97,7 +103,9 @@
     "done": "Tamamlandı",
     "pending": "Bekliyor",
     "paused": "Duraklatıldı",
-    "retrying": "Yeniden deneniyor"
+    "retrying": "Yeniden deneniyor",
+    "unconfirmed": "Yeniden göndermeden önce teslimi doğrula",
+    "sending": "Gönderiliyor"
   },
   "bots": {
     "addTitle": "Bot Ekle",
@@ -215,14 +223,17 @@
     "manualEntry": "Manuel Giriş",
     "backToSelect": "Kayıtlı bağlantılardan seç",
     "empty": "Henüz bağlantı yok.",
-    "emptyHint": "İpucu: Botun eklendiği sohbetler otomatik keşfedilir; hemen içe aktarmak için 'Bottan Eşitle' butonuna basın.",
+    "emptyHint": "Varsayılan olarak bot, onay verene kadar yeni sohbetlerde çalışmaz. Otomatik onay yalnızca bundan sonra keşfedilen sohbetler için geçerlidir.",
     "chatIdHelp": "Sayısal ID (-100...) veya herkese açık @kullaniciadi",
     "deleteConfirm": "'{{title}}' bağlantısını silmek istediğinize emin misiniz?",
-    "autoSyncTooltip": "Botun eklendiği tüm grup ve kanalları otomatik olarak içe aktarır",
-    "autoSync": "Grupları otomatik bul",
-    "autoSyncAria": "Keşfedilen sohbetleri otomatik eşitle",
-    "syncedCount": "Bot tarafından keşfedilen {{count}} sohbet eşitlendi.",
-    "nothingToSync": "Bot henüz hiçbir sohbet keşfetmedi. Önce botu bir gruba veya kanala ekleyin.",
+    "autoApprove": "Yeni grup ve kanalları otomatik onayla",
+    "approvalHint": "Varsayılan olarak bot, onay verene kadar yeni sohbetlerde çalışmaz. Otomatik onay yalnızca bundan sonra keşfedilen sohbetler için geçerlidir.",
+    "pending": "Onay bekleyenler",
+    "rejected": "Reddedilenler",
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "syncedCount": "Onay bekleyen sohbet sayısı {{count}}.",
+    "nothingToSync": "Onay bekleyen sohbet yok.",
     "type": "Tür",
     "typeChannel": "Kanal",
     "typeGroup": "Grup",
@@ -282,7 +293,8 @@
     "DELIVERY_UNCONFIRMED": "Gönderimin sonucu henüz kesinleşmedi. Aynı işlem tekrarlandığında ikinci bir mesaj gönderilmez.",
     "SCHEDULE_FUTURE": "Gelecekte bir gün ve saat seç.",
     "APP_NAME_REQUIRED": "Uygulaman için bir ad yaz.",
-    "FORM_CHANGED": "Form başka bir sekmede değişti. Güncel formu açabilir veya kendi taslağını koruyup yeniden kaydedebilirsin."
+    "FORM_CHANGED": "Form başka bir sekmede değişti. Güncel formu açabilir veya kendi taslağını koruyup yeniden kaydedebilirsin.",
+    "SESSION_KEY_UNAVAILABLE": "Oturum anahtarı kullanılamıyor. Önceki anahtarları geri yükle veya etkilenen tarama hesaplarını yeniden bağla."
   },
   "common": {
     "search": "Ara",
@@ -492,7 +504,12 @@
     "testSplit": "Test dilimi",
     "queueAb": "Deneyi başlat",
     "chooseWinner": "Kazananı seç ve dağıt",
-    "clicks": "{{count}} tıklama"
+    "clicks": "{{count}} tıklama",
+    "resume": "Devam et",
+    "unsafe": "İlk alıcı grubu veya gönderim kaydı doğrulanamıyor. Güvenli devam mümkün değil.",
+    "uncertain": "{{total}} belirsiz teslim",
+    "inspect": "Tekrar iletişime geçmeden bu Telegram kimliklerini kontrol et. Devam edildiğinde bu kişiler atlanır.",
+    "changed": "Yeni hareketleri göster"
   },
   "crm": {
     "profileUpdated": "Abone profili güncellendi",
@@ -627,7 +644,7 @@
     "tabDeliveryLog": "Teslimat Günlüğü",
     "targetUrl": "Hedef URL",
     "signingSecret": "İmzalama Anahtarı",
-    "signingSecretHelp": "X-Studio-Signature başlığıyla HMAC-SHA256 olarak gönderilir",
+    "signingSecretHelp": "Anahtarı otomatik üretmek için boş bırak veya 32–200 karakter gir. İmza için HMAC-SHA256 kullanılır.",
     "eventsLabel": "Olaylar (virgülle ayırın; boş = tümü)",
     "eventsHelp": "order_created, form_submitted, support_message",
     "quickAddEvents": "Hangi durumda çalışsın?",
@@ -648,7 +665,18 @@
     "time": "Zaman",
     "statusError": "Hata",
     "deleteEndpointConfirm": "\"{{url}}\" giden webhook uç noktasını silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
-    "deleteInboundConfirm": "Bu gelen webhooku silmek istediğinizden emin misiniz? Bu URL'ye veri gönderen dış entegrasyonlar çalışmayı durdurur."
+    "deleteInboundConfirm": "Bu gelen webhooku silmek istediğinizden emin misiniz? Bu URL'ye veri gönderen dış entegrasyonlar çalışmayı durdurur.",
+    "keyOnce": "İmza anahtarını şimdi kopyala. Bir daha gösterilmeyecek.",
+    "rotate": "Anahtarı yenile",
+    "rotationNotice": "Mevcut anahtar hemen devre dışı kalacak. Entegrasyonu yeni anahtarla güncelle.",
+    "weakKey": "Teslim duraklatıldı. İmza anahtarını yenileyip başarısız olayları tekrar gönder.",
+    "onlyFailed": "Yalnız başarısızlar",
+    "attempts": "Deneme",
+    "endpoint": "Hedef kimliği",
+    "delivered": "Teslim edildi",
+    "failed": "Başarısız",
+    "pending": "Kuyrukta",
+    "weakInboundKey": "Bu webhook’u kullanmadan önce imza anahtarını yenile ve çağrıyı yapan uygulamayı güncelle."
   },
   "engagement": {
     "title": "Etkileşim",
@@ -692,12 +720,30 @@
     "channel": "Kanal",
     "channelHelp": "Bot bu kanalın yöneticisi olmalıdır",
     "periodDays": "Süre (gün)",
-    "grantSubscription": "Abonelik Ver",
+    "grantSubscription": "Davet gönder",
     "vipRecordsAria": "VIP abonelikler",
     "subscriber": "Abone",
     "expires": "Bitiş",
     "state": "Durum",
-    "expired": "Süresi Doldu"
+    "expired": "Süresi Doldu",
+    "invalidPrice": "1–10.000 arasında tam sayı gir.",
+    "inviteFailed": "Davet oluşturuldu. Telegram özel mesajı doğrulamadı. Bağlantıyı kullanıcıyla özelden paylaş.",
+    "invitation": "Davet",
+    "check": "Üyeliği kontrol et",
+    "revoke": "İptal et",
+    "revokeHint": "Davet iptal edilsin ve doğrulanmış abone kanaldan çıkarılsın mı? Bu işlem para iadesi yapmaz.",
+    "stateLabel": {
+      "created": "Oluşturuldu",
+      "sent": "Gönderildi",
+      "failed": "Mesaj doğrulanmadı",
+      "legacy": "Eski kayıt",
+      "unverified": "Doğrulanamadı",
+      "waiting": "Katılım bekleniyor",
+      "active": "Aktif",
+      "left": "Ayrıldı",
+      "expired": "Süresi doldu",
+      "revoked": "İptal edildi"
+    }
   },
   "messageScore": {
     "periodDaily": "Bugün",
@@ -1131,7 +1177,8 @@
       "errPhone": "Geçerli bir telefon numarası girin (uluslararası biçim).",
       "errCode": "Kod geçersiz veya süresi geçmiş.",
       "errPassword": "Şifre hatalı."
-    }
+    },
+    "keyMissing": "Anahtar yok"
   },
   "backfill": {
     "title": "Geçmiş tarama (backfill)",
@@ -1260,7 +1307,7 @@
     "recipients": "Hedefteki abone sayısı {{count}}",
     "sendCount": "{{count}} aboneye gönder",
     "noRecipients": "Bu seçimle eşleşen abone yok. Filtreyi değiştir veya birinin Telegram’da bota mesaj göndermesini bekle.",
-    "groupSteps": "Botu Telegram’da grubuna ekle. Buraya dönüp Gruplarımı bul’u seç. Grup görünmezse botun hâlâ grupta olduğunu kontrol et ve grupta bir komut gönder.",
+    "groupSteps": "Botu Telegram’da gruba veya kanala ekle. Gruplarımı bul’a basıp sohbet kimliğini kontrol et ve bağlantıyı onayla.",
     "addInTelegram": "Telegram’da gruba ekle",
     "findGroups": "Gruplarımı bul",
     "flowExample": "Soru ve yanıt örneğiyle başla",
@@ -1387,7 +1434,8 @@
       "form_submitted": "Form doldurulunca",
       "support_message": "Destek mesajı gelince",
       "member_joined": "Üye katılınca",
-      "points_updated": "Puan değişince"
+      "points_updated": "Puan değişince",
+      "order_paid": "Ödeme alındı"
     },
     "followup": "Yarınki buluşmanın ayrıntılarını paylaşalım.",
     "giveawaySummary": "Katılım kanalları: {{groups}} · Kazanan sayısı: {{count}}",
@@ -1405,6 +1453,26 @@
     "connectionFailed": "Bağlantı kurulamadı. Biraz sonra yeniden dene.",
     "sendNow": "Şimdi gönder",
     "sendNowConfirm": "Bu gönderi seçtiğin sohbetlere hemen gönderilsin mi?"
+  },
+  "reliability": {
+    "retry": "Tekrar dene",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı",
+    "previous": "Önceki",
+    "next": "Sonraki",
+    "dailyPoints": "Günlük giriş puanı (UTC)",
+    "payments": "Stars · botun tüm ödemeleri",
+    "reconcile": "Ödemeyi tekrar doğrula",
+    "review": "Yalnız bekleyen ve inceleme gerektiren ödemeler",
+    "mismatch": "Tekrar denemeden önce alıcıyı, botu, para birimini, toplamı ve sipariş durumunu kontrol et. Uyuşmazlık varsa onay verilmez.",
+    "retention": "{{total}} yanıt · {{days}} gün saklanır",
+    "keepAll": "{{total}} yanıt · otomatik silme kapalı",
+    "export": "Tümünü CSV olarak indir",
+    "scanHistory": "Telegram ile karşılaştır",
+    "nextHistory": "Sonraki 100 işlemi kontrol et",
+    "historyResult": "{{checked}} Telegram işlemi kontrol edildi. {{imported}} makbuz incelemeye eklendi. Otomatik teslimat yapılmadı. Makbuzu tekrar işlemeden önce tüm sayfaları ve iadeleri kontrol et.",
+    "confirmHistory": "{{id}} numaralı işlem için iade veya başka kanaldan teslimat yapılmadığını doğrula. Eşleşirse sipariş ödendi olarak işaretlenecek ve teslimat kuyruğa alınacak. Devam edilsin mi?",
+    "refund": "İade kaydı var. Teslimat engellendi."
   },
   "youtubeRss": {
     "addChannel": "YouTube kanalı ekle",

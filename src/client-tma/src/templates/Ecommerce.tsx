@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { tmaFetch } from '../api';
 import {
   haptic,
+  webApp,
   onBackButtonClick,
   setBackButtonVisible,
   setClosingConfirmation,
@@ -73,6 +74,42 @@ export default function Ecommerce({ config }: { config: TmaAppConfig }): React.R
   const [cart, setCart] = useState<Record<string, number>>({});
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Only a pointer to an order lives here. The server always checks the signed buyer.
+  const storageKey = `studio:pending:${config.slug}:${webApp?.initDataUnsafe?.user?.id ?? 'guest'}`;
+  const [pending, setPending] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  });
+  function remember(id: string | null) {
+    setPending(id);
+    try {
+      if (id) localStorage.setItem(storageKey, id);
+      else localStorage.removeItem(storageKey);
+    } catch {
+      /* Storage may be unavailable in a WebView. Keep the in-memory pointer. */
+    }
+  }
+  async function confirmOrder(id: string) {
+    let orderStatus = 'pending_payment';
+    for (let attempt = 0; attempt < 6 && orderStatus === 'pending_payment'; attempt++) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, 1500));
+      const order = await tmaFetch<{ status: string } | null>(
+        `/api/tma/${config.slug}/order/${encodeURIComponent(id)}`,
+      );
+      orderStatus = order?.status ?? 'unknown';
+    }
+    if (orderStatus === 'paid') {
+      remember(null);
+      haptic('medium');
+      setCart({});
+      setStatus(t('ecommerce.paymentReceived', 'Payment received — thank you! 🎉'));
+    } else {
+      setStatus(t('ecommerce.orderStatus', 'Order status: {status}', { status: orderStatus }));
+    }
+  }
   const [view, setView] = useState<EcommerceView>({ name: 'catalog' });
   const [history, setHistory] = useState<EcommerceView[]>([]);
 
@@ -158,15 +195,10 @@ export default function Ecommerce({ config }: { config: TmaAppConfig }): React.R
     setBusy(true);
     setStatus(null);
     try {
-      const items = cartItems.map((product) => ({
-        id: product.id,
-        quantity: cart[product.id] ?? 0,
-      }));
-      const result = await tmaFetch<{ orderId: number; invoiceLink: string }>(
-        `/api/tma/${config.slug}/checkout`,
-        { method: 'POST', body: JSON.stringify({ items }) },
-      );
-
+      if (pending) {
+        await confirmOrder(pending);
+        return;
+      }
       const tg = (
         window as unknown as {
           Telegram?: {
@@ -184,11 +216,22 @@ export default function Ecommerce({ config }: { config: TmaAppConfig }): React.R
         return;
       }
 
+      const items = cartItems.map((product) => ({
+        id: product.id,
+        quantity: cart[product.id] ?? 0,
+      }));
+      const result = await tmaFetch<{ orderId: string; invoiceLink: string }>(
+        `/api/tma/${config.slug}/checkout`,
+        { method: 'POST', body: JSON.stringify({ items }) },
+      );
+
+      remember(result.orderId);
       const invoiceStatus = await new Promise<string>((resolve) => {
         tg.openInvoice!(result.invoiceLink, (closedStatus: string) => resolve(closedStatus));
       });
 
-      if (invoiceStatus !== 'paid') {
+      if (invoiceStatus === 'cancelled' || invoiceStatus === 'failed') {
+        remember(null);
         setStatus(
           t('ecommerce.paymentNotCompleted', 'Payment not completed ({status}).', {
             status: invoiceStatus,
@@ -197,22 +240,7 @@ export default function Ecommerce({ config }: { config: TmaAppConfig }): React.R
         return;
       }
 
-      // Confirm server-side status (webhook-level fulfilment may lag briefly).
-      let orderStatus = 'pending_payment';
-      for (let attempt = 0; attempt < 6 && orderStatus === 'pending_payment'; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        const order = await tmaFetch<{ status: string } | null>(
-          `/api/tma/${config.slug}/order/${result.orderId}`,
-        );
-        orderStatus = order?.status ?? orderStatus;
-      }
-      haptic('medium');
-      setCart({});
-      setStatus(
-        orderStatus === 'paid'
-          ? t('ecommerce.paymentReceived', 'Payment received — thank you! 🎉')
-          : t('ecommerce.orderStatus', 'Order status: {status}', { status: orderStatus }),
-      );
+      await confirmOrder(result.orderId);
     } catch (error) {
       setStatus(
         error instanceof Error ? error.message : t('ecommerce.checkoutFailed', 'Checkout failed'),
@@ -345,23 +373,59 @@ export default function Ecommerce({ config }: { config: TmaAppConfig }): React.R
 
   return (
     <>
-      {view.name === 'catalog' && catalogView}
-      {productView}
-      {view.name === 'cart' && cartView}
-
-      {view.name !== 'cart' && cartItems.length > 0 && (
-        <div className="cart-bar">
-          <div>
-            <div className="muted">{t('ecommerce.cart', 'Cart')}</div>
-            <div style={{ fontWeight: 700 }}>{cartTotal}</div>
-          </div>
-          <button className="primary" onClick={() => navigate({ name: 'cart' })}>
-            {t('ecommerce.viewCart', 'View cart')}
+      {pending ? (
+        <div className="card">
+          <p>
+            {t(
+              'ecommerce.pending',
+              'Payment awaiting confirmation. Check the status before paying again.',
+            )}
+          </p>
+          <code style={{ overflowWrap: 'anywhere' }}>{pending}</code>
+          <button className="primary" disabled={busy} onClick={() => void checkout()}>
+            {busy ? t('common.processing', 'Processing...') : t('ecommerce.check', 'Check payment')}
+          </button>
+          <button
+            className="secondary"
+            disabled={busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  t(
+                    'ecommerce.dismissWarning',
+                    'This will not cancel your payment. Check with support before paying again. Continue?',
+                  ),
+                )
+              ) {
+                remember(null);
+                setStatus(null);
+              }
+            }}
+          >
+            {t('ecommerce.dismiss', 'Return to store')}
           </button>
         </div>
+      ) : (
+        <>
+          {view.name === 'catalog' && catalogView}
+          {productView}
+          {view.name === 'cart' && cartView}
+
+          {view.name !== 'cart' && cartItems.length > 0 && (
+            <div className="cart-bar">
+              <div>
+                <div className="muted">{t('ecommerce.cart', 'Cart')}</div>
+                <div style={{ fontWeight: 700 }}>{cartTotal}</div>
+              </div>
+              <button className="primary" onClick={() => navigate({ name: 'cart' })}>
+                {t('ecommerce.viewCart', 'View cart')}
+              </button>
+            </div>
+          )}
+        </>
       )}
       {status && (
-        <div className="success-text" role="status" aria-live="polite">
+        <div role="status" aria-live="polite">
           {status}
         </div>
       )}

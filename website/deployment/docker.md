@@ -4,21 +4,21 @@ Use a Linux VPS, home server or VM with Docker Engine, the Compose plugin, Git a
 
 - Install Docker Engine and the Compose plugin using the [Docker Ubuntu guide](https://docs.docker.com/engine/install/ubuntu/) or the guide for your host OS.
 - Confirm `docker version` and `docker compose version` work for the deployment user. Docker group access grants host-level control.
-- Reserve one deployment for each set of bot tokens. The checked-in stack uses the fixed host volume name `tg_bot_studio_data`. Give staging its own volume and bot tokens.
-- Choose a stable tag in the [release archive](#releases). `v1.0.5` below is a concrete example. Substitute your chosen tag.
+- Reserve one deployment for each set of bot tokens. The checked-in stack uses fixed host names for its data, keys and backup volumes. Give staging distinct names for all three as well as separate bot tokens.
+- Choose a stable tag in the [release archive](#releases). `v1.0.6` below is a concrete example. Substitute your chosen tag.
 
 ```bash
 git clone https://github.com/sametcn99/tg-bot-studio.git
 cd tg-bot-studio
 git fetch --tags
-git switch --detach v1.0.5
+git switch --detach v1.0.6
 umask 077
 cp .env.example .env
 openssl rand -hex 32
 openssl rand -hex 32
 ```
 
-Set `ADMIN_MASTER_KEY` and `JWT_SECRET` in `.env` to the two different values you generated. Set `APP_URL=https://studio.example.com` and `CORS_ORIGINS=https://studio.example.com` for a public deployment. Replace the example domain throughout. For an SSH-only preview use `APP_URL=http://localhost:3000` and `CORS_ORIGINS=http://localhost:3000`. See the [configuration reference](#guide/deploy/configuration) for every optional value.
+Set `ADMIN_MASTER_KEY` and `JWT_SECRET` in `.env` to the two different values you generated. For a public deployment set `APP_URL=https://studio.example.com`, leave `CORS_ORIGINS` empty when the dashboard uses the same host, and set `TRUST_PROXY=1` only behind one trusted proxy. Replace the example domain throughout. For an SSH-only preview use `APP_URL=http://localhost:3000`, `TRUST_PROXY=0` and an empty `CORS_ORIGINS`. See the [configuration reference](#guide/deploy/configuration) for every optional value.
 
 ## Make the internal port reachable
 
@@ -55,24 +55,14 @@ For a public installation, verify `https://studio.example.com/api/health` from a
 
 ## Operate the stack
 
-- Storage mounts at `/app/data`. SQLite is `/app/data/studio.sqlite`. Keep the same Docker host and volume when rebuilding.
+- SQLite is `/app/data/studio.sqlite`. Mount `/app/keys` and `/app/backups` separately and preserve all three volumes when rebuilding.
 - Environment edits require container recreation. Use `docker compose -f docker-compose.yml -f compose.override.yml up -d --force-recreate studio`. A restart alone keeps the old container environment.
-- `docker compose stop studio` stops the service and preserves the volume. `docker compose down --volumes` removes the named data volume. Use `stop` during backup and maintenance.
+- `docker compose stop studio` preserves all three volumes. Keep `tg_bot_studio_data`, `tg_bot_studio_keys` and `tg_bot_studio_backups` together across upgrades, with separate off-host copies for keys and archives. `docker compose down --volumes` removes the named volumes, including the recovery keys. Use `stop` during backup and maintenance.
 - Reuse the full file set for upgrades and redeployments. Follow [Updates and rollback](#guide/deploy/updates) and [Backup, restore and migrate](#guide/deploy/backups).
 
 ## Give Studio time to stop
 
-Watch the logs when stopping before a backup or upgrade. In images that start Bun through a shell, the container can reach its stop timeout without delivering SIGTERM to the Studio process. If you see a forced shutdown, add the following to your Compose override. The shell still applies migrations and then replaces itself with Bun, so Studio receives the stop signal directly. Recreate the container to apply it.
-
-```yaml
-services:
-  studio:
-    stop_grace_period: 45s
-    command:
-      - sh
-      - -c
-      - bun node_modules/prisma/build/index.js migrate deploy && exec bun dist/server/main.js
-```
+After migrations the image starts Bun as PID 1. Compose gives the service 45 seconds to close its workers and database. Check shutdown logs for a clean exit before maintenance.
 
 Confirm that the container has stopped before taking a cold copy. Preserve any SQLite WAL files with the database when archiving the complete volume.
 

@@ -16,6 +16,7 @@ import { isValidTimeZone, safeTimeZone } from '../common/utils/tz.util';
 import { safeJsonObjectParse } from '../common/utils/json.util';
 import { listModuleStates } from './module-states';
 import { configBundleEntries, readConfigBundle } from './config-bundle-reader';
+import { pinExport } from '../uploads/upload-inventory';
 import { getUploadId, UploadsService } from '../uploads/uploads.service';
 
 /**
@@ -358,6 +359,13 @@ export class BotsService {
       {},
       `bot_modules:${botId}:${moduleKey}`,
     );
+    if (
+      moduleKey === 'connections' &&
+      dto.config?.autoApprove !== undefined &&
+      typeof dto.config.autoApprove !== 'boolean'
+    ) {
+      throw new BadRequestException('Invalid autoApprove');
+    }
     if (moduleKey === 'ai-assistant') {
       for (const field of [
         'groupRequestLimit',
@@ -397,7 +405,8 @@ export class BotsService {
     );
     this.chatSettings.invalidate(botId);
 
-    await this.pool.restartBot(botId);
+    // Discovery reads the approval preference at first contact. No poller restart needed.
+    if (moduleKey !== 'connections') await this.pool.restartBot(botId);
     this.audit.log('module.update', { botId, moduleKey, isEnabled: dto.isEnabled });
     const modules = await this.listModules(botId);
     return modules.find((module) => module.key === moduleKey)!;
@@ -627,13 +636,25 @@ export class BotsService {
         });
       }
 
+      // Clone quiz definitions without answers, scores, active poll bindings or audience data.
+      const quizzes = await tx.quiz.findMany({ where: { botId } });
+      if (quizzes.length)
+        await tx.quiz.createMany({ data: quizzes.map((q) => ({ ...q, botId: newBot.id })) });
       // 5. Clone relevant bot settings
       const settings = await tx.botSetting.findMany({ where: { botId } });
       for (const s of settings) {
         if (
+          s.key.startsWith('support_topic_') ||
+          s.key.startsWith('support_last_auto_') ||
+          s.key.startsWith('webhook_') ||
+          s.key.startsWith('ab_experiment_') ||
+          s.key.startsWith('checkin_') ||
           s.key.startsWith('spin_') ||
           s.key.startsWith('forms_') ||
-          s.key.startsWith('giveaway_')
+          s.key.startsWith('giveaway_') ||
+          s.key.startsWith('quiz_scores_') ||
+          s.key === 'reaction_summary' ||
+          s.key === 'quizzes'
         ) {
           continue;
         }
@@ -670,7 +691,7 @@ export class BotsService {
     const miniApps = await this.prisma.miniApp.findMany({ where: { botId } });
     const chatModuleSettings = await this.prisma.chatModuleSetting.findMany({ where: { botId } });
 
-    return {
+    const bundle = {
       version: autoresponders.some((rule) => rule.albumFiles.length) ? '1.2' : '1.1',
       exportedAt: new Date().toISOString(),
       botName: bot.name,
@@ -732,6 +753,8 @@ export class BotsService {
         configJson: c.configJson,
       })),
     };
+    const exportId = await pinExport(this.prisma, bundle);
+    return exportId ? { ...bundle, exportId } : bundle;
   }
 
   /**

@@ -3,7 +3,7 @@ import { Observable, Subject } from 'rxjs';
 
 /** Live change notification sent over SSE. */
 export interface LiveEvent {
-  data: { topic: string; botId: string; at: number };
+  data: { topic: string; botId: string; at: number; id?: string };
 }
 
 /**
@@ -21,8 +21,10 @@ export class LiveEventsService {
    * @param {number} botId - Bot whose data changed.
    * @returns {void}
    */
-  emit(topic: string, botId: string): void {
-    this.subjects.get(`${topic}:${botId}`)?.next({ data: { topic, botId, at: Date.now() } });
+  emit(topic: string, botId: string, id?: string): void {
+    this.subjects
+      .get(`${topic}:${botId}`)
+      ?.next({ data: { topic, botId, at: Date.now(), ...(id ? { id } : {}) } });
   }
 
   /**

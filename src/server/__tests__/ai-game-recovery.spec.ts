@@ -17,6 +17,7 @@ test('continues a truncated game once, accounts for both attempts', async () => 
   let tokens = 0;
   const service = new AiAssistantService(
     {
+      knowledgeVersion: async () => null,
       listDocs: async () => [],
       startGroupCall: async () => 'test',
       endGroupCall: async (_id: string, usage: { completion_tokens: number }) => {

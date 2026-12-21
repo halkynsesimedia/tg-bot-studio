@@ -1,0 +1,1 @@
+ALTER TABLE "bot_groups" ADD COLUMN "rejected" BOOLEAN NOT NULL DEFAULT false;

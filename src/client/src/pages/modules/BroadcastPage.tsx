@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useLiveStream } from '../../hooks/useLiveStream';
+import { useBroadcastHistory } from '../../hooks/useBroadcastHistory';
+import type { BroadcastRow } from '../../../../server/modules/broadcast/broadcast.entity';
 import {
   Alert,
   Box,
@@ -39,23 +40,44 @@ import TelegramRichTextField from '../../components/TelegramRichTextField';
 import type { ModuleEntry } from '../../registry/modules';
 import { localizedErrorMessage } from '../../utils/errors';
 
-/**
- * Broadcast history row.
- * @interface BroadcastRow
- */
-interface BroadcastRow {
-  id: string;
-  target_type: string;
-  message_text: string;
-  total_recipients: number;
-  success_count: number;
-  failed_count: number;
-  status: string;
-  created_at: string;
-  experiment_id: string | null;
-  variant_label: string | null;
-  phase: string | null;
-  clicks: number;
+function Unconfirmed({ botId, row }: { botId: string; row: BroadcastRow }) {
+  const { t } = useTranslation();
+  const [after, setAfter] = useState<number | null>(null);
+  const records = useApi<{ telegramId: number; at: string }[]>(
+    after === null ? null : `/api/bots/${botId}/broadcasts/${row.id}/unconfirmed?after=${after}`,
+  );
+  return (
+    <>
+      <Button size="small" color="warning" onClick={() => setAfter(0)}>
+        {t('broadcast.uncertain', { total: row.unconfirmedCount })}
+      </Button>
+      <Dialog open={after !== null} onClose={() => setAfter(null)}>
+        <DialogTitle>{t('broadcast.uncertain', { total: row.unconfirmedCount })}</DialogTitle>
+        <DialogContent>
+          <Alert severity="warning">{t('broadcast.inspect')}</Alert>
+          {records.error && <Alert severity="error">{records.error}</Alert>}
+          {records.loading ? (
+            <Typography>{t('common.loading')}</Typography>
+          ) : (
+            records.data?.map((r) => (
+              <Typography key={r.telegramId}>
+                {r.telegramId} · {formatDateTime(r.at)}
+              </Typography>
+            ))
+          )}
+        </DialogContent>
+        <DialogActions>
+          {!!after && <Button onClick={() => setAfter(0)}>{t('actions.refresh')}</Button>}
+          {records.data?.length === 50 && (
+            <Button onClick={() => setAfter(records.data!.at(-1)!.telegramId)}>
+              {t('reliability.next')}
+            </Button>
+          )}
+          <Button onClick={() => setAfter(null)}>{t('actions.close')}</Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
 }
 
 function previewButtons(value: string): string[] {
@@ -87,7 +109,11 @@ interface ComposerVariant {
  * @param {ModuleEntry} props.module - Broadcast catalog entry.
  * @returns {React.ReactElement} The page.
  */
-export default function BroadcastPage({
+export default function BroadcastPage(props: { botId: string; module: ModuleEntry }) {
+  return <BroadcastEditor key={props.botId} {...props} />;
+}
+
+function BroadcastEditor({
   botId,
   module,
 }: {
@@ -112,15 +138,8 @@ export default function BroadcastPage({
   const [mediaPickerFor, setMediaPickerFor] = useState<'main' | number | null>(null);
   const [translateOpen, setTranslateOpen] = useState(false);
 
-  // Broadcast history: shared fetch handle (SSE + interval + mutations all
-  // refetch through `reload`); failures surface instead of rendering empty.
-  const {
-    data: historyData,
-    error: historyError,
-    loading: historyLoading,
-    reload,
-  } = useApi<BroadcastRow[]>(`/api/bots/${botId}/broadcasts`, [botId]);
-  const rows = historyData;
+  const history = useBroadcastHistory(botId);
+  const { rows, error: historyError, loading: historyLoading, reload } = history;
   const deliveryHash = window.location.hash.slice(1);
   const historyReady = rows !== null;
   useEffect(() => {
@@ -198,26 +217,14 @@ export default function BroadcastPage({
       : Boolean(messageText.trim() || mediaUrl.trim()));
   const unsavedGuard = useUnsavedGuard(hasDraft);
 
-  // SSE pings trigger an instant refetch during send-outs; the slow
-  // interval is a backstop.
-  useLiveStream('broadcasts', botId, reload);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        reload();
-      }
-    }, 15000);
-    return () => window.clearInterval(timer);
-  }, [reload]);
-
-  /**
-   * Cancels an active or queued broadcast.
-   */
-  function cancelBroadcast(id: string): void {
-    apiFetch(`/api/bots/${botId}/broadcasts/${id}/cancel`, { method: 'POST' })
-      .then(reload)
-      .catch((err: Error) => setError(localizedErrorMessage(err)));
+  async function changeBroadcast(id: string, action: 'cancel' | 'resume') {
+    try {
+      await apiFetch(`/api/bots/${botId}/broadcasts/${id}/${action}`, { method: 'POST' });
+      setError(null);
+      history.refresh(id);
+    } catch (err) {
+      setError(localizedErrorMessage(err));
+    }
   }
 
   /**
@@ -318,15 +325,14 @@ export default function BroadcastPage({
   function renderRow(row: BroadcastRow, label?: string): React.ReactElement {
     const progress =
       row.total_recipients > 0
-        ? ((row.success_count + row.failed_count) / row.total_recipients) * 100
+        ? Math.min(
+            100,
+            ((row.success_count + row.failed_count + row.unconfirmedCount) / row.total_recipients) *
+              100,
+          )
         : 0;
     return (
-      <Card
-        id={'delivery-' + row.id}
-        key={label ?? row.id}
-        variant="outlined"
-        sx={{ scrollMarginTop: 80 }}
-      >
+      <Card id={'delivery-' + row.id} key={row.id} variant="outlined" sx={{ scrollMarginTop: 80 }}>
         <CardContent sx={{ py: 2 }}>
           <Typography variant="body2" noWrap>
             {row.message_text}
@@ -412,17 +418,28 @@ export default function BroadcastPage({
                       t('features.remaining', {
                         count: Math.max(
                           0,
-                          row.total_recipients - row.success_count - row.failed_count,
+                          row.total_recipients -
+                            row.success_count -
+                            row.failed_count -
+                            row.unconfirmedCount,
                         ),
                       })}
                   {row.clicks > 0 ? ` · ${t('broadcast.clicks', { count: row.clicks })}` : ''}
                 </Typography>
-                {(row.status === 'running' || row.status === 'queued') && (
+                {row.unconfirmedCount > 0 && <Unconfirmed botId={botId} row={row} />}
+                {row.canResume && (
+                  <Button size="small" onClick={() => void changeBroadcast(row.id, 'resume')}>
+                    {t('broadcast.resume')}
+                  </Button>
+                )}
+                {(row.status === 'running' ||
+                  row.status === 'queued' ||
+                  row.status === 'interrupted') && (
                   <Button
                     size="small"
                     color="error"
                     variant="outlined"
-                    onClick={() => cancelBroadcast(row.id)}
+                    onClick={() => void changeBroadcast(row.id, 'cancel')}
                     sx={{ py: 0, px: 1, minHeight: 24, fontSize: '0.75rem' }}
                   >
                     {t('actions.cancel')}
@@ -430,6 +447,9 @@ export default function BroadcastPage({
                 )}
               </Stack>
             </Stack>
+            {row.status === 'interrupted' && !row.canResume && (
+              <Alert severity="warning">{t('broadcast.unsafe')}</Alert>
+            )}
             {row.status === 'running' && <LinearProgress variant="determinate" value={progress} />}
           </Stack>
         </CardContent>
@@ -768,6 +788,20 @@ export default function BroadcastPage({
           <Typography variant="subtitle2" sx={{ mb: 1 }} component="h3">
             {t('broadcast.history')}
           </Typography>
+          <Stack direction="row" spacing={1} sx={{ mb: 1, flexWrap: 'wrap' }}>
+            <Button onClick={reload}>
+              {history.changed ? t('broadcast.changed') : t('actions.refresh')}
+            </Button>
+            <Button
+              disabled={historyLoading || !history.previous}
+              onClick={history.previous ?? undefined}
+            >
+              {t('reliability.previous')}
+            </Button>
+            <Button disabled={historyLoading || !history.next} onClick={history.next ?? undefined}>
+              {t('reliability.next')}
+            </Button>
+          </Stack>
           {historyError && (
             <Alert
               severity="error"
@@ -789,9 +823,14 @@ export default function BroadcastPage({
                 {plainRows.map((row) => renderRow(row))}
                 {[...experiments.entries()].map(([experimentId, experimentRows]) => {
                   const testRows = experimentRows.filter((row) => row.phase === 'test');
-                  const allDone = testRows.every(
-                    (row) => row.status === 'done' || row.status === 'failed',
-                  );
+                  const allDone =
+                    !experimentRows.some((row) => row.phase === 'final') &&
+                    testRows.every(
+                      (row) =>
+                        row.status === 'done' &&
+                        row.variantCount === testRows.length &&
+                        !!row.reviewId,
+                    );
                   return (
                     <Box key={experimentId}>
                       <Stack spacing={1}>

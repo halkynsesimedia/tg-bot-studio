@@ -203,7 +203,11 @@ export function ConnectionSelect({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const { connections, loading, refresh } = useConnections();
+  const { connections: allConnections, loading, refresh } = useConnections();
+  const connections = useMemo(
+    () => allConnections.filter((row) => (row.is_active ?? row.isActive) === 1),
+    [allConnections],
+  );
   const { activeBot } = useBots();
   const targetBotId = botId || activeBot?.id;
   const [manual, setManual] = useState(false);
@@ -380,7 +384,11 @@ export function ConnectionMultiSelect({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const { connections, loading, refresh } = useConnections();
+  const { connections: allConnections, loading, refresh } = useConnections();
+  const connections = useMemo(
+    () => allConnections.filter((row) => (row.is_active ?? row.isActive) === 1),
+    [allConnections],
+  );
   const { activeBot } = useBots();
   const targetBotId = botId || activeBot?.id;
   const [syncing, setSyncing] = useState(false);

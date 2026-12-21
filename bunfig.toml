@@ -1,0 +1,3 @@
+[test]
+# Compiled copies in dist must not be discovered as additional test cases.
+root = "./src"

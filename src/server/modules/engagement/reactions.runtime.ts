@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { BotModuleHandler, type ModuleRuntimeContext } from '../../bot-engine/bot-module-handler';
 import { ModuleHandlerRegistry } from '../../bot-engine/module-handler-registry';
 import { ChatSettingsService } from '../../bot-engine/chat-settings.service';
-import { EngineHelpersService } from '../../bot-engine/engine-helpers.service';
 import { isChatTargeted } from '../../common/utils/chat-targets.util';
 import { EngagementService } from './engagement.service';
 
@@ -22,13 +21,11 @@ export class ReactionsRuntime extends BotModuleHandler {
 
   /**
    * @param {EngagementService} service - Engagement service.
-   * @param {EngineHelpersService} helpers - Shared audience operations.
    * @param {ChatSettingsService} chatSettings - Per-chat config layer.
    * @param {ModuleHandlerRegistry} registry - Handler registry (self sign-up).
    */
   constructor(
     private readonly service: EngagementService,
-    private readonly helpers: EngineHelpersService,
     private readonly chatSettings: ChatSettingsService,
     registry: ModuleHandlerRegistry,
   ) {
@@ -45,8 +42,8 @@ export class ReactionsRuntime extends BotModuleHandler {
     ctx.bot.on('message_reaction', async (update, next) => {
       try {
         const reaction = update.messageReaction;
-        const chatId = (reaction as { chat_id?: number }).chat_id;
-        const userId = (reaction as { user_id?: number }).user_id;
+        const chatId = reaction.chat.id;
+        const userId = reaction.user?.id;
         if (!userId || !chatId) return;
 
         // Effective per-chat weight (chat override -> bot config -> default),
@@ -59,10 +56,19 @@ export class ReactionsRuntime extends BotModuleHandler {
         if (!isChatTargeted(config.targetChats, chatId)) return;
         const pointsPerReaction = Math.max(0, Number(config.pointsPerReaction ?? 1));
 
+        const previous = new Set(
+          reaction.old_reaction.flatMap((r) => (r.type === 'emoji' ? [r.emoji] : [])),
+        );
         for (const entry of reaction.new_reaction) {
-          if (entry.type !== 'emoji') continue;
-          this.service.recordReaction(ctx.botId, entry.emoji);
-          this.helpers.addPoints(ctx.botId, userId, pointsPerReaction);
+          if (entry.type !== 'emoji' || previous.has(entry.emoji)) continue;
+          await this.service.recordReaction(
+            ctx.botId,
+            chatId,
+            reaction.message_id,
+            userId,
+            entry.emoji,
+            pointsPerReaction,
+          );
         }
       } catch (err) {
         this.logger.warn(

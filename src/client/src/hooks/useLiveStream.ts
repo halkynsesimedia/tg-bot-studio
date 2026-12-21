@@ -19,8 +19,8 @@ import { apiFetch, getToken } from '../services/api';
  */
 export function useLiveStream(
   topic: 'support' | 'broadcasts',
-  botId: string | string | undefined,
-  onData: () => void,
+  botId: string | undefined,
+  onData: (id?: string) => void,
 ): void {
   const dataRef = useRef(onData);
   useEffect(() => {
@@ -44,7 +44,18 @@ export function useLiveStream(
     const openSource = (url: string): void => {
       if (disposed) return;
       source = new EventSource(url, { withCredentials: true });
-      source.onmessage = () => dataRef.current();
+      source.onmessage = (event) => {
+        let id: string | undefined;
+        try {
+          const message = JSON.parse(event.data);
+          // Support both the Nest response envelope and a direct SSE payload.
+          const payload = message?.data?.data ?? message?.data ?? message;
+          if (typeof payload?.id === 'string') id = payload.id;
+        } catch {
+          /* Legacy streams sent an empty change ping. */
+        }
+        dataRef.current(id);
+      };
       source.onerror = () => {
         source?.close();
         source = null;

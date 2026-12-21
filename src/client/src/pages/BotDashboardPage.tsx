@@ -160,13 +160,17 @@ export default function BotDashboardPage(): React.ReactElement {
     awaiting: boolean;
   }>(botIdNumber ? `/api/bots/${botIdNumber}/support/attention` : null);
   const { data: deliveries, loading: loadingDeliveries } = useApi<
-    { id: string; status: string; failed_count: number }[]
+    { id: string; status: string; failed_count: number; unconfirmedCount: number }[]
   >(botIdNumber ? `/api/bots/${botIdNumber}/broadcasts` : null);
   const supportRequest = !loadingAttention && attention;
   const failedDelivery =
     !loadingDeliveries &&
     deliveries?.find(
-      (row) => row.failed_count > 0 || row.status === 'failed' || row.status === 'interrupted',
+      (row) =>
+        row.unconfirmedCount > 0 ||
+        row.failed_count > 0 ||
+        row.status === 'failed' ||
+        row.status === 'interrupted',
     );
   const enabledModules = useMemo(
     () => (moduleStates ?? []).filter((m) => m.isEnabled),

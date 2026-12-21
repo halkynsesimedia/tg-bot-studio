@@ -8,7 +8,7 @@ import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { MetricsInterceptor } from './common/interceptors/metrics.interceptor';
-import { isAttachmentSaveRequest } from './common/interceptors/attachment-json.interceptor';
+import { configureHttp } from './common/http-policy';
 import { isDefaultJwtSecretEnv, isDefaultMasterKeyEnv } from './auth/auth-defaults';
 
 /**
@@ -40,28 +40,9 @@ async function bootstrap(): Promise<void> {
   assertProductionCredentials();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    // Register the standard parsers below. Attachment JSON is parsed after authentication.
+    // Route-specific parsers run after the authentication guard.
     bodyParser: false,
-    rawBody: true,
   });
-
-  app.useBodyParser('json', {
-    limit: '25mb',
-    type: (req) =>
-      req.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() === 'application/json' &&
-      !isAttachmentSaveRequest(req.method, req.url),
-  });
-  app.useBodyParser('urlencoded', { limit: '25mb', extended: true });
-
-  const expressApp = app.getHttpAdapter().getInstance();
-  // Trust reverse-proxy hop (default 1 for Coolify / Traefik / Nginx; set TRUST_PROXY=2 if behind Cloudflare).
-  const trustProxyEnv = process.env.TRUST_PROXY;
-  const trustProxy = trustProxyEnv
-    ? Number.isNaN(Number(trustProxyEnv))
-      ? trustProxyEnv
-      : Number(trustProxyEnv)
-    : 1;
-  expressApp.set('trust proxy', trustProxy);
 
   // Security headers. CSP allows: the app's own assets, inline styles (MUI
   // emotion injection), Telegram's WebApp SDK for Mini App pages, Cloudflare Web
@@ -88,40 +69,7 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
-  // CORS configuration:
-  // Allows dashboard assets (<script type="module" crossorigin>), TMA webviews,
-  // and same-origin / proxy requests to load without restriction.
-  // Set CORS_ORIGINS="https://a.example.com,https://b.example.com" or "*" for external clients.
-  const rawCorsOrigins = (process.env.CORS_ORIGINS ?? '').trim();
-  if (rawCorsOrigins === '*' || !rawCorsOrigins) {
-    app.enableCors({
-      origin: true,
-      credentials: true,
-    });
-  } else {
-    const allowed = new Set(
-      rawCorsOrigins
-        .split(',')
-        .map((origin) => origin.trim().replace(/\/+$/, ''))
-        .filter(Boolean),
-    );
-    app.enableCors({
-      origin: (
-        origin: string | undefined,
-        callback: (err: Error | null, allow?: boolean) => void,
-      ) => {
-        // Allow requests with no origin (curl, same-origin direct, mobile) or in allowed list
-        if (!origin || allowed.has(origin)) {
-          callback(null, true);
-        } else {
-          // Gracefully omit CORS headers without throwing an uncaught 500 error
-          callback(null, false);
-        }
-      },
-      credentials: true,
-    });
-  }
-
+  configureHttp(app);
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.useGlobalFilters(new HttpExceptionFilter());
@@ -141,9 +89,8 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   const port = Number(process.env.PORT) || 3000;
-  // No explicit host: binds all interfaces with dual-stack (IPv4 + IPv6),
-  // keeping container healthchecks against localhost functional.
-  await app.listen(port);
+  if (process.env.LISTEN_HOST) await app.listen(port, process.env.LISTEN_HOST);
+  else await app.listen(port);
   new Logger('Bootstrap').log(`Telegram Bot Studio listening on port ${port}`);
 }
 

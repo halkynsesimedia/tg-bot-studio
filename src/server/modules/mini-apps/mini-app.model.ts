@@ -139,50 +139,21 @@ export class MiniAppModel {
   }
 
   /**
-   * Creates an order.
-   */
-  async createOrder(data: {
-    botId: string;
-    appId: string;
-    telegramId: number | bigint;
-    totalAmount: number;
-    currency: string;
-    itemsJson: string;
-  }): Promise<MiniAppOrderEntity> {
-    const created = await this.prisma.miniAppOrder.create({
-      data: {
-        botId: data.botId,
-        appId: data.appId,
-        telegramId: BigInt(data.telegramId),
-        totalAmount: data.totalAmount,
-        currency: data.currency,
-        itemsJson: data.itemsJson,
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-      },
-    });
-    return this.toOrderEntity(created);
-  }
-
-  /**
    * Lists orders for an app.
    */
-  async listOrders(botId: string, appId: string, limit = 500): Promise<MiniAppOrderEntity[]> {
+  async listOrders(
+    botId: string,
+    appId: string,
+    limit = 500,
+    skip = 0,
+  ): Promise<MiniAppOrderEntity[]> {
     const rows = await this.prisma.miniAppOrder.findMany({
       where: { botId, appId },
-      orderBy: { createdAt: 'desc' },
+      skip,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
     return rows.map((r) => this.toOrderEntity(r));
-  }
-
-  /**
-   * Updates one order's lifecycle status (pending → pending_payment → paid).
-   */
-  async updateOrderStatus(orderId: string, status: string): Promise<void> {
-    await this.prisma.miniAppOrder
-      .update({ where: { id: orderId }, data: { status } })
-      .catch(() => undefined);
   }
 
   /**

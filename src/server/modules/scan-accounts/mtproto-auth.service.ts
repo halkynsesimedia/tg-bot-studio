@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { SystemSettingsService } from '../../database/system-settings.service';
-import { openSecret, sealSecret } from '../../common/utils/secret-box.util';
-import { DEFAULT_JWT_SECRET } from '../../auth/auth-defaults';
+import { DataKeysService } from '../../database/data-keys.service';
 import { ScanAccountModel } from './scan-account.model';
 import { toScanAccountRow, type ScanAccountRow } from './scan-account.entity';
 import { loadGramjs, type GramjsClient } from './gramjs-loader';
@@ -52,6 +51,7 @@ export class MtprotoAuthService {
   constructor(
     private readonly settings: SystemSettingsService,
     private readonly scanModel: ScanAccountModel,
+    private readonly keys: DataKeysService,
   ) {}
 
   /**
@@ -210,7 +210,7 @@ export class MtprotoAuthService {
   ): Promise<GramjsClient> {
     const { apiId, apiHash } = this.credentialsOrThrow();
     const gram = await loadGramjs();
-    const session = openSecret(sessionEnc, this.boxKey());
+    const session = this.openSession(sessionEnc);
     const client = new gram.TelegramClient(new gram.StringSession(session), apiId, apiHash, {
       connectionRetries: 2,
       ...limits,
@@ -232,7 +232,7 @@ export class MtprotoAuthService {
    * @returns {string} Sealed envelope.
    */
   sealSession(session: string): string {
-    return sealSecret(session, this.boxKey());
+    return this.keys.store.sealSession(session);
   }
 
   /**
@@ -336,11 +336,7 @@ export class MtprotoAuthService {
     );
   }
 
-  /**
-   * Key material for session sealing (JWT secret of the studio).
-   * @returns {string} Key material.
-   */
-  private boxKey(): string {
-    return process.env.JWT_SECRET ?? DEFAULT_JWT_SECRET;
+  openSession(envelope: string) {
+    return this.keys.store.openSession(envelope);
   }
 }

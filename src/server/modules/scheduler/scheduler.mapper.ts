@@ -24,6 +24,8 @@ export function toScheduledPostRow(p: ScheduledPostWithFileNames): ScheduledPost
     buttons_json: p.buttonsJson,
     scheduled_at: p.scheduledAt,
     status: p.status,
+    retryAt: p.retryAt,
+    retryCount: p.retryCount,
     botId: p.botId,
     targetChatId: p.targetChatId,
     messageText: p.messageText,

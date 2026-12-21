@@ -39,3 +39,13 @@ Thumbs.db
 .zcode/
 IMPROVEMENT_REPORT.md
 /website/public/releases.json
+
+# Local database recovery material
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.key
+*.current
+*.db.enc
+*.partial

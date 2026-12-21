@@ -85,6 +85,12 @@
     "discard": "Verwerfen"
   },
   "status": {
+    "partial_retry": "Dateien gesendet · erneuter Versuch geplant",
+    "partial_failed": "Dateien gesendet · Nachricht abgelehnt",
+    "partial_unknown": "Dateien gesendet · Nachricht prüfen",
+    "retryMessage": "Nur Nachricht erneut senden",
+    "confirmMessage": "Zustellung bestätigen",
+    "checkMessage": "Prüfe zuerst den Chat. Die Nachricht könnte doppelt ankommen. Dateien werden nicht erneut gesendet.",
     "active": "Aktiv",
     "starting": "Startet",
     "failed": "Fehlgeschlagen",
@@ -97,7 +103,9 @@
     "done": "Fertig",
     "pending": "Ausstehend",
     "paused": "Pausiert",
-    "retrying": "Erneuter Versuch"
+    "retrying": "Erneuter Versuch",
+    "unconfirmed": "Zustellung vor erneutem Versand prüfen",
+    "sending": "Wird gesendet"
   },
   "bots": {
     "addTitle": "Bot hinzufügen",
@@ -215,14 +223,17 @@
     "manualEntry": "Manuelle Eingabe",
     "backToSelect": "Aus Verbindungen wählen",
     "empty": "Noch keine Verbindungen. Füge deine Gruppen und Kanäle hier einmal hinzu, und jedes Modul bietet sie als Dropdown-Ziele an.",
-    "emptyHint": "Tipp: Chats, denen der Bot hinzugefügt wurde, werden automatisch erkannt und importiert; mit „Vom Bot synchronisieren“ importierst du sie sofort.",
+    "emptyHint": "Standardmäßig wartet der Bot in neuen Chats auf deine Freigabe. Die automatische Freigabe gilt nur für danach erkannte Chats.",
     "chatIdHelp": "Numerische ID (-100…) oder öffentlicher @Benutzername",
     "deleteConfirm": "Verbindung „{{title}}“ löschen? Module, die sie verwenden, behalten ihre gespeicherten IDs.",
-    "autoSyncTooltip": "Jede Gruppe und jeden Kanal, denen der Bot hinzugefügt wird, automatisch importieren",
-    "autoSync": "Auto-Sync",
-    "autoSyncAria": "Erkannte Chats automatisch synchronisieren",
-    "syncedCount": "{{count}} vom Bot erkannte Chat(s) synchronisiert.",
-    "nothingToSync": "Der Bot hat noch keine Chats erkannt. Füge ihn zuerst einer Gruppe oder einem Kanal hinzu.",
+    "autoApprove": "Neue Gruppen und Kanäle automatisch genehmigen",
+    "approvalHint": "Standardmäßig wartet der Bot in neuen Chats auf deine Freigabe. Die automatische Freigabe gilt nur für danach erkannte Chats.",
+    "pending": "Ausstehende Freigaben",
+    "rejected": "Abgelehnt",
+    "approve": "Genehmigen",
+    "reject": "Ablehnen",
+    "syncedCount": "Ausstehende Freigaben unter Verbindungen ({{count}}).",
+    "nothingToSync": "Keine ausstehenden Freigaben.",
     "type": "Typ",
     "typeChannel": "Kanal",
     "typeGroup": "Gruppe",
@@ -282,7 +293,8 @@
     "DELIVERY_UNCONFIRMED": "Die Zustellung ist noch unbestätigt. Ein erneuter Versuch sendet keine zweite Kopie.",
     "SCHEDULE_FUTURE": "Wähle ein Datum und eine Uhrzeit in der Zukunft.",
     "APP_NAME_REQUIRED": "Gib deiner App einen Namen.",
-    "FORM_CHANGED": "Das Formular wurde in einem anderen Tab geändert. Öffne die neue Version oder behalte deinen Entwurf zum erneuten Speichern."
+    "FORM_CHANGED": "Das Formular wurde in einem anderen Tab geändert. Öffne die neue Version oder behalte deinen Entwurf zum erneuten Speichern.",
+    "SESSION_KEY_UNAVAILABLE": "Sitzungsschlüssel fehlt. Stelle frühere Schlüssel wieder her oder verbinde die betroffenen Konten neu."
   },
   "common": {
     "search": "Suche",
@@ -492,7 +504,12 @@
     "testSplit": "Testgruppe",
     "queueAb": "Experiment starten",
     "chooseWinner": "Gewinner wählen & ausrollen",
-    "clicks": "{{count}} Klicks"
+    "clicks": "{{count}} Klicks",
+    "resume": "Fortsetzen",
+    "unsafe": "Zielgruppe oder Versandprotokoll ist nicht überprüfbar. Fortsetzung ist gesperrt.",
+    "uncertain": "{{total}} unbestätigte Zustellungen",
+    "inspect": "Prüfe diese Telegram-IDs vor erneutem Kontakt. Beim Fortsetzen werden sie übersprungen.",
+    "changed": "Neue Aktivitäten anzeigen"
   },
   "crm": {
     "profileUpdated": "Abonnentenprofil aktualisiert",
@@ -627,7 +644,7 @@
     "tabDeliveryLog": "Zustellungsprotokoll",
     "targetUrl": "Ziel-URL",
     "signingSecret": "Signaturgeheimnis",
-    "signingSecretHelp": "Wird als HMAC-SHA256 in X-Studio-Signature gesendet",
+    "signingSecretHelp": "Für einen automatisch generierten Schlüssel leer lassen oder 32–200 Zeichen eingeben. HMAC-SHA256 wird verwendet.",
     "eventsLabel": "Ereignisse (kommagetrennt, leer = alle)",
     "eventsHelp": "order_created, form_submitted, support_message",
     "quickAddEvents": "Ereignisse schnell hinzufügen:",
@@ -648,7 +665,18 @@
     "time": "Zeit",
     "statusError": "Fehler",
     "deleteEndpointConfirm": "Möchtest du den ausgehenden Webhook-Endpunkt „{{url}}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
-    "deleteInboundConfirm": "Möchtest du diesen eingehenden Webhook wirklich löschen? Externe Integrationen, die an seine URL posten, funktionieren dann nicht mehr."
+    "deleteInboundConfirm": "Möchtest du diesen eingehenden Webhook wirklich löschen? Externe Integrationen, die an seine URL posten, funktionieren dann nicht mehr.",
+    "keyOnce": "Kopiere den Signaturschlüssel jetzt. Er wird nur einmal angezeigt.",
+    "rotate": "Schlüssel wechseln",
+    "rotationNotice": "Der bisherige Schlüssel wird sofort ungültig. Aktualisiere die Integration mit dem neuen Schlüssel.",
+    "weakKey": "Versand pausiert. Schlüssel wechseln und fehlgeschlagene Zustellungen erneut versuchen.",
+    "onlyFailed": "Nur fehlgeschlagene",
+    "attempts": "Versuche",
+    "endpoint": "Endpunkt-ID",
+    "delivered": "Zugestellt",
+    "failed": "Fehlgeschlagen",
+    "pending": "In Warteschlange",
+    "weakInboundKey": "Vor Verwendung dieses Webhooks den Signaturschlüssel erneuern und die aufrufende Anwendung aktualisieren."
   },
   "engagement": {
     "title": "Interaktion",
@@ -692,12 +720,30 @@
     "channel": "Kanal",
     "channelHelp": "Der Bot muss diesen Kanal verwalten",
     "periodDays": "Zeitraum (Tage)",
-    "grantSubscription": "Abonnement gewähren",
+    "grantSubscription": "Einladung senden",
     "vipRecordsAria": "VIP-Abonnements",
     "subscriber": "Abonnent",
     "expires": "Läuft ab",
     "state": "Zustand",
-    "expired": "Abgelaufen"
+    "expired": "Abgelaufen",
+    "invalidPrice": "Gib 1 bis 10.000 ganze Stars ein.",
+    "inviteFailed": "Die Einladung wurde erstellt. Telegram hat die Nachricht nicht bestätigt. Teile den Link privat.",
+    "invitation": "Einladung",
+    "check": "Mitgliedschaft prüfen",
+    "revoke": "Widerrufen",
+    "revokeHint": "Einladung widerrufen und den bestätigten Abonnenten aus dem Kanal entfernen? Dies löst keine Erstattung aus.",
+    "stateLabel": {
+      "created": "Erstellt",
+      "sent": "Gesendet",
+      "failed": "Nachricht unbestätigt",
+      "legacy": "Altbestand",
+      "unverified": "Unbestätigt",
+      "waiting": "Beitritt ausstehend",
+      "active": "Aktiv",
+      "left": "Ausgetreten",
+      "expired": "Abgelaufen",
+      "revoked": "Widerrufen"
+    }
   },
   "messageScore": {
     "periodDaily": "Heute",
@@ -1131,7 +1177,8 @@
       "errPhone": "Gib eine gültige Telefonnummer im internationalen Format ein.",
       "errCode": "Der Code ist ungültig oder abgelaufen.",
       "errPassword": "Das Passwort ist falsch."
-    }
+    },
+    "keyMissing": "Schlüssel fehlt"
   },
   "backfill": {
     "title": "Rückwirkende Indizierung (Backfill)",
@@ -1260,7 +1307,7 @@
     "recipients": "Empfängerzahl · {{count}}",
     "sendCount": "An {{count}} Abonnenten senden",
     "noRecipients": "Keine passenden Abonnenten. Ändere den Filter oder warte auf die erste Nachricht an den Bot.",
-    "groupSteps": "Füge den Bot in Telegram zur Gruppe hinzu und wähle Meine Gruppen finden. Prüfe bei ausbleibendem Ergebnis die Mitgliedschaft und sende einen Befehl in der Gruppe.",
+    "groupSteps": "Füge den Bot in Telegram einer Gruppe oder einem Kanal hinzu. Wähle „Meine Gruppen finden“, prüfe die Chat-ID und genehmige die Verbindung.",
     "addInTelegram": "In Telegram zur Gruppe hinzufügen",
     "findGroups": "Meine Gruppen finden",
     "flowExample": "Mit Frage und Antwort beginnen",
@@ -1370,7 +1417,8 @@
       "form_submitted": "Formular abgeschickt",
       "support_message": "Supportanfrage eingegangen",
       "member_joined": "Mitglied beigetreten",
-      "points_updated": "Punkte geändert"
+      "points_updated": "Punkte geändert",
+      "order_paid": "Bestellung bezahlt"
     },
     "replyTo": "Antwort an {{name}}",
     "sendTo": "An {{name}} senden",
@@ -1405,6 +1453,26 @@
     "connectionFailed": "Keine Verbindung. Versuche es gleich erneut.",
     "sendNow": "Jetzt senden",
     "sendNowConfirm": "Diesen Beitrag jetzt an die gewählten Chats senden?"
+  },
+  "reliability": {
+    "retry": "Erneut versuchen",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "dailyPoints": "Tägliche Punkte (UTC)",
+    "payments": "Stars · alle Bot-Zahlungen",
+    "reconcile": "Zahlung erneut prüfen",
+    "review": "Nur offene Zahlungen",
+    "mismatch": "Prüfe Käufer, Bot, Währung, Betrag und Bestellstatus. Abweichungen verhindern die Freigabe.",
+    "retention": "{{total}} Antworten · {{days}} Tage Aufbewahrung",
+    "keepAll": "{{total}} Antworten · keine automatische Löschung",
+    "export": "Alle als CSV exportieren",
+    "scanHistory": "Mit Telegram abgleichen",
+    "nextHistory": "Nächste 100 Transaktionen prüfen",
+    "historyResult": "{{checked}} Telegram-Transaktionen geprüft. {{imported}} Belege zur Prüfung hinzugefügt. Keine automatische Lieferung. Vor der Freigabe alle Seiten und Rückerstattungen prüfen.",
+    "confirmHistory": "Prüfen Sie, dass Zahlung {{id}} weder erstattet noch anderweitig erfüllt wurde. Bei Übereinstimmung wird die Bestellung als bezahlt markiert und die Lieferung eingereiht. Fortfahren?",
+    "refund": "Erstattung erfasst. Lieferung gesperrt."
   },
   "youtubeRss": {
     "addChannel": "YouTube-Kanal hinzufügen",

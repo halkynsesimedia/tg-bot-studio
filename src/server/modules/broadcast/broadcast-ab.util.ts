@@ -64,3 +64,54 @@ export function variantScore(row: {
   const deliveryRate = row.totalRecipients > 0 ? row.successCount / row.totalRecipients : 0;
   return ctr * 1000 + deliveryRate;
 }
+
+type Plan = Pick<
+  import('@prisma/client').Broadcast,
+  | 'reviewId'
+  | 'phase'
+  | 'experimentId'
+  | 'variantIndex'
+  | 'variantCount'
+  | 'splitPercent'
+  | 'deliveryVersion'
+  | 'rolloutFor'
+  | 'winnerBroadcastId'
+>;
+
+/** V1 checkpoint gaps have no recipient reservations. Never replay them speculatively. */
+export function hasAudiencePlan(row: Plan): row is Plan & { reviewId: string } {
+  if (row.deliveryVersion !== 2 || !row.reviewId) return false;
+  if (!row.experimentId)
+    return (
+      !row.phase &&
+      !row.rolloutFor &&
+      row.variantCount === null &&
+      row.variantIndex === null &&
+      row.splitPercent === null
+    );
+  const { variantIndex: i, variantCount: n, splitPercent: p } = row;
+  return (
+    i !== null &&
+    n !== null &&
+    p !== null &&
+    n >= 2 &&
+    n <= 3 &&
+    i >= 0 &&
+    i < n &&
+    p >= 5 &&
+    p <= 50 &&
+    ((row.phase === 'test' && !row.rolloutFor) ||
+      (row.phase === 'final' && row.rolloutFor === row.experimentId && !!row.winnerBroadcastId))
+  );
+}
+
+/** One selector for the original send, a resumed send and the winner rollout. */
+export function audienceSelector(row: Plan) {
+  if (!hasAudiencePlan(row)) throw new Error('Missing or incomplete broadcast plan');
+  if (!row.experimentId) return () => true;
+  const split = row.splitPercent!;
+  const count = row.variantCount!;
+  const index = row.variantIndex!;
+  if (row.phase === 'final') return (id: number) => !isInTestSplit(id, split);
+  return (id: number) => isInTestSplit(id, split) && variantIndexFor(id, count) === index;
+}

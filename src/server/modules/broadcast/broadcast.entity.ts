@@ -21,6 +21,15 @@ export interface BroadcastRow {
   successCount: number;
   failedCount: number;
   createdAt: string | null;
+  experiment_id: string | null;
+  variant_label: string | null;
+  variantIndex: number | null;
+  variantCount: number | null;
+  splitPercent: number | null;
+  reviewId: string | null;
+  canResume: boolean;
+  unconfirmedCount: number;
+  winnerBroadcastId: string | null;
   experimentId: string | null;
   variantLabel: string | null;
   phase: string | null;

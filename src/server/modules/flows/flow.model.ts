@@ -186,6 +186,26 @@ export class FlowModel {
     await this.prisma.flowState.deleteMany({ where: { flowId, telegramId } });
   }
 
+  /** Claim only the continuation observed by this sweep. A concurrent restart, later
+   * input or new session must never recreate the previous state or repeat a message. */
+  async claimDueState(state: FlowState) {
+    if (!state.resumeAt) return false;
+    const { botId, flowId, telegramId, nodeId, resumeAt, updatedAt } = state;
+    const claimed = await this.prisma.flowState.updateMany({
+      where: {
+        botId,
+        flowId,
+        telegramId,
+        nodeId,
+        resumeAt,
+        updatedAt,
+        flow: { botId, isActive: 1 },
+      },
+      data: { resumeAt: null, waitInput: 0, updatedAt: new Date().toISOString() },
+    });
+    return claimed.count === 1;
+  }
+
   /**
    * Lists sessions whose delay elapsed, across every active flow of a bot.
    * @param {number} botId - Owning bot id.
@@ -197,13 +217,14 @@ export class FlowModel {
     nowIso: string,
   ): Promise<Array<{ state: FlowState; flow: Flow }>> {
     const states = await this.prisma.flowState.findMany({
-      where: { botId, resumeAt: { not: null, lte: nowIso } },
+      where: { botId, flow: { botId, isActive: 1 }, resumeAt: { not: null, lte: nowIso } },
+      orderBy: [{ resumeAt: 'asc' }, { flowId: 'asc' }, { telegramId: 'asc' }],
       take: 200,
     });
     if (states.length === 0) return [];
     const flowIds = [...new Set(states.map((s) => s.flowId))];
     const flows = await this.prisma.flow.findMany({
-      where: { id: { in: flowIds }, isActive: 1 },
+      where: { botId, id: { in: flowIds }, isActive: 1 },
     });
     const byId = new Map(flows.map((f) => [f.id, f]));
     return states

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { tmaFetch } from '../api';
-import { haptic, isInsideTelegram, webApp } from '../sdk/telegram';
+import { haptic, isInsideTelegram } from '../sdk/telegram';
 import { createT } from '../i18n';
 import type { TmaAppConfig } from '../App';
 
@@ -34,13 +34,9 @@ export default function Support({ config }: { config: TmaAppConfig }): React.Rea
     setSending(true);
     setStatus(null);
     try {
-      const user = webApp?.initDataUnsafe?.user;
-      const senderName = [user?.first_name, user?.username ? `@${user.username}` : '']
-        .filter(Boolean)
-        .join(' ');
       await tmaFetch(`/api/tma/${config.slug}/support`, {
         method: 'POST',
-        body: JSON.stringify({ message, senderName: senderName || undefined }),
+        body: JSON.stringify({ message }),
       });
       haptic('medium');
       setStatus(t('support.sent', 'Your request has been sent. We will get back to you soon.'));

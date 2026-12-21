@@ -4,7 +4,7 @@
 2. Choose the **Docker Compose** build pack. Set the repository root as the base directory and select `/docker-compose.yml`. The service name is `studio` and it builds using the repository's `Dockerfile`.
 3. Choose the source revision. If the Git source selector supports tags, use a stable release tag. Otherwise connect a fork or deployment branch pinned to that tag's commit. Disable auto-deploy if you want to gate releases on backups and a maintenance window.
 4. In the per-service domain settings, assign `https://studio.example.com:3000` to `studio`. The `:3000` selects the container port in Coolify. The external URL is `https://studio.example.com`. Point DNS to the Coolify proxy and confirm certificate issuance.
-5. Keep the Compose mount `studio_data:/app/data`. The shipped file explicitly names the volume `tg_bot_studio_data`. Check the mounted volume in the deployment and remember its actual host-side name. Use a different volume for staging.
+5. Preserve `studio_data:/app/data`, `studio_keys:/app/keys` and `studio_backups:/app/backups`. Check actual mount names and assign separate names for staging. Copy recovery keys off-host separately from archives.
 
 ## Set runtime variables
 
@@ -14,7 +14,7 @@ Set these under the application's environment variables. Use two independent ran
 ADMIN_MASTER_KEY=replace_with_first_random_value
 JWT_SECRET=replace_with_second_random_value
 APP_URL=https://studio.example.com
-CORS_ORIGINS=https://studio.example.com
+CORS_ORIGINS=
 TRUST_PROXY=1
 ```
 
@@ -29,6 +29,6 @@ Set `APP_URL` explicitly even if Coolify can inject a domain variable. Keep the 
 
 ## Update the same resource
 
-Back up SQLite, the existing volume and runtime secrets first. Advance the selected revision, then redeploy the same application on the same server with the same mount. Avoid parallel deployments that overlap bot polling. Inspect the migration logs and run the [post-deploy checks](#guide/deploy/updates). Coolify image rollback restores code. Use a matching database and volume snapshot if the newer code already changed the schema.
+Follow the [preflight and backup checklist](#guide/deploy/backups) for data, keys, archives and runtime secrets first. Advance the selected revision, then redeploy the same application on the same server with the same mounts. Avoid parallel deployments that overlap bot polling. Inspect the migration logs and run the [post-deploy checks](#guide/deploy/updates). Coolify image rollback restores code. Use a matching database and volume snapshot if the newer code already changed the schema.
 
 [Coolify Docker Compose guide](https://coolify.io/docs/applications/builds/docker-compose) · [Coolify storage mounts](https://coolify.io/docs/core/persistent-storage/storage-mounts/overview)

@@ -40,8 +40,22 @@ export class BotUserModel {
   }
 
   /**
-   * Finds a user by botId and telegramId.
+   * Fetches display names for one bounded page of bot-scoped users.
    */
+  async findNamesForPage(users: Array<{ bot_id: string; telegram_id: number }>) {
+    const byBot = new Map<string, bigint[]>();
+    for (const user of users) {
+      const ids = byBot.get(user.bot_id) ?? [];
+      ids.push(BigInt(user.telegram_id));
+      byBot.set(user.bot_id, ids);
+    }
+    const rows = await this.prisma.botUser.findMany({
+      where: { OR: Array.from(byBot, ([botId, ids]) => ({ botId, telegramId: { in: ids } })) },
+      select: { botId: true, telegramId: true, firstName: true, username: true },
+    });
+    return new Map(rows.map((row) => [`${row.botId}:${row.telegramId}`, row]));
+  }
+
   async findByTelegramId(
     botId: string,
     telegramId: number | bigint,

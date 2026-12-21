@@ -1,186 +1,139 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { createHash } from 'node:crypto';
-import * as fs from 'fs';
-import * as path from 'path';
+import { Injectable, Logger, NotFoundException, type OnApplicationShutdown } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Database } from 'bun:sqlite';
+import * as fs from 'node:fs';
+import { join, resolve, extname } from 'node:path';
 import { iconFile } from '../modules/achievements/achievement-icons';
-import { Prisma } from '@prisma/client';
 import { PrismaService } from './prisma.service';
+import { DataKeysService } from './data-keys.service';
+import { privateDirectory } from './studio-keys';
+import { encryptSnapshot } from './backup-archive';
 
 export interface BackupInfo {
   filename: string;
   sizeBytes: number;
   createdAt: string;
+  encrypted: true;
+  durationMs?: number;
 }
+const allowed = /^studio_backup_[0-9T\-Z]+_[a-f0-9-]{36}\.db\.enc$/;
 
-/**
- * Service managing SQLite atomic backups via VACUUM INTO.
- */
+/** Atomic, streamed, authenticated backups. The HTTP API never serves keys or raw snapshots. */
 @Injectable()
-export class BackupService {
+export class BackupService implements OnApplicationShutdown {
   private readonly logger = new Logger(BackupService.name);
-  private readonly backupDir = path.resolve(process.env.DATA_DIR || 'data', 'backups');
-
-  constructor(private readonly prisma: PrismaService) {
-    if (!fs.existsSync(this.backupDir)) {
-      fs.mkdirSync(this.backupDir, { recursive: true });
-    }
+  private readonly data = resolve(process.env.DATA_DIR || 'data');
+  readonly backupDir = privateDirectory(
+    resolve(process.env.STUDIO_BACKUP_DIR || join(this.data, 'backups', 'encrypted')),
+  );
+  private readonly staging = privateDirectory(join(this.data, 'backup-staging'));
+  private active?: Promise<BackupInfo>;
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly keys: DataKeysService,
+  ) {
+    if (this.backupDir === keys.store.dir || this.backupDir === this.staging)
+      throw new Error('Configure separate key, backup and staging directories');
   }
 
-  /**
-   * Writes a restore manifest next to a backup: schema version (latest applied
-   * migration), a fingerprint of the JWT secret, and row counts. Restore
-   * documentation uses the fingerprint to detect the "restored onto a host
-   * with a different JWT_SECRET → all sessions invalid" footgun.
-   * @param {string} filename - Backup filename the manifest describes.
-   * @returns {Promise<void>} Resolves once the manifest is written.
-   */
-  async writeManifest(filename: string): Promise<void> {
-    try {
-      const migrations = await this.prisma.$queryRaw<Array<{ migration_name: string }>>(
-        Prisma.sql`SELECT migration_name FROM _prisma_migrations ORDER BY finished_at DESC LIMIT 1`,
-      );
-      const counts = await Promise.all([
-        this.prisma.bot.count(),
-        this.prisma.botUser.count(),
-        this.prisma.broadcast.count(),
-      ]);
-      const jwtSecret = process.env.JWT_SECRET || '';
-      const manifest = {
-        filename,
-        createdAt: new Date().toISOString(),
-        schemaVersion: migrations[0]?.migration_name ?? 'unknown',
-        jwtSecretFingerprint: jwtSecret
-          ? createHash('sha256').update(jwtSecret).digest('hex').slice(0, 12)
-          : null,
-        counts: {
-          bots: counts[0],
-          botUsers: counts[1],
-          broadcasts: counts[2],
-        },
-      };
-      fs.writeFileSync(
-        path.join(this.backupDir, `${filename}.manifest.json`),
-        JSON.stringify(manifest, null, 2),
-      );
-    } catch (error) {
-      this.logger.warn(
-        `Backup manifest write failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
+  async onApplicationShutdown() {
+    await this.active?.catch(() => undefined);
   }
 
-  /**
-   * Triggers an atomic VACUUM INTO backup of the SQLite database.
-   */
-  async createBackup(): Promise<BackupInfo> {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `studio_backup_${timestamp}.db`;
-    const fullPath = path.join(this.backupDir, filename);
-    const staging = fullPath + '.partial';
-    const escapedSqlPath = staging.replace(/\\/g, '/');
+  createBackup() {
+    this.active ??= this.snapshot().finally(() => {
+      this.active = undefined;
+    });
+    return this.active;
+  }
 
-    this.logger.log(`Creating database backup at ${fullPath}...`);
-    await this.prisma.$executeRaw`VACUUM INTO ${escapedSqlPath}`;
-
+  private async snapshot(): Promise<BackupInfo> {
+    const start = Date.now();
+    const filename = `studio_backup_${new Date(start).toISOString().replace(/[:.]/g, '-')}_${randomUUID()}.db.enc`;
+    const target = join(this.backupDir, filename);
+    const dir = fs.mkdtempSync(join(this.staging, 'snapshot-'));
+    const source = join(dir, 'studio.db');
     try {
-      const snapshot = new Database(staging);
-      try {
-        const icons = snapshot
-          .query("SELECT DISTINCT icon FROM achievements WHERE icon<>'' AND icon NOT LIKE 'data:%'")
-          .all() as { icon: string }[];
-        snapshot.transaction(() => {
-          for (const { icon } of icons) {
-            const data = fs.readFileSync(iconFile(icon));
-            snapshot
-              .query('UPDATE achievements SET icon=? WHERE icon=?')
-              .run(
-                'data:image/' + path.extname(icon).slice(1) + ';base64,' + data.toString('base64'),
-                icon,
-              );
-          }
-        })();
-      } finally {
-        snapshot.close();
+      this.keys.store.current('backup');
+      await this.prisma.$executeRaw`VACUUM INTO ${source.replace(/\\/g, '/')}`;
+      fs.chmodSync(source, 0o600);
+      this.embedIcons(source);
+      const manifest = await encryptSnapshot(source, target, this.keys.store);
+      const durationMs = Date.now() - start;
+      const sizeBytes = fs.statSync(target).size;
+      await this.prisma.systemSetting
+        .upsert({
+          where: { key: 'backup_last_duration_ms' },
+          create: { key: 'backup_last_duration_ms', value: String(durationMs) },
+          update: { value: String(durationMs) },
+        })
+        .catch(() => this.logger.warn('Could not record backup duration'));
+      this.logger.log(
+        `Encrypted backup ${filename} completed in ${durationMs} ms (${sizeBytes} bytes)`,
+      );
+      for (const old of this.listBackups().slice(10)) {
+        try {
+          this.deleteBackup(old.filename);
+        } catch {
+          this.logger.warn('Could not prune an old encrypted backup');
+        }
       }
-      fs.renameSync(staging, fullPath);
-    } catch (error) {
-      fs.rmSync(staging, { force: true });
-      throw error;
+      return { filename, sizeBytes, createdAt: manifest.createdAt, encrypted: true, durationMs };
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
-    const stats = fs.statSync(fullPath);
-    this.logger.log(`Backup completed successfully: ${filename} (${stats.size} bytes)`);
-
-    // Prune old backups, keep last 10, and record the restore manifest.
-    this.pruneOldBackups(10);
-    await this.writeManifest(filename);
-
-    return {
-      filename,
-      sizeBytes: stats.size,
-      createdAt: stats.birthtime.toISOString(),
-    };
   }
 
-  /**
-   * Lists all existing backups sorted newest first.
-   */
-  listBackups(): BackupInfo[] {
-    if (!fs.existsSync(this.backupDir)) return [];
-    const files = fs.readdirSync(this.backupDir);
-    const backups: BackupInfo[] = [];
+  private embedIcons(path: string) {
+    const db = new Database(path);
+    try {
+      db.exec('PRAGMA journal_mode=DELETE');
+      const icons = db
+        .query("SELECT DISTINCT icon FROM achievements WHERE icon<>'' AND icon NOT LIKE 'data:%'")
+        .all() as { icon: string }[];
+      db.transaction(() => {
+        for (const { icon } of icons) {
+          const data = fs.readFileSync(iconFile(icon));
+          db.query('UPDATE achievements SET icon=? WHERE icon=?').run(
+            'data:image/' + extname(icon).slice(1) + ';base64,' + data.toString('base64'),
+            icon,
+          );
+        }
+      })();
+    } finally {
+      db.close();
+    }
+  }
 
-    for (const file of files) {
-      if (!file.endsWith('.db')) continue;
-      const fullPath = path.join(this.backupDir, file);
+  listBackups() {
+    const files: BackupInfo[] = [];
+    for (const filename of fs.readdirSync(this.backupDir)) {
+      if (!allowed.test(filename)) continue;
       try {
-        const stats = fs.statSync(fullPath);
-        backups.push({
-          filename: file,
-          sizeBytes: stats.size,
-          createdAt: stats.birthtime.toISOString(),
-        });
-      } catch {}
+        const stat = fs.lstatSync(join(this.backupDir, filename));
+        if (stat.isFile())
+          files.push({
+            filename,
+            sizeBytes: stat.size,
+            createdAt: stat.mtime.toISOString(),
+            encrypted: true,
+          });
+      } catch {
+        /* A concurrent delete already removed it. */
+      }
     }
-
-    return backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return files.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  /**
-   * Resolves the safe absolute path for downloading a backup.
-   */
-  getBackupPath(filename: string): string {
-    const safeName = path.basename(filename);
-    const fullPath = path.join(this.backupDir, safeName);
-    if (!fs.existsSync(fullPath)) {
-      throw new NotFoundException(`Backup file ${safeName} not found`);
-    }
-    return fullPath;
+  getBackupPath(filename: string) {
+    const file = join(this.backupDir, filename);
+    if (!allowed.test(filename) || !fs.lstatSync(file, { throwIfNoEntry: false })?.isFile())
+      throw new NotFoundException('Unknown encrypted backup');
+    return file;
   }
 
-  /**
-   * Deletes a backup file.
-   */
   deleteBackup(filename: string): { deleted: true } {
-    const fullPath = this.getBackupPath(filename);
-    fs.unlinkSync(fullPath);
-    this.logger.log(`Deleted backup: ${filename}`);
+    fs.unlinkSync(this.getBackupPath(filename));
     return { deleted: true };
-  }
-
-  /**
-   * Keeps at most `keepCount` newest backups.
-   */
-  private pruneOldBackups(keepCount: number): void {
-    const backups = this.listBackups();
-    if (backups.length <= keepCount) return;
-
-    const toDelete = backups.slice(keepCount);
-    for (const b of toDelete) {
-      try {
-        fs.unlinkSync(path.join(this.backupDir, b.filename));
-        this.logger.log(`Pruned old backup: ${b.filename}`);
-      } catch {}
-    }
   }
 }

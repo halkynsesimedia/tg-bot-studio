@@ -1,3 +1,4 @@
+import { attachChatApproval } from './chat-approval';
 import { CaptchaRuntime } from '../modules/moderation/captcha.runtime';
 import { replyInCommandThread } from './reply-in-command-thread';
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
@@ -10,7 +11,12 @@ import { createTelegramBot } from '../common/utils/telegram-api.util';
 import { ChatConnectionModel } from '../modules/connections/chat-connection.model';
 import { EngineHelpersService } from './engine-helpers.service';
 import { ModuleHandlerRegistry } from './module-handler-registry';
-import { PaymentEventsService } from './payment-events.service';
+import { AdminGateService } from './admin-gate.service';
+import {
+  PaymentEventsService,
+  approveCheckout,
+  observeStarsRefunds,
+} from './payment-events.service';
 import { findModule } from './module-registry';
 
 /**
@@ -76,7 +82,6 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
   private readonly logger = new Logger(BotPoolService.name);
   private readonly runtimes = new Map<string, BotRuntime>();
   private readonly volume = new Map<string, number>();
-  private readonly discoveredChats = new Set<string>();
   private readonly volumeFlushTimer: ReturnType<typeof setInterval>;
   private flushingVolume = false;
 
@@ -92,6 +97,7 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
     private readonly helpers: EngineHelpersService,
     private readonly handlerRegistry: ModuleHandlerRegistry,
     private readonly paymentEvents: PaymentEventsService,
+    private readonly adminGate: AdminGateService,
   ) {
     // Persist in-memory message volume counters to bot_settings every 30s.
     // flushVolume traps its own errors: an unhandled rejection here used to
@@ -150,6 +156,12 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
     return 'unknown';
   }
 
+  private createRuntimeBot(row: BotRow): Bot {
+    const bot = createTelegramBot(row.token);
+    attachChatApproval(bot, row.id, this.chatConnectionModel);
+    return bot;
+  }
+
   /**
    * Builds and launches a bot instance with engine + module middleware.
    * @param {BotRow} row - Database row of the bot.
@@ -164,12 +176,32 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
       // concurrent getUpdates for the same token — that race used to burn a
       // retry attempt on an avoidable 409 Conflict.
       await this.stopExisting(row.id);
-      const bot = createTelegramBot(row.token);
-      bot.api.config.use(autoRetry());
+      const bot = this.createRuntimeBot(row);
+      // A lost response to a send may mean the message already arrived.
+      // Limit automatic replays of non-idempotent calls to Telegram's explicit retry_after.
+      const polling = autoRetry();
+      // A stalled read must not hold up a maintenance pass or the dashboard indefinitely.
+      const reads = autoRetry({ maxRetryAttempts: 2, maxDelaySeconds: 8 });
+      const writes = autoRetry({
+        rethrowHttpErrors: true,
+        rethrowInternalServerErrors: true,
+        maxRetryAttempts: 3,
+        maxDelaySeconds: 60,
+      });
+      bot.api.config.use((prev, method, payload, signal) =>
+        (method === 'getUpdates' ? polling : method.startsWith('get') ? reads : writes)(
+          prev,
+          method,
+          payload,
+          signal,
+        ),
+      );
       bot.use(replyInCommandThread);
       bot.catch((error) => {
         this.logger.error(`Bot ${row.id} update error: ${error.message}`);
       });
+      // Payment receipts must never be consumed by a DM/support handler.
+      this.attachStarsPaymentHandlers(bot, row.id);
       const chatSetting = await this.prisma.botSetting.findUnique({
         where: { botId_key: { botId: row.id, key: 'allowed_group_id' } },
       });
@@ -188,7 +220,6 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
       }
       this.attachEngineMiddleware(bot, row.id);
       await this.attachModules(bot, row.id);
-      this.attachStarsPaymentHandlers(bot, row.id);
       await bot.init();
 
       this.runtimes.set(row.id, {
@@ -233,7 +264,7 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
   private handleBotCrash(row: BotRow, error: Error): void {
     const reason = this.parseErrorReason(error.message);
     const runtime = this.runtimes.get(row.id) ?? {
-      bot: createTelegramBot(row.token),
+      bot: this.createRuntimeBot(row),
       status: 'failed' as const,
       retryCount: 0,
     };
@@ -311,13 +342,15 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
 
   /**
    * Attaches engine-level middleware: audience upsert, volume counting,
-   * group bookkeeping, and blocked-user filtering for private chats.
+   * admin cache invalidation, and blocked-user filtering for private chats.
    * @param {Bot} bot - Target grammY instance.
    * @param {number} botId - Studio bot identifier.
    * @returns {void}
    */
   private attachEngineMiddleware(bot: Bot, botId: string): void {
     bot.use(async (ctx, next) => {
+      const membership = ctx.chatMember ?? ctx.myChatMember;
+      if (membership) this.adminGate.refresh(membership.chat.id);
       if (ctx.from) {
         // Fire-and-forget on purpose (must not delay the update), but never
         // unhandled: a transient SQLite error must not become a process-level
@@ -331,30 +364,6 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
       if (ctx.msg) {
         this.volume.set(botId, (this.volume.get(botId) ?? 0) + 1);
       }
-      // Learn every group/supergroup/channel the bot operates in.
-      const chat = ctx.chat;
-      if (
-        chat &&
-        (chat.type === 'group' || chat.type === 'supergroup' || chat.type === 'channel')
-      ) {
-        const key = `${botId}:${chat.id}`;
-        if (!this.discoveredChats.has(key)) {
-          this.discoveredChats.add(key);
-          this.chatConnectionModel
-            .upsertGroup({
-              botId,
-              chatId: chat.id,
-              title: chat.title || String(chat.id),
-              type: chat.type,
-              isActive: 1,
-            })
-            .catch((error: unknown) => {
-              this.logger.warn(
-                `upsertGroup failed for bot ${botId}: ${error instanceof Error ? error.message : String(error)}`,
-              );
-            });
-        }
-      }
       // Private chats from banned users are dropped entirely.
       if (
         ctx.chat?.type === 'private' &&
@@ -364,34 +373,6 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
         return;
       }
       await next();
-    });
-
-    bot.on('my_chat_member', async (ctx, next) => {
-      try {
-        const chat = ctx.myChatMember.chat;
-        const active = ['member', 'administrator', 'creator'].includes(
-          ctx.myChatMember.new_chat_member.status,
-        );
-        void this.chatConnectionModel
-          .upsertGroup({
-            botId,
-            chatId: chat.id,
-            title: chat.title ?? String(chat.id),
-            type: chat.type,
-            isActive: active ? 1 : 0,
-          })
-          .catch((error: unknown) => {
-            this.logger.warn(
-              `upsertGroup (my_chat_member) failed for bot ${botId}: ${error instanceof Error ? error.message : String(error)}`,
-            );
-          });
-      } catch (err) {
-        this.logger.warn(
-          `my_chat_member update handling error for bot ${botId}: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      } finally {
-        await next();
-      }
     });
   }
 
@@ -405,32 +386,29 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
    */
   private attachStarsPaymentHandlers(bot: Bot, botId: string): void {
     bot.on('pre_checkout_query', async (ctx) => {
-      const payload = ctx.preCheckoutQuery.invoice_payload;
-      let ok = true;
-      let errorMessage: string | undefined;
-      if (payload.startsWith('order:')) {
-        const orderId = payload.slice('order:'.length);
-        const order = await this.prisma.miniAppOrder.findFirst({
-          where: { id: orderId, botId, status: 'pending_payment' },
-        });
-        if (!order) {
-          ok = false;
-          errorMessage = 'This order is no longer pending. Please restart the checkout.';
-        }
-      } else if (!payload.startsWith('vip:')) {
-        ok = false;
-        errorMessage = 'Unknown payment payload.';
-      }
-      if (ok) {
-        await ctx.answerPreCheckoutQuery(true);
-      } else {
-        await ctx.answerPreCheckoutQuery(false, errorMessage ?? 'Payment cannot be processed.');
-      }
+      const query = ctx.preCheckoutQuery;
+      const ok = await approveCheckout(this.prisma, botId, query);
+      if (ok) await ctx.answerPreCheckoutQuery(true);
+      else
+        await ctx.answerPreCheckoutQuery(
+          false,
+          'Order unavailable or incorrect. Restart checkout.',
+        );
     });
-
-    bot.on('message:successful_payment', (ctx) => {
+    bot.on('message:refunded_payment', async (ctx) => {
+      const refund = ctx.message.refunded_payment;
+      if (refund.currency !== 'XTR' || !refund.invoice_payload.startsWith('order:')) return;
+      await withDbRetry(
+        () =>
+          this.prisma.$transaction((tx) =>
+            observeStarsRefunds(tx, botId, [refund.telegram_payment_charge_id]),
+          ),
+        'Stars refund',
+      );
+    });
+    bot.on('message:successful_payment', async (ctx) => {
       const payment = ctx.message.successful_payment;
-      this.paymentEvents.emitPayment({
+      await this.paymentEvents.emitPayment({
         botId,
         telegramId: ctx.from?.id ?? 0,
         invoicePayload: payment.invoice_payload,
@@ -611,6 +589,13 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
    */
   destroyBot(botId: string): void {
     this.stopExisting(botId);
+  }
+
+  /** Snapshot for paged dispatch. Check the runtime again immediately before each send. */
+  readyBotIds(): string[] {
+    return Array.from(this.runtimes)
+      .filter(([, runtime]) => runtime.status === 'active' && runtime.bot)
+      .map(([id]) => id);
   }
 
   /**

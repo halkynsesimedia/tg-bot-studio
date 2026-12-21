@@ -2,18 +2,23 @@ import React, { useState } from 'react';
 import { Alert, Box, Button, Card, CardContent, Stack, TextField, Typography } from '@mui/material';
 import HubIcon from '@mui/icons-material/Hub';
 import { useTranslation } from 'react-i18next';
+import { loadDashboard, loadLandingPage } from '../dashboard-loader';
 import { useAuth } from '../context/AuthContext';
 
 /**
  * Master key sign-in page for the studio dashboard.
  * @returns {React.ReactElement} The login form.
  */
-export default function LoginPage(): React.ReactElement {
+export default function LoginPage({ returnTo = '/' }: { returnTo?: string }): React.ReactElement {
   const { t } = useTranslation();
   const { login } = useAuth();
   const [masterKey, setMasterKey] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function preload() {
+    void Promise.all([loadDashboard(), loadLandingPage(returnTo)]).catch(() => undefined);
+  }
 
   /**
    * Submits the master key and redirects on success.
@@ -23,6 +28,7 @@ export default function LoginPage(): React.ReactElement {
   async function submit(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     setBusy(true);
+    preload();
     setError(null);
     try {
       await login(masterKey);
@@ -71,7 +77,10 @@ export default function LoginPage(): React.ReactElement {
                 helperText={t('guide.signInHint')}
                 type="password"
                 value={masterKey}
-                onChange={(event) => setMasterKey(event.target.value)}
+                onChange={(event) => {
+                  if (!masterKey && event.target.value) preload();
+                  setMasterKey(event.target.value);
+                }}
                 autoComplete="current-password"
                 autoFocus
                 fullWidth

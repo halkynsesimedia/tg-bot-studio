@@ -162,16 +162,68 @@ export class DripModel {
   /**
    * Finds subscribers due for next step.
    */
-  async findDueSubscribers(nowIso: string): Promise<DripSubscriberEntity[]> {
+  async findDueSubscribers(
+    nowIso: string,
+    botIds: string[],
+    after?: DripSubscriberEntity,
+  ): Promise<DripSubscriberEntity[]> {
+    const next = after?.next_run_at;
     const rows = await this.prisma.dripSubscriber.findMany({
       where: {
-        nextRunAt: {
-          not: null,
-          lte: nowIso,
-        },
+        botId: { in: botIds },
+        nextRunAt: { not: null, lte: nowIso },
+        ...(after && next
+          ? {
+              OR: [
+                { nextRunAt: { gt: next } },
+                { nextRunAt: next, campaignId: { gt: after.campaign_id } },
+                {
+                  nextRunAt: next,
+                  campaignId: after.campaign_id,
+                  telegramId: { gt: BigInt(after.telegram_id) },
+                },
+              ],
+            }
+          : {}),
       },
+      orderBy: [{ nextRunAt: 'asc' }, { campaignId: 'asc' }, { telegramId: 'asc' }],
+      take: 100,
     });
     return rows.map((r) => this.toSubscriberEntity(r));
+  }
+
+  async campaignsForPage(ids: string[]) {
+    return this.prisma.dripCampaign.findMany({
+      where: { id: { in: [...new Set(ids)] } },
+      select: { id: true, botId: true, isActive: true, stepsJson: true },
+    });
+  }
+
+  /** A null due time holds an interrupted step for operator review. */
+  async claim(sub: DripSubscriberEntity) {
+    const result = await this.prisma.dripSubscriber.updateMany({
+      where: {
+        botId: sub.bot_id,
+        campaignId: sub.campaign_id,
+        telegramId: BigInt(sub.telegram_id),
+        currentStep: sub.current_step,
+        nextRunAt: sub.next_run_at,
+      },
+      data: { nextRunAt: null },
+    });
+    return result.count === 1;
+  }
+
+  async finish(sub: DripSubscriberEntity) {
+    await this.prisma.dripSubscriber.deleteMany({
+      where: {
+        botId: sub.bot_id,
+        campaignId: sub.campaign_id,
+        telegramId: BigInt(sub.telegram_id),
+        currentStep: sub.current_step,
+        nextRunAt: null,
+      },
+    });
   }
 
   /**
@@ -183,12 +235,12 @@ export class DripModel {
     nextIndex: number,
     nextRunAt: string,
   ): Promise<void> {
-    await this.prisma.dripSubscriber.update({
+    await this.prisma.dripSubscriber.updateMany({
       where: {
-        campaignId_telegramId: {
-          campaignId,
-          telegramId: BigInt(telegramId),
-        },
+        campaignId,
+        telegramId: BigInt(telegramId),
+        nextRunAt: null,
+        currentStep: nextIndex - 1,
       },
       data: {
         currentStep: nextIndex,
@@ -209,6 +261,7 @@ export class DripModel {
   async recordTransientFailure(campaignId: string, telegramId: number | bigint): Promise<number> {
     const updated = await this.prisma.dripSubscriber.update({
       where: {
+        nextRunAt: null,
         campaignId_telegramId: {
           campaignId,
           telegramId: BigInt(telegramId),

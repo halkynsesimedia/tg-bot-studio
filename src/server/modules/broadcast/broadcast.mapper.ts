@@ -1,7 +1,8 @@
 import type { Broadcast } from '@prisma/client';
+import { hasAudiencePlan } from './broadcast-ab.util';
 import type { BroadcastRow } from './broadcast.entity';
 
-export function toBroadcastRow(b: Broadcast): BroadcastRow {
+export function toBroadcastRow(b: Broadcast & { _count?: { uncertain: number } }): BroadcastRow {
   return {
     id: b.id,
     bot_id: b.botId,
@@ -25,6 +26,15 @@ export function toBroadcastRow(b: Broadcast): BroadcastRow {
     successCount: b.successCount,
     failedCount: b.failedCount,
     createdAt: b.createdAt,
+    experiment_id: b.experimentId,
+    variant_label: b.variantLabel,
+    variantIndex: b.variantIndex,
+    variantCount: b.variantCount,
+    splitPercent: b.splitPercent,
+    reviewId: b.reviewId,
+    canResume: b.status === 'interrupted' && hasAudiencePlan(b),
+    unconfirmedCount: b._count?.uncertain ?? 0,
+    winnerBroadcastId: b.winnerBroadcastId,
     experimentId: b.experimentId,
     variantLabel: b.variantLabel,
     phase: b.phase,

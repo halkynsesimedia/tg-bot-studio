@@ -5,20 +5,20 @@
     "docs": {
       "overview": [
         "Registriere jede Gruppe, Superguppe und jeden Kanal, in dem der Bot tätig ist, einmal — jedes Ziel-Chat-Feld im Studio bietet sie dann als Dropdown an.",
-        "Chats, denen der Bot hinzugefügt wurde, werden automatisch erkannt; die Synchronisierung importiert sie mit Titeln und Typen.",
+        "Standardmäßig wartet der Bot in neuen Chats auf deine Freigabe. Die automatische Freigabe gilt nur für danach erkannte Chats.",
         "Verbindungen akzeptieren numerische IDs (-100…) oder öffentliche @Benutzernamen und lassen sich ohne Löschen deaktivieren.",
         "Jedes chat-basierte Modul (Scheduler, Broadcast, Verlosungen, VIP-Abonnements, Paid Media, Webhooks) wählt seine Ziele aus dieser Liste — wer sie aktuell hält, hält jede Auswahlliste korrekt."
       ],
       "setup": [
         "Füge den Bot der Zielgruppe oder dem Zielkanal als Administrator hinzu (Für Kanäle genügen Veröffentlichungsrechte).",
-        "Drücke „Synchronisieren“, um bereits erkannte Chats zu importieren, oder lege Einträge manuell mit Chat-ID oder @Benutzername an.",
+        "Füge den Bot in Telegram einer Gruppe oder einem Kanal hinzu. Wähle „Meine Gruppen finden“, prüfe die Chat-ID und genehmige die Verbindung.",
         "Dieselbe Liste nutzen der Scheduler, Support-Desk, Verlosungen, VIP-Abonnements, Bezahlmedien und Webhooks.",
         "Forum-fähige Supergruppen schalten zusätzlich den Support-Desk und das Topics-Modul frei."
       ],
       "troubleshooting": [
         "Für private Chats ist eine numerische Chat-ID erforderlich; @Benutzernamen funktionieren nur bei öffentlichen Kanälen und Gruppen.",
         "Die Synchronisierung kennt nur Chats, in denen der Bot mindestens ein Update erhalten hat (my_chat_member-Ereignisse).",
-        "Das Entfernen einer Verbindung wirft den Bot nie raus; es entfernt nur die Studio-Verknüpfung.",
+        "Wenn du eine Verbindung deaktivierst oder löschst, bleibt der Bot im Chat, wird dort aber nicht mehr aktiv.",
         "Zur Erkennung muss der Bot aus einem Chat mindestens ein Update erhalten haben; Kanäle brauchen Veröffentlichungsrechte, Gruppen nur Mitgliedschaft."
       ]
     },
@@ -922,31 +922,28 @@
   },
   "vip-subs": {
     "name": "VIP-Abonnements",
-    "description": "Star-basierte Kanaleinladungen mit Ablaufdurchsetzung.",
+    "description": "30-Tage-Einladungen mit Stars und Telegram-Mitgliedschaftsprüfung.",
     "docs": {
       "overview": [
         "createChatSubscriptionInviteLink erzeugt Star-Abrechnungs-Einladungslinks.",
-        "Abgelaufene Mitglieder entfernt der Sweep-Timer automatisch.",
+        "Nur ein von Telegram bestätigtes Abo mit künftigem Ablaufdatum ist aktiv.",
         "Verbindungen mit nur @Benutzername können keine VIP-Abonnements hosten — eine numerische Kanal-ID aus Chat-Verbindungen ist nötig."
       ],
       "setup": [
         "Erstelle einen privaten Kanal und füge den Bot als Administrator hinzu.",
-        "Setze Kanal-ID, Zeitraum und Star-Preis und gewähre Abonnements.",
-        "Vergabe erfolgt im Monetarisierungs-Tab; der Ablauf-Sweeper entfernt abgelaufene Mitglieder jede Minute."
+        "Wähle den Kanal und 1 bis 10.000 Stars für 30 Tage.",
+        "Prüfe Versand und Mitgliedschaft getrennt."
       ],
       "troubleshooting": [
         "Der Kanal muss dem Bot das Verwalten von Einladungslinks erlauben.",
-        "Die Entfernung nutzt Bann + Unban; das Mitglied kann nach Verlängerung wieder beitreten.",
-        "Schlägt die Entfernung fehl, prüfe, ob der Bot im VIP-Kanal noch Ban-Rechte hat."
+        "Wenn die Nachricht fehlschlägt, teile die Einladung privat.",
+        "Prüfe die Mitgliedschaft erneut, sobald der Bot online ist."
       ]
     },
     "fields": {
       "channelChatId": {
         "label": "VIP-Kanal",
         "help": "Privater Kanal, den der Bot verwaltet; liste in Chat-Verbindungen verwalten"
-      },
-      "subscriptionPeriodDays": {
-        "label": "Zeitraum (Tage)"
       },
       "starPrice": {
         "label": "Preis (Stars)"

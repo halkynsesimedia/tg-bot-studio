@@ -16,18 +16,21 @@ A self-hosted web application for managing multiple Telegram bots and Telegram M
 | Database  | SQLite via Prisma 7 (WAL mode) at `data/studio.sqlite`, versioned `prisma/migrations` |
 | Dashboard | React 19, Vite, Material UI v9, React Router v7, i18next (English, Turkish, German & Russian) |
 | Mini Apps | React + Vite shell with the official Telegram WebApp SDK                |
-| Runtime   | Bun (`oven/bun:1.4.2` on Debian in Docker)                                     |
+| Runtime   | Bun (`oven/bun:1.5.0` on Debian in Docker)                                     |
 
 ## Quick Start (Local Development)
 
 ```bash
-# 1. Install dependencies
-bun install
+# 1. Use Bun 1.5.0 and the committed dependency versions
+bun install --frozen-lockfile
 
 # 2. Configure environment (defaults work out of the box)
 cp .env.example .env
 
-# 3. Run backend + dashboard + mini app dev servers concurrently
+# 3. Apply migrations to the configured development database
+bun run prisma:deploy
+
+# 4. Run backend + dashboard + mini app dev servers concurrently
 bun run dev
 ```
 
@@ -53,7 +56,7 @@ bunx prisma migrate resolve --applied 0_init
 
 ## Releases and updates
 
-Stable versions are published on [GitHub Releases](https://github.com/sametcn99/tg-bot-studio/releases). The dashboard sidebar shows the version installed on the server, checks for a newer stable release, and lets you refresh the check or open the release notes. To upgrade an existing Docker or Coolify installation, deploy the new tag using the same SQLite volume.
+Stable versions are published on [GitHub Releases](https://github.com/sametcn99/tg-bot-studio/releases). The dashboard sidebar shows the version installed on the server, checks for a newer stable release, and lets you refresh the check or open the release notes. To upgrade an existing Docker or Coolify installation, follow the [pre-upgrade checks](website/deployment/backups.md) and preserve the data, keys and backup volumes.
 
 To publish a release, update the version in `package.json`, add the matching version heading and notes in `CHANGELOG.md`, and commit the changes. Push a matching `vMAJOR.MINOR.PATCH` tag. GitHub Actions runs CI and builds the production Docker image before publishing the GitHub Release for that tag.
 
@@ -61,14 +64,19 @@ GitHub Pages refreshes its release archive automatically when GitHub releases ch
 
 ## Tests & CI
 
-Unit and integration tests (bun test, 160+ cases) cover the critical pure logic: Telegram initData HMAC validation **with replay freshness**, CSV serialization/escaping, message placeholder/template rendering, spin prize weighting, blocklist regex matching, chat-lock evaluation, duration/timezone helpers, locale-pack parity (including `{{placeholder}}` preservation) for both bot replies (14 languages) and the dashboard i18n, broadcast A/B bucketing and winner scoring, Stars cart re-pricing, and a full **export/import round-trip against a scratch SQLite database** (Mini Apps survive, re-import is idempotent). GitHub Actions CI runs the suite on **Ubuntu**, verifies there is no drift between `schema.prisma` and the versioned migrations, builds the production Docker image, and uploads the build artifact on push.
+Run `bun test` for the unit and integration suites. They cover Telegram data and locale validation, SQL migrations, configuration round trips, atomic rewards and payments, webhook delivery, broadcast recovery, retrieval, request limits, backup recovery and key rotation. CI also checks formatting, lint, types, Prisma schema drift, entry sizes, a browser smoke test against a disposable database, and a production image build.
+
+- Run `bun run build` and `bun run check:bundles` to check the dashboard and Mini App gzip budgets. Use `bun run bench:panel` for cold login and first bot navigation with Chromium.
+- Run `bun run bench:retrieval` for local synthetic file and knowledge retrieval timings. The benchmark excludes provider time.
+- Install a Chromium headless shell with `bunx --no-install playwright install --only-shell chromium`, or set `CHROMIUM_PATH`. Run `bun run smoke:studio` after a build. The smoke test uses local fixtures and a temporary database.
 
 ## Security Posture
 
-- **Production credential guard**: the server refuses to boot when `NODE_ENV=production` and `ADMIN_MASTER_KEY`/`JWT_SECRET` are unset or still at their documented defaults. Login throttle counters persist across restarts and are keyed on the proxy-aware client IP (`trust proxy` = 1 hop).
+- **Production credential guard**: the server refuses to boot when `NODE_ENV=production` and `ADMIN_MASTER_KEY`/`JWT_SECRET` are unset or still at their documented defaults. Login throttle counters persist across restarts and are keyed on the proxy-aware client IP with `TRUST_PROXY` configured for the actual network. Direct deployments default to zero. Set the exact hop count or trusted subnets and overwrite forwarded headers at the edge.
 - **Session transport**: the dashboard JWT ships as an `HttpOnly` `SameSite=Strict` cookie (bearer headers still accepted for API clients). SSE streams authenticate with a 30-second single-use ticket (`POST /api/auth/sse-ticket`) instead of a URL-borne token. A strict CSP is enabled with allowances for Telegram's WebApp SDK and https media.
 - **Mini App initData**: HMAC validation is constant-time and `auth_date` must be fresher than 24 hours (replay protection).
-- **Webhooks**: inbound hooks require `X-Webhook-Signature: hex(hmac_sha256(secret, rawBody))` (the secret is shown once when the hook is created), use high-entropy ids, and are rate limited; outgoing deliveries are signed, timed out after 10 s, and blocked from private/loopback targets unless `WEBHOOKS_ALLOW_PRIVATE=1`.
+- **Webhooks** use one-time signing keys. Inbound requests require `X-Webhook-Signature` computed over the raw body using HMAC-SHA256 in hex. Outbound requests use `X-Studio-Signature` and `X-Studio-Event-Id`. Persist the event ID and business change together at the receiver. Studio retries temporary failures with the original ID, a ten-second request timeout and up to eight attempts. Outbound URLs are screened for local names and private literals by default. Restrict egress at the network layer as well.
+- **Request policy** permits same-origin browser traffic and configured HTTPS origins. Requests without Origin still require route-specific authentication. See [proxy examples and body limits](website/deployment/proxy.md).
 - **Metrics scraping**: `GET /api/metrics` requires either `Authorization: Bearer $METRICS_BEARER_TOKEN` or an authenticated dashboard session — bot usernames and audience sizes are no longer public.
 - **Secrets never echo**: module configs mask credential-shaped fields (`apiKey`, tokens) in GET responses; the sentinel `__MASKED__` preserves stored values when saving a form back.
 
@@ -80,16 +88,18 @@ The hosted Telegram Bot API accepts uploads up to 50 MB. To send larger files, r
 
 ## Backup & Restore
 
-Backups are atomic (`VACUUM INTO`) and run **automatically once per UTC day** (disable with `DISABLE_NIGHTLY_BACKUP=1`); the studio keeps the newest 10 in `data/backups/` and writes a `<file>.manifest.json` next to each containing the schema version (latest applied migration) and a fingerprint of the JWT secret. Restore procedure: stop the container, replace `data/studio.sqlite` with the backup file (remove any `-wal`/`-shm` siblings), start again — `prisma migrate deploy` brings the restored file up to date if it was older. If the manifest's `jwtSecretFingerprint` differs from your current secret, all dashboard sessions will need re-login (expected). The studio must run as a **single instance**: SQLite allows one writer and Telegram answers concurrent `getUpdates` for the same token with 409 conflicts — do not scale the compose service.
+The daily backup job creates encrypted `.db.enc` snapshots and keeps ten managed archives. Set `DISABLE_NIGHTLY_BACKUP=1` to opt out. SQLite snapshots include stored uploads. Back up file-based assets separately. Preserve every session and backup key version in a secure, separate location. Run exactly one Studio instance for each database and set of bot tokens.
+
+Before upgrading an existing installation, read the [recovery and migration guide](website/deployment/backups.md). Run `bun run storage preflight` on a cold copy, retain the old JWT secret for scan-account migration, rotate flagged webhook keys, and protect previous plaintext snapshots. After migration, review pending payments and membership status. If an outage may have prevented the first receipt from being written, [compare with Telegram](website/deployment/updates.md) and check for refunds and earlier deliveries before manual confirmation. Legacy broadcasts without an audience snapshot cannot resume automatically. Register old configuration exports before considering upload cleanup. Deletion requires an explicit review and a successful restore drill.
 
 ## Bot Portability & Operations
 
 - **Clone bot**: copy module toggles/configs, autoresponders, drip campaigns, and mini apps to a new bot from the bot dashboard (requires a fresh BotFather token).
 - **Export/Import**: full bot configuration as a JSON bundle (AI API keys excluded from exports, version-checked and idempotent on re-import — Mini Apps included).
 - **Template gallery**: save any bot's export bundle as a named template and apply it to other bots in one click.
-- **Backups**: one-click SQLite backups (`VACUUM INTO`) served by `/api/backup` with download and delete, plus automatic nightly backups with restore manifests (see Backup & Restore below).
+- **Backups** support authenticated creation, download and deletion at `/api/backup`. Verify encrypted archives using `bun run storage verify ARCHIVE`.
 - **Health monitoring**: the studio watches every bot's poller state, records failure/recovery events, and can push Telegram alerts to a configured chat — with a studio-wide operator bot fallback (`HEALTH_ALERT_BOT_TOKEN` + `HEALTH_ALERT_CHAT_ID`) so even a revoked token page gets out, and automatic retry of undelivered alerts.
-- **Resumable broadcasts**: the engine checkpoints progress (cursor + counters) every 25 sends; interrupted broadcasts expose a one-click resume from the dashboard instead of re-sending to everyone.
+- **Resumable broadcasts** save the audience, variant and progress for each recipient. An interrupted send with unknown delivery status is listed separately and skipped on resume.
 - **Prometheus metrics**: `GET /api/metrics` exposes runtime gauges (bot statuses, daily volume, enabled modules, audience size, uptime, memory, DB size, HTTP latency histogram) in the Prometheus text format; scraping requires a bearer token or an authenticated session.
 
 ## Automation & Content Features
@@ -106,14 +116,14 @@ See the [Telegram community tools and operator guide](docs/telegram-community-an
 
 ## Deployment & Maintenance
 
-For a new Compose install, check out a stable release, copy `.env.example` to `.env`, and set independent `ADMIN_MASTER_KEY` and `JWT_SECRET` values. Set `APP_URL` and `CORS_ORIGINS` to your public HTTPS origin. Then build and start the stack.
+For a new Compose install, check out a stable release, copy `.env.example` to `.env`, and set independent `ADMIN_MASTER_KEY` and `JWT_SECRET` values. Set `APP_URL` to your public HTTPS origin. Leave `CORS_ORIGINS` empty for same-origin hosting. Configure `TRUST_PROXY` for your proxy topology. Then build and start the stack.
 
 ```bash
 docker compose up -d --build
 docker compose ps
 ```
 
-The stack exposes port `3000` on the Compose network. Add a reverse proxy or a loopback port mapping to reach it from the host. Run one instance and keep the `tg_bot_studio_data` volume across redeployments. Check `GET /api/health` and verify a real Telegram bot reply.
+The stack exposes port `3000` on the Compose network. Add a reverse proxy or a loopback port mapping to reach it from the host. Run one instance and keep the `tg_bot_studio_data`, `tg_bot_studio_keys` and `tg_bot_studio_backups` volumes across redeployments. Check `GET /api/health` and verify a real Telegram bot reply.
 
 - [Installation guides](https://sametcn99.github.io/tg-bot-studio/#guide/deploy) for Docker, Coolify, Dokploy, Portainer, Railway, Render and Bun with systemd
 - [HTTPS and proxies](https://sametcn99.github.io/tg-bot-studio/#guide/deploy/proxy) with Caddy and Nginx examples
@@ -127,8 +137,8 @@ The stack exposes port `3000` on the Compose network. Add a reverse proxy or a l
 tg-bot-studio/
 ├── Dockerfile                  # Multi-stage production container build
 ├── docker-compose.yml          # Container orchestrator with volume persistence
-├── vite.config.ts              # Dashboard build (dist/client)
-├── vite.config.tma.ts          # Mini App shell build (dist/client-tma)
+├── vite.config.mts              # Dashboard build (dist/client)
+├── vite.config.tma.mts          # Mini App shell build (dist/client-tma)
 ├── data/                       # SQLite database folder (Docker volume mount)
 └── src/
     ├── client/                 # React 19 Studio Dashboard
@@ -162,7 +172,9 @@ Every module ships with an integrated Documentation & Setup Guide dialog (Overvi
 
 ### Chat Connections
 
-Register groups and channels once in the Connections module; every target-chat field across the studio (Scheduler, Support Desk, Giveaways, VIP Subscriptions, Paid Media, Webhooks) becomes a dropdown powered by that shared list. Chats the bot is added to are learned automatically — the engine records every group/channel the bot operates in and a 30-second auto-sync imports them into the address book (titles and usernames enriched via `getChat`), so the Connections list stays current without any manual action. Auto-sync can be turned off per bot from the Connections page, and numeric ids (`-100…`) as well as public `@usernames` are supported. Modules without any matching connection show an inline notice linking straight to the Connections page while still allowing manual id entry.
+New groups, supergroups and channels appear under **Awaiting approval** in Chat Connections. Check the Telegram chat ID before approving. Until approved, the bot ignores updates from that chat and blocks outgoing actions, including scheduled sends. Refreshing the list never approves a chat. Rejected chats can be approved later, and active connections can be disabled or re-enabled at any time. Adding a connection manually also grants access once its numeric ID is known.
+
+**Automatically approve new groups and channels** is off by default for each bot. Turning it on only affects future discoveries. Existing connections keep their active or disabled state on upgrade. The old auto-sync preference does not grant automatic approval. Private conversations are unaffected by the approval check.
 
 ### Group File Search
 
@@ -416,6 +428,8 @@ Unified /start menu: chat folder (addlist), channel, group, and web buttons with
 ![Start Menu](website/public/screens/start-menu.jpg)
 
 #### Channel Post Scheduler
+
+For uploaded albums with buttons or uploads with long captions, the scheduler sends a separate message. After files are accepted, only this message can be retried. Telegram rate limits schedule up to three additional attempts respecting the requested delay. Refresh the table to see delivery progress. On rejection, correct the underlying problem before retrying. On timeout or interrupted dispatch, check the chat before choosing **Mark message delivered** or **Retry message only**. An uncertain file upload requires manual inspection.
 
 Timed channel posts with inline buttons and caption watermark.
 

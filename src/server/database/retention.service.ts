@@ -21,7 +21,7 @@ const DEFAULTS = {
 /**
  * Periodic cleanup for unbounded growth tables. Windows are configurable
  * through environment variables (RETENTION_AI_CHAT_DAYS, ...); `0` disables
- * pruning for that table. Runs every 6 hours, first pass 1 minute after boot,
+ * pruning for that table. Runs on startup, once more after 1 minute, then every 6 hours,
  * and additionally triggers a nightly database backup.
  */
 @Injectable()
@@ -75,6 +75,40 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
 
       const passes: Array<[string, number, () => Promise<number>]> = [['ai_games', 7, pruneGames]];
 
+      const formDays = this.window('RETENTION_FORMS_DAYS', 0);
+      const formCutoff = lt(formDays);
+      // Failed deliveries can still contain answers or support messages. Apply the same
+      // retention window as the source record without removing financial events.
+      if (formCutoff)
+        passes.push([
+          'form_submissions',
+          formDays,
+          () =>
+            this.prisma.$transaction(async (tx) => {
+              await tx.webhookDelivery.deleteMany({
+                where: { event: 'form_submitted', createdAt: { lt: new Date(formCutoff) } },
+              });
+              return (
+                await tx.formSubmission.deleteMany({ where: { createdAt: { lt: formCutoff } } })
+              ).count;
+            }),
+        ]);
+      passes.push([
+        'reward_claims',
+        7,
+        () =>
+          this.prisma.rewardClaim
+            .deleteMany({ where: { day: { lt: lt(7)!.slice(0, 10) } } })
+            .then((r) => r.count),
+      ]);
+      passes.push([
+        'webhook_deliveries',
+        30,
+        () =>
+          this.prisma.webhookDelivery
+            .deleteMany({ where: { state: 'delivered', updatedAt: { lt: new Date(lt(30)!) } } })
+            .then((r) => r.count),
+      ]);
       const aiDays = this.window('RETENTION_AI_CHAT_DAYS', DEFAULTS.aiChatDays);
       const aiCutoff = lt(aiDays);
       if (aiCutoff) {
@@ -125,9 +159,14 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
           'support_messages',
           DEFAULTS.supportMessagesDays,
           () =>
-            this.prisma.supportMessage
-              .deleteMany({ where: { createdAt: { lt: supportCutoff } } })
-              .then((r) => r.count),
+            this.prisma.$transaction(async (tx) => {
+              await tx.webhookDelivery.deleteMany({
+                where: { event: 'support_message', createdAt: { lt: new Date(supportCutoff) } },
+              });
+              return (
+                await tx.supportMessage.deleteMany({ where: { createdAt: { lt: supportCutoff } } })
+              ).count;
+            }),
         ]);
       }
 
@@ -143,6 +182,31 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
         ]);
       }
 
+      // Keep a bot-scoped charge tombstone so a late Telegram replay cannot be fulfilled twice.
+      const detailDays = this.window('RETENTION_PAYMENT_DETAILS_DAYS', 0);
+      const detailCutoff = lt(detailDays);
+      if (detailCutoff)
+        passes.push([
+          'payment_details',
+          detailDays,
+          () =>
+            this.prisma.starsPayment
+              .updateMany({
+                where: {
+                  state: 'paid',
+                  settledAt: { lt: new Date(detailCutoff) },
+                  telegramId: { not: 0n },
+                },
+                data: {
+                  telegramId: 0n,
+                  orderId: '',
+                  totalAmount: 0,
+                  currency: '',
+                  reason: 'ARCHIVED',
+                },
+              })
+              .then((r) => r.count),
+        ]);
       const ordersCutoff = lt(this.window('RETENTION_ORDERS_DAYS', DEFAULTS.ordersDays));
       if (ordersCutoff) {
         passes.push([
@@ -150,7 +214,9 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
           DEFAULTS.ordersDays,
           () =>
             this.prisma.miniAppOrder
-              .deleteMany({ where: { createdAt: { lt: ordersCutoff } } })
+              .deleteMany({
+                where: { createdAt: { lt: ordersCutoff }, status: { not: 'pending_payment' } },
+              })
               .then((r) => r.count),
         ]);
       }
@@ -163,7 +229,9 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
           DEFAULTS.linksDays,
           () =>
             this.prisma.link
-              .deleteMany({ where: { createdAt: { lt: linksCutoff } } })
+              .deleteMany({
+                where: { createdAt: { lt: linksCutoff }, type: { not: 'broadcast-tracking' } },
+              })
               .then((r) => r.count),
         ]);
       }
@@ -187,15 +255,7 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
         passes.push([
           'broadcasts',
           DEFAULTS.broadcastsDays,
-          () =>
-            this.prisma.broadcast
-              .deleteMany({
-                where: {
-                  createdAt: { lt: broadcastCutoff },
-                  status: { notIn: ['running', 'queued'] },
-                },
-              })
-              .then((r) => r.count),
+          () => pruneBroadcasts(this.prisma, broadcastCutoff),
         ]);
       }
 
@@ -213,8 +273,14 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
       }
 
       for (const [label, , run] of passes) {
-        const deleted = await run();
-        if (deleted > 0) this.logger.log(`Pruned ${deleted} ${label} rows`);
+        try {
+          const deleted = await run();
+          if (deleted > 0) this.logger.log(`Pruned ${deleted} ${label} rows`);
+        } catch {
+          this.logger.warn(
+            `Retention failed for ${label}. Other cleanup and backups will continue.`,
+          );
+        }
       }
 
       await this.pruneOrphanFlowStates();
@@ -298,4 +364,24 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
       );
     }
   }
+}
+
+/** Keep complete experiment groups and their audience until every related send has aged out. */
+export async function pruneBroadcasts(db: PrismaService, cutoff: string) {
+  return db.$transaction(async (tx) => {
+    const removed = await tx.$executeRaw`DELETE FROM broadcasts AS b
+      WHERE b.created_at<${cutoff} AND b.status IN ('done','failed','cancelled')
+      AND NOT EXISTS (
+        SELECT 1 FROM broadcasts x WHERE x.bot_id=b.bot_id AND x.experiment_id=b.experiment_id
+        AND (x.status NOT IN ('done','failed','cancelled') OR x.created_at>=${cutoff} OR x.created_at IS NULL)
+      )`;
+    await tx.$executeRaw`DELETE FROM broadcast_reviews AS r
+      WHERE (r.result_ids IS NOT NULL OR r.created_at<${new Date(Date.now() - 86400000).toISOString()})
+      AND NOT EXISTS (SELECT 1 FROM broadcasts b WHERE b.review_id=r.id)`;
+    await tx.$executeRaw`DELETE FROM bot_settings AS s WHERE s.key GLOB 'ab_experiment_*'
+      AND NOT EXISTS (SELECT 1 FROM broadcasts b WHERE b.bot_id=s.bot_id AND b.experiment_id=substr(s.key,15))`;
+    await tx.$executeRaw`DELETE FROM links AS l WHERE l.type='broadcast-tracking' AND l.title GLOB 'bc:*:*'
+      AND NOT EXISTS (SELECT 1 FROM broadcasts b WHERE b.id=substr(l.title,4,instr(substr(l.title,4),':')-1) AND b.bot_id=l.bot_id)`;
+    return removed;
+  });
 }

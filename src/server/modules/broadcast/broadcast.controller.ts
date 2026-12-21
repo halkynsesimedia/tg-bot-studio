@@ -1,5 +1,5 @@
 import { StudioAgentAccess } from '../../common/decorators/agent-access.decorator';
-import { Body, Controller, Get, Param, Post, Sse } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Sse, Query } from '@nestjs/common';
 import type { MessageEvent } from '@nestjs/common';
 import { BroadcastService } from './broadcast.service';
 import { BroadcastAudienceDto, CreateBroadcastDto } from './dto/broadcast.dto';
@@ -35,7 +35,12 @@ export class BroadcastController {
    */
   @StudioAgentAccess('read')
   @Get()
-  list(@Param('botId') botId: string) {
+  list(
+    @Param('botId') botId: string,
+    @Query('page') page?: string,
+    @Query('before') before?: string,
+  ) {
+    if (page || before) return this.service.page(botId, before);
     return this.service.list(botId);
   }
 
@@ -68,6 +73,16 @@ export class BroadcastController {
   @Post('reviews/:reviewId/resolve')
   receipt(@Param('botId') botId: string, @Param('reviewId') id: string) {
     return this.service.receipt(botId, id);
+  }
+
+  @StudioAgentAccess('read')
+  @Get(':id/unconfirmed')
+  unconfirmed(
+    @Param('botId') botId: string,
+    @Param('id') id: string,
+    @Query('after') after?: string,
+  ) {
+    return this.service.unconfirmed(botId, id, Number(after ?? 0));
   }
 
   @StudioAgentAccess('read')

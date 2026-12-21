@@ -1,5 +1,6 @@
+import type { Prisma } from '@prisma/client';
+import type { PrismaService } from '../database/prisma.service';
 import { Injectable } from '@nestjs/common';
-import { EventEmitter } from 'node:events';
 
 /** Payload emitted for every successful Telegram Stars payment. */
 export interface StarsPaymentEvent {
@@ -12,35 +13,56 @@ export interface StarsPaymentEvent {
   currency: string;
 }
 
-/**
- * Tiny in-process event bus decoupling the bot engine (which receives
- * Telegram payment updates) from feature modules (which fulfil them).
- * Feature modules subscribe on init; no cross-module imports are needed.
- */
+export async function approveCheckout(
+  db: PrismaService,
+  botId: string,
+  query: { invoice_payload: string; currency: string; total_amount: number; from: { id: number } },
+) {
+  const orderId = query.invoice_payload.startsWith('order:') ? query.invoice_payload.slice(6) : '';
+  if (!orderId || query.currency !== 'XTR' || query.total_amount <= 0) return false;
+  return !!(await db.miniAppOrder.findFirst({
+    where: {
+      id: orderId,
+      botId,
+      status: 'pending_payment',
+      telegramId: BigInt(query.from.id),
+      currency: 'XTR',
+      totalAmount: query.total_amount,
+      app: { isActive: 1, botId, templateType: 'ecommerce' },
+    },
+    select: { id: true },
+  }));
+}
+
+/** A refund blocks unresolved receipts only. Never undo an external delivery automatically. */
+export async function observeStarsRefunds(
+  tx: Prisma.TransactionClient,
+  botId: string,
+  chargeIds: string[],
+) {
+  if (!chargeIds.length) return;
+  await tx.$executeRaw`INSERT OR IGNORE INTO stars_refunds (bot_id, charge_id)
+    SELECT ${botId}, value FROM json_each(${JSON.stringify(chargeIds)})`;
+  await tx.starsPayment.updateMany({
+    where: { botId, chargeId: { in: chargeIds }, state: { in: ['review', 'pending'] } },
+    data: { state: 'review', reason: 'REFUND_SEEN' },
+  });
+}
+
+type Listener = (event: StarsPaymentEvent) => Promise<void>;
+
+/** Await durable receipt before grammY advances to the next update. */
 @Injectable()
 export class PaymentEventsService {
-  private readonly emitter = new EventEmitter();
-
-  constructor() {
-    this.emitter.setMaxListeners(50);
+  private listener?: Listener;
+  async emitPayment(event: StarsPaymentEvent): Promise<void> {
+    if (!this.listener) throw new Error('Stars fulfilment unavailable');
+    await this.listener(event);
   }
-
-  /**
-   * Publishes a Stars payment for asynchronous fulfilment.
-   * @param {StarsPaymentEvent} event - Payment details.
-   * @returns {void}
-   */
-  emitPayment(event: StarsPaymentEvent): void {
-    this.emitter.emit('stars:payment', event);
-  }
-
-  /**
-   * Subscribes to Stars payments.
-   * @param {(event: StarsPaymentEvent) => void | Promise<void>} handler - Fulfilment callback.
-   * @returns {() => void} Unsubscribe function.
-   */
-  onPayment(handler: (event: StarsPaymentEvent) => void | Promise<void>): () => void {
-    this.emitter.on('stars:payment', handler);
-    return () => this.emitter.off('stars:payment', handler);
+  onPayment(handler: Listener) {
+    this.listener = handler;
+    return () => {
+      if (this.listener === handler) this.listener = undefined;
+    };
   }
 }

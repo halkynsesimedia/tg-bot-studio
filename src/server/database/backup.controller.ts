@@ -38,6 +38,7 @@ export class BackupController {
     const file = fs.createReadStream(fullPath);
     res.set({
       'Content-Type': 'application/octet-stream',
+      'Cache-Control': 'private, no-store',
       'Content-Disposition': `attachment; filename="${filename}"`,
     });
     return new StreamableFile(file);

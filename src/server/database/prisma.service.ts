@@ -18,7 +18,7 @@ if (!('toJSON' in BigInt.prototype)) {
 
 /**
  * Central Prisma Client service for NestJS.
- * Connects to SQLite database configured via `DB_PATH` or `DATABASE_URL`,
+ * Connects to SQLite database configured via `DB_PATH`,
  * enables WAL mode and foreign keys, and provides clean shutdown handling.
  */
 @Injectable()

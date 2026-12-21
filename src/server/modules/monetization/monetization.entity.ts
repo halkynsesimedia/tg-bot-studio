@@ -8,4 +8,7 @@ export interface VipSubscriptionEntity {
   channel_id: number;
   expires_at: string;
   is_active: number;
+  invite_status: string;
+  state: string;
+  next_check_at: string | null;
 }

@@ -12,9 +12,10 @@ export class GiveawayModel {
   /**
    * Lists giveaways for a bot newest first.
    */
-  async list(botId: string): Promise<Giveaway[]> {
+  async list(botId: string) {
     return this.prisma.giveaway.findMany({
       where: { botId },
+      include: { _count: { select: { participants: true } } },
       orderBy: { id: 'desc' },
     });
   }
@@ -85,6 +86,8 @@ export class GiveawayModel {
    */
   async findDue(nowIso: string): Promise<Giveaway[]> {
     return this.prisma.giveaway.findMany({
+      orderBy: [{ endsAt: 'asc' }, { id: 'asc' }],
+      take: 100,
       where: {
         status: 'active',
         endsAt: {
@@ -92,16 +95,6 @@ export class GiveawayModel {
           lte: nowIso,
         },
       },
-    });
-  }
-
-  /**
-   * Marks a giveaway as finished.
-   */
-  async finish(id: string): Promise<Giveaway> {
-    return this.prisma.giveaway.update({
-      where: { id },
-      data: { status: 'finished' },
     });
   }
 }

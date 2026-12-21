@@ -10,6 +10,7 @@ import { validateInitData } from '../utils/telegram.util';
 export interface TmaUser {
   id: number;
   first_name?: string;
+  last_name?: string;
   username?: string;
   language_code?: string;
 }
@@ -75,6 +76,7 @@ export class TmaInitDataGuard implements CanActivate {
       return {
         id: user.id,
         first_name: user.first_name,
+        last_name: user.last_name,
         username: user.username,
         language_code: user.language_code,
       };

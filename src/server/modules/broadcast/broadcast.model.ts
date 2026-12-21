@@ -1,4 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { hasAudiencePlan, variantScore } from './broadcast-ab.util';
+import { withDbRetry } from '../../database/db-retry';
 import { type Broadcast, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { LiveEventsService } from '../../common/live/live-events.service';
@@ -36,96 +38,164 @@ export class BroadcastModel {
     private readonly live: LiveEventsService,
   ) {}
 
-  /**
-   * Lists broadcasts for a bot newest first.
-   */
-  async list(botId: string): Promise<Broadcast[]> {
-    return this.prisma.broadcast.findMany({
-      where: { botId },
+  /** Page by the newest row of each group. Never split an experiment across pages. */
+  async page(botId: string, before?: string) {
+    let cursor = Prisma.empty;
+    if (before) {
+      const row = await this.prisma.broadcast.findFirst({
+        where: { botId, id: before },
+        select: { createdAt: true },
+      });
+      if (!row) throw new BadRequestException('Invalid broadcast cursor');
+      cursor =
+        row.createdAt === null
+          ? Prisma.sql`AND b.created_at IS NULL AND b.id<${before}`
+          : Prisma.sql`AND ((b.created_at,b.id)<(${row.createdAt},${before}) OR b.created_at IS NULL)`;
+    }
+    // Find group keys first, without hydrating messages, filters, or audience members.
+    const groups = await this.prisma.$queryRaw<
+      Array<{ id: string; experiment_id: string | null; size: bigint }>
+    >`
+      SELECT b.id,b.experiment_id,
+       CASE WHEN b.experiment_id IS NULL THEN 1 ELSE
+         (SELECT count(*) FROM broadcasts g WHERE g.bot_id=b.bot_id AND g.experiment_id=b.experiment_id) END AS size
+      FROM broadcasts b
+      WHERE b.bot_id=${botId} ${cursor}
+      AND (b.experiment_id IS NULL OR b.id=(
+        SELECT g.id FROM broadcasts g WHERE g.bot_id=b.bot_id AND g.experiment_id=b.experiment_id
+        ORDER BY g.created_at DESC,g.id DESC LIMIT 1
+      ))
+      ORDER BY b.created_at DESC,b.id DESC LIMIT 51`;
+    const ids: string[] = [],
+      experiments: string[] = [];
+    let count = 0;
+    for (const group of groups) {
+      if (count + Number(group.size) > 50) break;
+      count += Number(group.size);
+      if (group.experiment_id) experiments.push(group.experiment_id);
+      else ids.push(group.id);
+    }
+    const used = ids.length + experiments.length;
+    const items = await this.prisma.broadcast.findMany({
+      where: { botId, OR: [{ id: { in: ids } }, { experimentId: { in: experiments } }] },
+      include: { _count: { select: { uncertain: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 50,
     });
+    const last = groups[used - 1];
+    const more = groups.length > used;
+    return { items, nextCursor: more && last ? last.id : null };
   }
 
-  /**
-   * Finds a broadcast by botId and id.
-   */
-  async findById(botId: string, id: string): Promise<Broadcast | null> {
+  findById(botId: string, id: string) {
     return this.prisma.broadcast.findFirst({
       where: { botId, id },
+      include: { _count: { select: { uncertain: true } } },
     });
   }
 
-  /**
-   * Creates a queued broadcast.
-   */
-  async create(data: {
-    botId: string;
-    targetType: string;
-    messageText: string;
-    mediaUrl?: string | null;
-    buttonsJson?: string | null;
-    targetFilterJson?: string | null;
-  }): Promise<Broadcast> {
-    const created = await this.prisma.broadcast.create({
-      data: {
-        botId: data.botId,
-        targetType: data.targetType,
-        messageText: data.messageText,
-        mediaUrl: data.mediaUrl ?? null,
-        buttonsJson: data.buttonsJson ?? null,
-        targetFilterJson: data.targetFilterJson ?? null,
-        totalRecipients: 0,
-        successCount: 0,
-        failedCount: 0,
-        status: 'queued',
-        createdAt: new Date().toISOString(),
-      },
+  async unconfirmed(botId: string, id: string, after: number) {
+    const records = await this.prisma.broadcastUnconfirmed.findMany({
+      where: { broadcastId: id, broadcast: { botId }, telegramId: { gt: BigInt(after) } },
+      orderBy: { telegramId: 'asc' },
+      take: 50,
     });
-    this.live.emit('broadcasts', data.botId);
-    return created;
+    return records.map((r) => ({ telegramId: Number(r.telegramId), at: r.createdAt }));
   }
 
-  /**
-   * Updates status, counters, cursor, or experiment metadata of a broadcast.
-   */
-  async updateStatus(
-    id: string,
-    data: {
-      status?: string;
-      totalRecipients?: number;
-      successCount?: number;
-      failedCount?: number;
-      sentCursor?: bigint | number | null;
-      experimentId?: string;
-      variantLabel?: string;
-      phase?: string;
-    },
-  ): Promise<Broadcast> {
-    const updated = await this.prisma.broadcast.update({
-      where: { id },
-      data: {
-        ...data,
-        sentCursor:
-          data.sentCursor === null
-            ? null
-            : data.sentCursor !== undefined
-              ? BigInt(data.sentCursor)
-              : undefined,
-      },
-    });
-    this.live.emit('broadcasts', updated.botId);
-    return updated;
+  notify(botId: string, id: string) {
+    this.live.emit('broadcasts', botId, id);
   }
 
-  /**
-   * Lists every broadcast of an experiment group, variant order first.
-   */
-  async listByExperiment(botId: string, experimentId: string): Promise<Broadcast[]> {
-    const rows = await this.prisma.broadcast.findMany({
-      where: { botId, experimentId },
-      orderBy: { id: 'asc' },
+  async changeStatus(botId: string, id: string, from: string[], status: string) {
+    const result = await this.prisma.broadcast.updateMany({
+      where: { botId, id, status: { in: from } },
+      data: { status },
     });
-    return rows.sort((a, b) => String(a.variantLabel).localeCompare(String(b.variantLabel)));
+    if (result.count) this.notify(botId, id);
+    return !!result.count;
+  }
+
+  async ensurePlan(row: Broadcast) {
+    if (!hasAudiencePlan(row))
+      throw new BadRequestException('Cannot safely resume an incomplete broadcast plan');
+    const review = await this.prisma.broadcastReview.findFirst({
+      where: { botId: row.botId, id: row.reviewId },
+      select: { resultIds: true },
+    });
+    if (
+      !review?.resultIds ||
+      !JSON.parse(review.resultIds).includes(row.winnerBroadcastId ?? row.id)
+    )
+      throw new BadRequestException('Audience snapshot unavailable');
+  }
+
+  /** A send cannot begin after cancellation, on a stale cursor, or with an unresolved reservation. */
+  async reserve(id: string, telegramId: number) {
+    const next = BigInt(telegramId);
+    return (
+      (
+        await withDbRetry(
+          () =>
+            this.prisma.broadcast.updateMany({
+              where: {
+                id,
+                status: 'running',
+                sendingTo: null,
+                OR: [{ sentCursor: null }, { sentCursor: { lt: next } }],
+              },
+              data: { sendingTo: next },
+            }),
+          'Reserve broadcast recipient',
+        )
+      ).count === 1
+    );
+  }
+
+  async record(id: string, telegramId: number, outcome: 'success' | 'failed' | 'uncertain') {
+    const sentCursor = BigInt(telegramId);
+    const where = { id, sendingTo: sentCursor };
+    const data = {
+      sentCursor,
+      sendingTo: null,
+      successCount: { increment: outcome === 'success' ? 1 : 0 },
+      failedCount: { increment: outcome === 'failed' ? 1 : 0 },
+    };
+    const result = await withDbRetry(async () => {
+      if (outcome !== 'uncertain') return this.prisma.broadcast.updateMany({ where, data });
+      return this.prisma.$transaction(async (tx) => {
+        const updated = await tx.broadcast.updateMany({ where, data });
+        if (updated.count)
+          await tx.broadcastUnconfirmed.create({
+            data: { broadcastId: id, telegramId: sentCursor },
+          });
+        return updated;
+      });
+    }, 'Record broadcast delivery');
+    if (!result.count) throw new ConflictException('No matching recipient reservation');
+  }
+
+  async finish(botId: string, id: string) {
+    await this.prisma.$executeRaw`UPDATE broadcasts SET status='done',
+      total_recipients=success_count+failed_count+(SELECT count(*) FROM broadcast_unconfirmed WHERE broadcast_id=${id})
+      WHERE id=${id} AND bot_id=${botId} AND status='running' AND sending_to IS NULL`;
+    this.notify(botId, id);
+  }
+
+  async initializeTotal(row: Broadcast) {
+    if (row.totalRecipients > 0 || row.sentCursor !== null) return;
+    const count = await this.countAudience(row.botId, { reviewId: row.reviewId! });
+    const fraction =
+      row.phase === 'test'
+        ? row.splitPercent! / 100 / row.variantCount!
+        : row.phase === 'final'
+          ? 1 - row.splitPercent! / 100
+          : 1;
+    await this.prisma.broadcast.updateMany({
+      where: { id: row.id, status: 'running' },
+      data: { totalRecipients: Math.round(count * fraction) },
+    });
+    this.notify(row.botId, row.id);
   }
 
   /**
@@ -185,12 +255,13 @@ export class BroadcastModel {
           fresh: false,
           items: await tx.broadcast.findMany({
             where: { botId, id: { in: ids } },
-            orderBy: { variantLabel: 'asc' },
+            orderBy: { variantIndex: 'asc' },
           }),
         };
       }
       const items: Broadcast[] = [];
-      for (const row of rows) items.push(await tx.broadcast.create({ data: row }));
+      for (const row of rows)
+        items.push(await tx.broadcast.create({ data: { ...row, botId, reviewId } }));
       await tx.broadcastReview.update({
         where: { id: reviewId },
         data: { resultIds: JSON.stringify(items.map((row) => row.id)) },
@@ -269,66 +340,87 @@ export class BroadcastModel {
     }
   }
 
-  /**
-   * Sweeps broadcasts left in 'running' or 'queued' state at server startup and marks them 'interrupted'.
-   */
-  async sweepInterrupted(): Promise<number> {
-    const res = await this.prisma.broadcast.updateMany({
-      where: {
-        status: { in: ['running', 'queued'] },
-      },
-      data: {
-        status: 'interrupted',
-      },
+  /** Transfer uncertain sends to a durable review list before making the queue resumable. */
+  async sweepInterrupted(id?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const restrict = id ? Prisma.sql`AND id=${id}` : Prisma.empty;
+      await tx.$executeRaw`INSERT OR IGNORE INTO broadcast_unconfirmed(broadcast_id,telegram_id,created_at)
+        SELECT id,sending_to,${new Date().toISOString()} FROM broadcasts WHERE sending_to IS NOT NULL ${restrict}`;
+      await tx.$executeRaw`UPDATE broadcasts SET sent_cursor=sending_to,sending_to=NULL WHERE sending_to IS NOT NULL ${restrict}`;
+      const res = await tx.broadcast.updateMany({
+        where: { id, status: { in: ['running', 'queued'] } },
+        data: { status: 'interrupted' },
+      });
+      return res.count;
     });
-    return res.count;
   }
 
-  /**
-   * Concludes an A/B experiment atomically: closes the still-queued losing
-   * variants and creates the winner rollout row in one transaction, so a
-   * crash cannot leave losers open without a rollout (or vice versa).
-   * @param {number} botId - Owning bot id.
-   * @param {number[]} loserQueuedIds - Still-queued variant rows to cancel.
-   * @param {object} rollout - Rollout broadcast payload.
-   * @returns {Promise<Broadcast>} Created rollout row.
-   */
-  async concludeExperiment(
-    botId: string,
-    loserQueuedIds: string[],
-    rollout: {
-      targetType: string;
-      messageText: string;
-      mediaUrl?: string | null;
-      buttonsJson?: string | null;
-      targetFilterJson?: string | null;
-    },
-  ): Promise<Broadcast> {
-    const rolloutRow = await this.prisma.$transaction(async (tx) => {
-      if (loserQueuedIds.length > 0) {
-        await tx.broadcast.updateMany({
-          where: { id: { in: loserQueuedIds }, status: 'queued' },
-          data: { status: 'cancelled' },
-        });
-      }
-      return tx.broadcast.create({
-        data: {
-          botId,
-          targetType: rollout.targetType,
-          messageText: rollout.messageText,
-          mediaUrl: rollout.mediaUrl ?? null,
-          buttonsJson: rollout.buttonsJson ?? null,
-          targetFilterJson: rollout.targetFilterJson ?? null,
-          totalRecipients: 0,
-          successCount: 0,
-          failedCount: 0,
-          status: 'queued',
-          createdAt: new Date().toISOString(),
-        },
-      });
-    });
-    this.live.emit('broadcasts', botId);
-    return rolloutRow;
+  /** Winner identity, group identity, selection parameters and final content are one row. */
+  async concludeExperiment(botId: string, experimentId: string, override?: string) {
+    return withDbRetry(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          const group = await tx.broadcast.findMany({
+            where: { botId, experimentId },
+            orderBy: { variantIndex: 'asc' },
+            include: { _count: { select: { uncertain: true } } },
+          });
+          if (group.some((r) => r.phase === 'final'))
+            throw new ConflictException('Winner already selected');
+          if (
+            group.length < 2 ||
+            group.some(
+              (r, i) =>
+                !hasAudiencePlan(r) ||
+                r.variantIndex !== i ||
+                r.variantCount !== group.length ||
+                r.reviewId !== group[0].reviewId ||
+                r.splitPercent !== group[0].splitPercent ||
+                r.phase !== 'test' ||
+                r.status !== 'done',
+            )
+          )
+            throw new BadRequestException(
+              'Complete all test variants on the same audience before choosing a winner',
+            );
+          const winner = override
+            ? group.find((r) => r.id === override)
+            : group.reduce((a, b) => (variantScore(b) > variantScore(a) ? b : a));
+          if (!winner) throw new BadRequestException('Invalid winner');
+          const review = await tx.broadcastReview.findFirst({
+            where: { id: winner.reviewId!, botId },
+          });
+          if (
+            !review?.resultIds ||
+            group.some((r) => !JSON.parse(review.resultIds!).includes(r.id))
+          )
+            throw new BadRequestException('Missing review');
+          const rollout = await tx.broadcast.create({
+            data: {
+              botId,
+              experimentId,
+              deliveryVersion: 2,
+              rolloutFor: experimentId,
+              winnerBroadcastId: winner.id,
+              phase: 'final',
+              variantLabel: `${winner.variantLabel} (final)`,
+              variantIndex: winner.variantIndex,
+              variantCount: winner.variantCount,
+              reviewId: winner.reviewId,
+              splitPercent: winner.splitPercent,
+              targetType: winner.targetType,
+              targetFilterJson: winner.targetFilterJson,
+              messageText: winner.messageText,
+              mediaUrl: winner.mediaUrl,
+              buttonsJson: winner.buttonsJson,
+              status: 'queued',
+              createdAt: new Date().toISOString(),
+            },
+          });
+          return { winner, rollout };
+        }),
+      'Conclude experiment',
+    );
   }
 
   /**
@@ -373,13 +465,15 @@ export class BroadcastModel {
   async creditTrackingClick(linkId: string): Promise<void> {
     const link = await this.prisma.link.findUnique({
       where: { id: linkId },
-      select: { id: true, title: true },
+      select: { id: true, title: true, botId: true },
     });
     if (!link || !link.title.startsWith('bc:')) return;
     const broadcastId = link.title.split(':')[1];
     if (!broadcastId) return;
-    await this.prisma.broadcast
-      .update({ where: { id: broadcastId }, data: { clicks: { increment: 1 } } })
-      .catch(() => undefined);
+    const changed = await this.prisma.broadcast.updateMany({
+      where: { id: broadcastId, botId: link.botId },
+      data: { clicks: { increment: 1 } },
+    });
+    if (changed.count) this.notify(link.botId, broadcastId);
   }
 }

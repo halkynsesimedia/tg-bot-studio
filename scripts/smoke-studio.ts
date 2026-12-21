@@ -1,0 +1,379 @@
+import { generateValidInitData } from '../src/server/__tests__/helpers/tma-fixture';
+import { chromium } from 'playwright';
+import { Database } from 'bun:sqlite';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { strict as assert } from 'node:assert';
+import en from '../src/client/src/i18n/locales/en.json';
+import tr from '../src/client/src/i18n/locales/tr.json';
+
+// Boot the compiled release against a new SQLite database. The only bot is disabled.
+// All browser requests stay on loopback. Release checks are replaced with a local fixture.
+const dir = mkdtempSync(join(tmpdir(), 'studio-smoke-'));
+const dbPath = join(dir, 'smoke.sqlite');
+const host = '127.0.0.1';
+const probe = Bun.serve({ port: 0, hostname: host, fetch: () => new Response() });
+const port = probe.port;
+await probe.stop(true);
+const origin = `http://${host}:${port}`;
+const key = randomBytes(32).toString('base64url');
+const env = {
+  PATH: process.env.PATH,
+  HOME: process.env.HOME,
+  TMPDIR: dir,
+  NODE_ENV: 'production',
+  DB_PATH: dbPath,
+  DATA_DIR: dir,
+  DISABLE_NIGHTLY_BACKUP: '1',
+  ADMIN_MASTER_KEY: key,
+  JWT_SECRET: randomBytes(48).toString('hex'),
+  APP_URL: origin,
+  TELEGRAM_BOT_API_ROOT: origin,
+  LISTEN_HOST: host,
+  PORT: String(port),
+};
+const binary = process.execPath;
+const root = '/api/bots/smoke';
+const safe = (s: string) =>
+  s.replaceAll(key, '[redacted]').replaceAll(env.JWT_SECRET, '[redacted]');
+let app: ReturnType<typeof Bun.spawn> | undefined;
+let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+let phase = 'migrations';
+try {
+  for (let i = 0; i < 2; i++) {
+    const migrate = Bun.spawnSync(
+      [binary, '--no-env-file', 'dist/server/database/startup-migrations.js'],
+      { env, stdout: 'pipe', stderr: 'pipe' },
+    );
+    if (migrate.exitCode) throw new Error(safe(migrate.stderr.toString().slice(-700)));
+  }
+  const sql = new Database(dbPath);
+  try {
+    sql.exec(`INSERT INTO bots(id,name,token,is_active) VALUES ('smoke','Smoke Studio','fixture-offline',0);
+    INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('smoke',-10042,'Reading Club','supergroup');
+    INSERT INTO bot_modules(bot_id,module_key,is_enabled,config_json) VALUES ('smoke','webhooks',1,'{}'),('smoke','broadcast',1,'{}');
+    INSERT INTO mini_apps(id,bot_id,name,slug,title,template_type,config_json) VALUES
+      ('help','smoke','Help QA','help','Support QA','support','{}'),
+      ('store','smoke','Store QA','store','Store QA','ecommerce','{"products":[{"id":"sku","title":"QA book","price":7}]}'),
+      ('survey','smoke','Survey QA','survey','Offline survey','forms','{"fields":[{"id":"name","label":"Name","type":"text"}]}');
+    INSERT INTO form_submissions(id,app_id,telegram_id,answers_json,created_at)
+      VALUES('submission','survey',17,'{"Name":"Ada Example"}',datetime('now'));
+    INSERT INTO stars_payments(bot_id,charge_id,order_id,telegram_id,total_amount,currency,state,reason)
+      VALUES('smoke','fixture-receipt','offline-order',17,7,'XTR','review','ORDER_MISMATCH'),
+      ('smoke','from-history','recovered-order',17,7,'XTR','review','HISTORY_REVIEW'),
+      ('smoke','already-refunded','blocked-order',17,7,'XTR','review','REFUND_SEEN');
+    INSERT INTO broadcast_reviews(id,bot_id,result_ids) VALUES ('snap','smoke','["variant-a","variant-b"]');
+    INSERT INTO broadcasts(id,bot_id,target_type,message_text,status,review_id,delivery_version,experiment_id,variant_label,variant_count,variant_index,split_percent,phase,created_at) VALUES
+    ('variant-a','smoke','all','First QA variant','done','snap',2,'ab','A',2,0,20,'test',datetime('now')),
+    ('variant-b','smoke','all','Second QA variant','done','snap',2,'ab','B',2,1,20,'test',datetime('now'));
+    `);
+  } finally {
+    sql.close();
+  }
+  phase = 'server startup';
+  app = Bun.spawn([binary, '--no-env-file', 'dist/server/main.js'], {
+    env,
+    stdin: 'ignore',
+    stdout: 'ignore',
+    stderr: 'pipe',
+  });
+  const errors = new Response(app.stderr as ReadableStream).text();
+  let healthy = false;
+  for (let attempt = 0; attempt < 150; attempt++) {
+    if (app.exitCode !== null) throw new Error(safe((await errors).slice(-1500)));
+    if (
+      await fetch(origin + '/api/health', { signal: AbortSignal.timeout(1000) })
+        .then((r) => r.ok)
+        .catch(() => false)
+    ) {
+      healthy = true;
+      break;
+    }
+    await Bun.sleep(100);
+  }
+  assert.ok(healthy, 'Health probe did not become ready');
+  phase = 'session';
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--renderer-process-limit=1', '--disable-gpu'],
+  });
+  const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 840 } });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
+  const issues: string[] = [];
+  page.on('pageerror', (e) => issues.push(e.name));
+  page.on('response', (response) => {
+    if (response.status() >= 500)
+      issues.push('HTTP ' + response.status() + ' ' + new URL(response.url()).pathname);
+  });
+  await ctx.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname.endsWith('/avatar')) return route.fulfill({ status: 404, body: '' });
+    if (url.pathname.startsWith(root + '/connections/') && url.pathname.endsWith('/profile'))
+      return route.fulfill({ json: { success: true, data: { profile: null } } });
+    if (url.pathname === '/api/updates')
+      return route.fulfill({
+        json: { success: true, data: { status: 'current', currentVersion: '1.0.6' } },
+      });
+    return route.continue();
+  });
+  await page.goto(origin + '/bots/smoke/m/webhooks', { waitUntil: 'domcontentloaded' });
+  await page.locator('input[type=password]').fill(key);
+  await page.locator('button[type=submit]').click();
+  phase = 'webhook create';
+  await page.getByLabel(en.webhooks.targetUrl).fill('https://example.org/receiver?private=fixture');
+  await page.getByText(en.guide.moreSettings, { exact: true }).first().click();
+  await page.getByLabel(en.webhooks.eventsLabel).fill('order_paid');
+  const created = page.waitForResponse(
+    (r) => r.url() === origin + root + '/webhooks/endpoints' && r.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: en.actions.create, exact: true }).click();
+  const response = await created;
+  assert.ok(response.ok(), 'Create returned HTTP ' + response.status());
+  assert.equal(response.headers()['cache-control'], 'no-store');
+  const dialog = page.getByRole('dialog');
+  const issued = await dialog.locator('code').innerText();
+  assert.ok(issued.length >= 32);
+  await dialog.getByRole('button', { name: en.actions.close, exact: true }).click();
+  phase = 'webhook reload';
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('https://example.org', { exact: true }).waitFor();
+  const body = await page.locator('body').innerText();
+  assert.ok(
+    !body.includes(issued) && !body.includes('private=fixture'),
+    'List disclosed a private field',
+  );
+  const endpoint = await ctx.request.get(origin + root + '/webhooks/endpoints');
+  assert.equal(endpoint.status(), 200);
+  const list = await endpoint.json();
+  assert.equal(list.data.length, 1);
+  assert.equal(list.data[0].hasSecret, true);
+  assert.deepEqual(list.data[0].events, ['order_paid']);
+  assert.ok(
+    !JSON.stringify(list).includes(issued) && !JSON.stringify(list).includes('private=fixture'),
+  );
+  phase = 'key rotation';
+  await page.getByRole('button', { name: en.webhooks.rotate }).first().click();
+  await dialog.getByRole('button', { name: en.webhooks.rotate }).click();
+  const rotated = await dialog.locator('code').innerText();
+  assert.ok(rotated.length >= 32 && rotated !== issued);
+  await dialog.getByRole('button', { name: en.actions.close, exact: true }).click();
+  phase = 'broadcast mapping';
+  await page.goto(origin + '/bots/smoke/m/broadcast', { waitUntil: 'domcontentloaded' });
+  await page.getByText('First QA variant', { exact: true }).waitFor();
+  await page.getByText('Second QA variant', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: en.broadcast.chooseWinner }).count(), 1);
+  phase = 'winner and resume';
+  const choose = page.waitForResponse(
+    (r) => r.url().endsWith('/experiments/ab/choose-winner') && r.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: en.broadcast.chooseWinner }).click();
+  assert.ok((await choose).ok(), 'Winner request failed');
+  // Inactive bot forces a safe interruption without hitting Telegram.
+  const resume = page.getByRole('button', { name: en.broadcast.resume, exact: true });
+  await resume.waitFor();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await resume.waitFor();
+  assert.equal(await page.getByRole('button', { name: en.broadcast.chooseWinner }).count(), 0);
+  const history = await ctx.request.get(origin + root + '/broadcasts?page=1');
+  const {
+    data: { items },
+  } = await history.json();
+  assert.equal(items.length, 3);
+  assert.equal(items.filter((r: { phase: string }) => r.phase === 'final').length, 1);
+  assert.ok(
+    items.some((r: { canResume: boolean; phase: string }) => r.phase === 'final' && r.canResume),
+  );
+  const repeat = await ctx.request.post(
+    origin + root + '/broadcasts/experiments/ab/choose-winner',
+    { data: {} },
+  );
+  assert.equal(repeat.status(), 409);
+  phase = 'form download';
+  await page.goto(origin + '/bots/smoke/mini-apps', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Survey QA', exact: true }).click();
+  await page.getByText('Ada Example', { exact: false }).first().waitFor();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: en.reliability.export, exact: true }).click();
+  const csv = await download;
+  assert.equal(csv.suggestedFilename(), 'survey.csv');
+  assert.ok((await Bun.file(await csv.path()).text()).includes('Ada Example'));
+  phase = 'payment review';
+  await page.getByRole('button', { name: en.reliability.payments, exact: true }).click();
+  await page.getByRole('dialog').getByText('fixture-receipt').waitFor();
+  const reviewAction = { name: en.reliability.reconcile, exact: true };
+  const refunded = page.getByRole('row').filter({ hasText: 'already-refunded' });
+  await refunded.getByText(en.reliability.refund, { exact: true }).waitFor();
+  assert.equal(await refunded.getByRole('button').count(), 0);
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'from-history' })
+    .getByRole('button', reviewAction)
+    .click();
+  await page.getByRole('dialog', { name: en.reliability.reconcile }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: en.reliability.reconcile }).waitFor({ state: 'hidden' });
+  const offline = page.waitForResponse((r) => r.url().endsWith('/payments/review'));
+  await page.getByRole('button', { name: en.reliability.scanHistory, exact: true }).click();
+  assert.equal((await offline).status(), 400);
+  await page
+    .getByRole('row')
+    .filter({ hasText: 'fixture-receipt' })
+    .getByRole('button', reviewAction)
+    .click();
+  await page.getByText(en.reliability.mismatch, { exact: true }).waitFor();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: en.actions.close, exact: true })
+    .click();
+  phase = 'signed Mini App form and support';
+  const mini = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
+  const member = { id: 41, first_name: 'Ada', last_name: 'Visitor', language_code: 'en' };
+  const initData = generateValidInitData(
+    { auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify(member) },
+    'fixture-offline',
+  );
+  await mini.addInitScript(
+    ({ member, initData }) => {
+      Object.assign(window, {
+        Telegram: {
+          WebApp: {
+            initData,
+            initDataUnsafe: { user: member },
+            themeParams: {},
+            expand() {},
+            ready() {},
+            openInvoice(_url: string, callback: (s: string) => void) {
+              callback('pending');
+            },
+          },
+        },
+      });
+    },
+    { member, initData },
+  );
+  let checkoutCount = 0;
+  let paid = false;
+  await mini.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/api/tma/store/checkout') {
+      checkoutCount++;
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { orderId: 'offline-sale', invoiceLink: 'https://example.org/invoice' },
+        },
+      });
+    }
+    if (url.pathname === '/api/tma/store/order/offline-sale') {
+      return route.fulfill({
+        json: { success: true, data: { status: paid ? 'paid' : 'pending_payment' } },
+      });
+    }
+    return route.continue();
+  });
+  const view = await mini.newPage();
+  view.setDefaultTimeout(8000);
+  view.on('pageerror', (e) => issues.push(e.name));
+  await view.goto(origin + '/tma/survey', { waitUntil: 'domcontentloaded' });
+  await view.getByLabel('Name').fill('Local visitor');
+  const formSent = view.waitForResponse((r) => r.url().endsWith('/survey/form-submit'));
+  await view.getByRole('button', { name: 'Submit', exact: true }).click();
+  assert.ok((await formSent).ok(), 'Signed form failed');
+  const recorded = await ctx.request.get(origin + root + '/mini-apps/survey/forms?page=0');
+  const application = await recorded.json();
+  assert.equal(application.data.total, 2);
+  assert.ok(
+    application.data.rows.some(
+      (row: { telegramId: number; answers: { Name: string } }) =>
+        row.telegramId === member.id && row.answers.Name === 'Local visitor',
+    ),
+  );
+  await view.goto(origin + '/tma/help', { waitUntil: 'domcontentloaded' });
+  await view.locator('textarea').fill('Question from the Mini App');
+  const supportSent = view.waitForResponse((r) => r.url().endsWith('/help/support'));
+  await view.getByRole('button', { name: 'Send request', exact: true }).click();
+  assert.ok((await supportSent).ok(), 'Signed support message failed');
+  const conversation = (await (await ctx.request.get(origin + root + '/support/threads')).json())
+    .data[0];
+  assert.equal(conversation.telegram_id, member.id);
+  assert.equal(conversation.sender_name, 'Ada Visitor');
+  assert.equal(conversation.last_message, 'Question from the Mini App');
+
+  phase = 'Mini App invoice recovery';
+  await view.goto(origin + '/tma/store', { waitUntil: 'domcontentloaded' });
+  await view.getByRole('button', { name: 'Add', exact: true }).click();
+  await view.getByRole('button', { name: 'View cart', exact: true }).click();
+  const waiting = view.waitForResponse((r) => r.url().endsWith('/order/offline-sale'));
+  await view.getByRole('button', { name: 'Checkout', exact: true }).click();
+  assert.ok((await waiting).ok());
+  await view.getByText('offline-sale').waitFor();
+  await view.reload({ waitUntil: 'domcontentloaded' });
+  await view.getByText('offline-sale').waitFor();
+  paid = true;
+  await view.getByRole('button', { name: 'Check payment', exact: true }).click();
+  await view.getByText(/payment received/i).waitFor();
+  assert.equal(checkoutCount, 1);
+  assert.equal(await view.evaluate(() => localStorage.getItem('studio:pending:store:41')), null);
+  await mini.close();
+  phase = 'mobile translations';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => localStorage.setItem('studio_language', 'tr'));
+  await page.goto(origin + '/bots/smoke/m/webhooks', { waitUntil: 'domcontentloaded' });
+  await page.getByLabel(tr.webhooks.targetUrl).waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'), 'tr');
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2))
+    throw new Error('Mobile overflow');
+  phase = 'mobile chat approval';
+  await page.goto(origin + '/bots/smoke/m/connections', { waitUntil: 'domcontentloaded' });
+  const autoApprove = page.getByLabel(tr.connections.autoApprove);
+  await page.getByText(tr.connections.pending, { exact: false }).waitFor();
+  assert.equal(await autoApprove.isChecked(), false);
+  await page.getByRole('button', { name: tr.connections.reject, exact: true }).click();
+  await page.locator('summary').filter({ hasText: tr.connections.rejected }).click();
+  assert.deepEqual((await (await ctx.request.get(origin + root + '/connections')).json()).data, []);
+  await page.getByRole('button', { name: tr.connections.approve, exact: true }).click();
+  await page.locator('table').getByText('Reading Club', { exact: true }).first().waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+  const saved = page.waitForResponse(
+    (r) => r.url() === origin + root + '/modules/connections' && r.request().method() === 'PUT',
+  );
+  await autoApprove.click();
+  assert.ok((await saved).ok());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('switch', { name: tr.connections.autoApprove, checked: true }).waitFor();
+
+  phase = 'encrypted backup';
+  const backup = await ctx.request.post(origin + '/api/backup');
+  assert.ok(backup.ok(), 'Backup returned HTTP ' + backup.status());
+  const { data: info } = await backup.json();
+  assert.ok(info.encrypted && info.filename.endsWith('.db.enc'));
+  const bytes = await (
+    await ctx.request.get(origin + '/api/backup/' + info.filename + '/download')
+  ).body();
+  assert.ok(bytes.length > 1000 && !bytes.includes(Buffer.from('SQLite format 3')));
+  assert.equal(issues.length, 0, issues.join(', '));
+  console.log(
+    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, Turkish mobile layout, chat approval and encrypted download.',
+  );
+} catch (error) {
+  // Never echo generated keys, API bodies or DOM text.
+  console.error(
+    'Smoke check stopped at ' + phase + '.',
+    safe(error instanceof Error ? error.message.split('\n')[0] : 'Failed'),
+  );
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  if (app && app.exitCode === null) {
+    app.kill('SIGTERM');
+    const timeout = setTimeout(() => app?.kill('SIGKILL'), 5000);
+    await app.exited;
+    clearTimeout(timeout);
+  }
+  rmSync(dir, { recursive: true, force: true });
+}

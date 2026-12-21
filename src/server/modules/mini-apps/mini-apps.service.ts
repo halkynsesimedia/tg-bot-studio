@@ -1,10 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { MiniApp } from '@prisma/client';
+import { Prisma, type MiniApp } from '@prisma/client';
+import { csvLine } from '../../common/utils/csv.util';
 import { PrismaService } from '../../database/prisma.service';
 import { MiniAppModel } from './mini-app.model';
-import { SystemSettingsService } from '../../database/system-settings.service';
 import { BotPoolService } from '../../bot-engine/bot-pool.service';
-import { WebhooksService } from '../webhooks/webhooks.service';
+import { WebhookOutboxService } from '../webhooks/webhook-outbox.service';
+import { SupportModel } from '../support/support.model';
+import { withDbRetry } from '../../database/db-retry';
+import { randomUUID } from 'node:crypto';
 import { calculatePrizeWeights, drawPrizeByRoll } from '../../common/utils/spin.util';
 import { escapeHtml } from '../../common/utils/telegram-text.util';
 import { safeJsonObjectParse } from '../../common/utils/json.util';
@@ -64,16 +67,15 @@ export class MiniAppsService {
   /**
    * @param {MiniAppModel} miniAppModel - Domain model for mini apps and orders.
    * @param {PrismaService} prisma - Prisma ORM access service.
-   * @param {SystemSettingsService} settings - Bot settings key-value store.
    * @param {BotPoolService} pool - Multi-bot runtime pool.
-   * @param {WebhooksService} webhooks - Outgoing event dispatch.
+   * @param {WebhookOutboxService} webhooks - Outgoing event dispatch.
    */
   constructor(
     private readonly miniAppModel: MiniAppModel,
     private readonly prisma: PrismaService,
-    private readonly settings: SystemSettingsService,
     private readonly pool: BotPoolService,
-    private readonly webhooks: WebhooksService,
+    private readonly webhooks: WebhookOutboxService,
+    private readonly support: SupportModel,
   ) {}
 
   /**
@@ -266,10 +268,19 @@ export class MiniAppsService {
       select: { points: true },
     });
     const today = new Date().toISOString().slice(0, 10);
-    const lastCheckin = this.settings.getBotJson<string>(botId, `checkin_${telegramId}`);
+    const claim = await this.prisma.rewardClaim.findUnique({
+      where: {
+        botId_scope_telegramId_day: {
+          botId,
+          scope: 'checkin',
+          telegramId: BigInt(telegramId),
+          day: today,
+        },
+      },
+    });
     return {
       points: user?.points ?? 0,
-      checkedInToday: lastCheckin === today,
+      checkedInToday: !!claim,
     };
   }
 
@@ -329,80 +340,94 @@ export class MiniAppsService {
     const clean = message.trim().slice(0, 3_500);
     if (!clean) throw new BadRequestException('Message text is required');
 
-    await this.prisma.supportMessage.create({
-      data: {
+    const adminChatId = await this.support.activeAdminChat(botId);
+    const bot = adminChatId ? this.pool.getBot(botId) : null;
+    const topicId = bot
+      ? await this.support
+          .ensureTopic(bot, botId, adminChatId, telegramId, senderName ?? String(telegramId), null)
+          .catch(() => null)
+      : null;
+    await this.support.createMessage(
+      {
         botId,
-        telegramId: BigInt(telegramId),
-        direction: 'user',
-        senderName: senderName ?? null,
+        telegramId,
+        direction: 'in',
+        adminChatId: adminChatId || null,
+        forumTopicId: topicId,
+        senderName,
         messageText: clean,
-        createdAt: new Date().toISOString(),
+        mediaType: 'text',
       },
-    });
-
+      (tx, id) =>
+        this.webhooks.enqueue(tx, botId, 'support_message', {
+          id,
+          telegramId,
+          message: clean,
+          senderName,
+        }),
+    );
     let relayed = false;
-    const supportModule = await this.prisma.botModule.findUnique({
-      where: { botId_moduleKey: { botId, moduleKey: 'support' } },
-    });
-    if (supportModule?.isEnabled === 1 && supportModule.configJson) {
-      try {
-        const config = safeJsonObjectParse(
-          supportModule.configJson,
-          {},
-          `mini-apps:support:${botId}`,
+    if (bot) {
+      relayed = await bot.api
+        .sendMessage(
+          adminChatId,
+          `🆘 <b>Mini App support request</b>\nFrom: ${escapeHtml(senderName ?? String(telegramId))} (<code>${telegramId}</code>)\n\n${escapeHtml(clean)}`,
+          {
+            parse_mode: 'HTML',
+            message_thread_id: topicId ?? undefined,
+          },
+        )
+        .then(
+          () => true,
+          () => false,
         );
-        const adminChatId = Number(config.adminChatId ?? 0);
-        if (adminChatId) {
-          const bot = this.pool.getBot(botId);
-          if (bot) {
-            await bot.api.sendMessage(
-              adminChatId,
-              `🆘 <b>Mini App support request</b>\nFrom: ${escapeHtml(senderName ?? String(telegramId))} (<code>${telegramId}</code>)\n\n${escapeHtml(clean)}`,
-              { parse_mode: 'HTML' },
-            );
-            relayed = true;
-          }
-        }
-      } catch {
-        // Relay is best-effort; the request is already stored.
-      }
     }
     return { success: true, relayed };
   }
 
-  /**
-   * Performs the daily check-in, awarding the configured points.
-   */
-  async checkin(botId: string, telegramId: number): Promise<Record<string, unknown>> {
-    const today = new Date().toISOString().slice(0, 10);
-    const key = `checkin_${telegramId}`;
-    if (this.settings.getBotJson<string>(botId, key) === today) {
-      throw new StudioException('ALREADY_CHECKED_IN', 'Already checked in today');
-    }
-    this.settings.setBotJson(botId, key, today);
-    const award = 5;
+  private async awardOnce(botId: string, telegramId: number, scope: string, points: number) {
+    const day = new Date().toISOString().slice(0, 10);
+    return withDbRetry(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          const claimed =
+            await tx.$executeRaw`INSERT INTO reward_claims(bot_id,scope,telegram_id,day,points)
+        VALUES (${botId},${scope},${BigInt(telegramId)},${day},${points}) ON CONFLICT DO NOTHING`;
+          if (!claimed)
+            throw scope === 'checkin'
+              ? new StudioException('ALREADY_CHECKED_IN', 'Already checked in today')
+              : new StudioException('ALREADY_SPUN', 'Already spun today');
+          const now = new Date().toISOString();
+          const user = await tx.botUser.upsert({
+            where: { botId_telegramId: { botId, telegramId: BigInt(telegramId) } },
+            update: { points: { increment: points } },
+            create: {
+              botId,
+              telegramId: BigInt(telegramId),
+              points,
+              firstSeenAt: now,
+              lastSeenAt: now,
+            },
+            select: { points: true },
+          });
+          await this.webhooks.enqueue(tx, botId, 'points_updated', {
+            telegramId,
+            scope,
+            award: points,
+            points: user.points,
+          });
+          return user.points;
+        }),
+      'Daily reward',
+    );
+  }
 
-    await this.prisma.botUser.upsert({
-      where: {
-        botId_telegramId: {
-          botId,
-          telegramId: BigInt(telegramId),
-        },
-      },
-      update: {
-        points: { increment: award },
-      },
-      create: {
-        botId,
-        telegramId: BigInt(telegramId),
-        points: award,
-        firstSeenAt: new Date().toISOString(),
-        lastSeenAt: new Date().toISOString(),
-      },
-    });
-
-    const loyalty = await this.getLoyalty(botId, telegramId);
-    return { awarded: award, ...loyalty };
+  async checkin(botId: string, telegramId: number, configured: unknown = 5) {
+    const award = Number(configured);
+    if (!Number.isSafeInteger(award) || award < 0 || award > 100000)
+      throw new BadRequestException('Invalid loyalty award');
+    const points = await this.awardOnce(botId, telegramId, 'checkin', award);
+    return { awarded: award, points, checkedInToday: true };
   }
 
   /**
@@ -425,41 +450,15 @@ export class MiniAppsService {
     }
 
     if (prizes.length === 0) throw new StudioException('NO_PRIZES', 'No prizes configured');
-    const today = new Date().toISOString().slice(0, 10);
-    const key = `spin_${appId}_${telegramId}`;
-    if (this.settings.getBotJson<string>(botId, key) === today) {
-      throw new StudioException('ALREADY_SPUN', 'Already spun today');
-    }
-    this.settings.setBotJson(botId, key, today);
-
     // Calculate weight: higher points = lower odds (inverse weight), or explicit weight if configured
     const prizeWeights = calculatePrizeWeights(prizes);
     const totalWeight = prizeWeights.reduce((sum, w) => sum + w, 0);
     const roll = Math.random() * totalWeight;
     const drawn = drawPrizeByRoll(prizes, prizeWeights, roll);
 
-    const pointsAward = Math.max(0, drawn.points);
-    await this.prisma.botUser.upsert({
-      where: {
-        botId_telegramId: {
-          botId,
-          telegramId: BigInt(telegramId),
-        },
-      },
-      update: {
-        points: { increment: pointsAward },
-      },
-      create: {
-        botId,
-        telegramId: BigInt(telegramId),
-        points: pointsAward,
-        firstSeenAt: new Date().toISOString(),
-        lastSeenAt: new Date().toISOString(),
-      },
-    });
-
-    const loyalty = await this.getLoyalty(botId, telegramId);
-    return { prize: drawn, points: loyalty.points, ...loyalty };
+    const pointsAward = Math.max(0, Math.trunc(drawn.points));
+    await this.awardOnce(botId, telegramId, `spin:${appId}`, pointsAward);
+    return { prize: drawn, ...(await this.getLoyalty(botId, telegramId)) };
   }
 
   /**
@@ -499,22 +498,51 @@ export class MiniAppsService {
 
     const { verifiedItems, total } = this.verifyCatalogOrder(app, clientItems);
 
-    const order = await this.miniAppModel.createOrder({
+    const orderId = randomUUID();
+    await this.saveOrder({
+      id: orderId,
       botId,
       appId,
       telegramId,
-      totalAmount: total,
-      currency: 'XTR',
-      itemsJson: JSON.stringify(verifiedItems),
-    });
-
-    void this.webhooks.dispatch(botId, 'order_created', {
-      orderId: order.id,
-      telegramId,
       total,
       items: verifiedItems,
+      status: 'pending',
     });
-    return { orderId: order.id, total, currency: 'XTR' };
+    return { orderId, total, currency: 'XTR' };
+  }
+
+  private async saveOrder(order: {
+    id: string;
+    botId: string;
+    appId: string;
+    telegramId: number;
+    total: number;
+    items: ReturnType<typeof verifyCatalogOrder>['verifiedItems'];
+    status: 'pending' | 'pending_payment';
+  }) {
+    const { id, botId, appId, telegramId, total, items, status } = order;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.miniAppOrder.create({
+        data: {
+          id,
+          botId,
+          appId,
+          telegramId: BigInt(telegramId),
+          totalAmount: total,
+          currency: 'XTR',
+          itemsJson: JSON.stringify(items),
+          status,
+          createdAt: new Date().toISOString(),
+        },
+      });
+      await this.webhooks.enqueue(tx, botId, 'order_created', {
+        orderId: id,
+        telegramId,
+        total,
+        items,
+        status,
+      });
+    });
   }
 
   /**
@@ -539,62 +567,30 @@ export class MiniAppsService {
     }
     const { verifiedItems, total } = this.verifyCatalogOrder(app, clientItems);
 
-    const order = await this.miniAppModel.createOrder({
-      botId,
-      appId,
-      telegramId,
-      totalAmount: total,
-      currency: 'XTR',
-      itemsJson: JSON.stringify(verifiedItems),
-    });
-    await this.miniAppModel.updateOrderStatus(order.id, 'pending_payment');
-
-    const invoiceLink = await (
-      bot.api.raw as unknown as {
-        createInvoiceLink: (args: Record<string, unknown>) => Promise<string>;
-      }
-    ).createInvoiceLink({
-      title: `${app.title} — Order #${order.id}`.slice(0, 32),
-      description: verifiedItems
+    if (!Number.isSafeInteger(total) || total < 1 || total > 2147483647)
+      throw new BadRequestException('Invalid Stars amount');
+    const orderId = randomUUID();
+    const invoiceLink = await bot.api.createInvoiceLink(
+      `${app.title} — Order #${orderId}`.slice(0, 32),
+      verifiedItems
         .map((item) => `${item.quantity}× ${item.title}`)
         .join(', ')
         .slice(0, 255),
-      payload: `order:${order.id}`,
-      provider_token: '',
-      currency: 'XTR',
-      prices: [{ label: 'Total', amount: total }],
-    });
-
-    void this.webhooks.dispatch(botId, 'order_created', {
-      orderId: order.id,
+      `order:${orderId}`,
+      '',
+      'XTR',
+      [{ label: 'Total', amount: total }],
+    );
+    await this.saveOrder({
+      id: orderId,
+      botId,
+      appId,
       telegramId,
       total,
       items: verifiedItems,
       status: 'pending_payment',
     });
-
-    return { orderId: order.id, invoiceLink, total };
-  }
-
-  /**
-   * Marks a paid order and records the charge id (Stars fulfilment).
-   * @param {number} orderId - Order id from the invoice payload.
-   * @param {string} chargeId - Telegram payment charge id.
-   * @returns {Promise<void>}
-   */
-  async markOrderPaid(orderId: string, chargeId: string): Promise<void> {
-    const order = await this.prisma.miniAppOrder.findFirst({
-      where: { id: orderId, status: 'pending_payment' },
-    });
-    if (!order) return;
-    await this.miniAppModel.updateOrderStatus(orderId, 'paid');
-    void this.webhooks.dispatch(order.botId, 'order_paid', {
-      orderId,
-      telegramId: Number(order.telegramId),
-      chargeId,
-      total: order.totalAmount,
-      currency: order.currency,
-    });
+    return { orderId, invoiceLink, total };
   }
 
   /**
@@ -621,38 +617,142 @@ export class MiniAppsService {
     return this.miniAppModel.listOrders(botId, appId);
   }
 
-  /**
-   * Stores a form submission.
-   */
-  submitForm(
+  async orderPage(botId: string, appId: string, page: number) {
+    const rows = await this.miniAppModel.listOrders(botId, appId, 25, page * 25);
+    const total = await this.prisma.miniAppOrder.count({ where: { appId, botId } });
+    return { rows, total };
+  }
+
+  async submitForm(
     botId: string,
     appId: string,
     telegramId: number,
     answers: Record<string, unknown>,
     fields?: Array<{ id: string; label: string; value: string }>,
-  ): { received: true } {
-    const key = `forms_${appId}`;
-    const submissions = this.settings.getBotJson<Array<Record<string, unknown>>>(botId, key) ?? [];
-    submissions.unshift({
-      telegramId,
-      ...(fields ? { fields } : {}),
-      answers,
-      at: new Date().toISOString(),
+  ) {
+    const app = await this.prisma.miniApp.findFirst({
+      where: { id: appId, botId, isActive: 1, templateType: 'forms' },
     });
-    this.settings.setBotJson(botId, key, submissions.slice(0, 1000));
-    void this.webhooks.dispatch(botId, 'form_submitted', {
-      appId,
-      telegramId,
-      answers,
-      ...(fields ? { fields } : {}),
+    if (!app) throw new NotFoundException('Unknown form');
+    const config = formConfig('forms', safeJsonObjectParse(app.configJson, {}, 'forms')) as {
+      fields?: Array<{
+        id: string;
+        label: string;
+        required?: boolean;
+        type?: string;
+        options?: string[];
+      }>;
+    };
+    const definitions = config.fields ?? [];
+    if (
+      !answers ||
+      Array.isArray(answers) ||
+      typeof answers !== 'object' ||
+      (fields !== undefined && !Array.isArray(fields))
+    )
+      throw new BadRequestException('Invalid answers');
+    const unique = new Set(definitions.map((d) => d.label)).size === definitions.length;
+    const byId = new Map(fields?.map((f) => [f?.id, f?.value]));
+    const canonical = definitions.map((d) => {
+      const value = fields
+        ? byId.get(d.id)
+        : (answers[unique ? d.label : d.id] ?? answers[d.id] ?? '');
+      if (
+        typeof value !== 'string' ||
+        (d.required && !value.trim()) ||
+        (value && d.type === 'select' && Array.isArray(d.options) && !d.options.includes(value))
+      )
+        throw new BadRequestException('Incomplete or invalid form');
+      return { id: d.id, label: d.label, value };
     });
-    return { received: true };
+    if (!canonical.length) throw new BadRequestException('No form fields configured');
+    const values = Object.fromEntries(canonical.map((f) => [unique ? f.label : f.id, f.value]));
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.formSubmission.create({
+        data: {
+          appId,
+          telegramId: BigInt(telegramId),
+          createdAt: new Date().toISOString(),
+          answersJson: JSON.stringify(values),
+          fieldsJson: JSON.stringify(canonical),
+        },
+      });
+      await this.webhooks.enqueue(tx, botId, 'form_submitted', {
+        id: row.id,
+        appId,
+        telegramId,
+        answers: values,
+        fields: canonical,
+      });
+      return { received: true, id: row.id };
+    });
   }
 
-  /**
-   * Lists form submissions for an app.
-   */
-  listFormSubmissions(botId: string, appId: string): Array<Record<string, unknown>> {
-    return this.settings.getBotJson<Array<Record<string, unknown>>>(botId, `forms_${appId}`) ?? [];
+  async listFormSubmissions(botId: string, appId: string, page?: number) {
+    const where = { appId, app: { botId } };
+    const rows = await this.prisma.formSubmission.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...(page !== undefined ? { skip: page * 25, take: 25 } : {}),
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      at: row.createdAt,
+      telegramId: Number(row.telegramId),
+      answers: JSON.parse(row.answersJson) as Record<string, unknown>,
+      fields: row.fieldsJson ? JSON.parse(row.fieldsJson) : undefined,
+    }));
+  }
+
+  /** Pin the upper row id before discovering historical labels. The download uses
+   * bounded reads and releases SQLite between batches instead of holding a read
+   * transaction across a potentially slow connection. */
+  async *formCsv(botId: string, appId: string, withBom = false): AsyncGenerator<string> {
+    const scope = Prisma.sql`FROM form_submissions f JOIN mini_apps a ON a.id=f.app_id`;
+    const owner = Prisma.sql`f.app_id=${appId} AND a.bot_id=${botId}`;
+    const [snapshot] = await this.prisma.$queryRaw<
+      { last: bigint | null }[]
+    >`SELECT max(f.rowid) AS last ${scope} WHERE ${owner}`;
+    if (!snapshot?.last) return;
+    const filter = Prisma.sql`${owner} AND f.rowid<=${snapshot.last}`;
+    const keys = await this.prisma.$queryRaw<
+      { label: string }[]
+    >`SELECT DISTINCT answer.key AS label
+       ${scope},json_each(f.answers_json) answer WHERE ${filter} ORDER BY label`;
+    yield (
+      (withBom ? '\ufeff' : '') +
+      csvLine(['submissionId', 'telegramId', 'at', ...keys.map((k) => 'answer.' + k.label)])
+    );
+    type Row = { id: string; at: string; telegramId: bigint; answers: string };
+    let cursor = Prisma.empty;
+    while (true) {
+      const rows: Row[] = await this.prisma
+        .$queryRaw`SELECT f.id, f.created_at AS at,f.telegram_id AS telegramId,f.answers_json AS answers
+        ${scope} WHERE ${filter} ${cursor} ORDER BY f.created_at DESC,f.id DESC LIMIT 100`;
+      if (!rows.length) break;
+      for (const row of rows) {
+        const answers: Record<string, unknown> = JSON.parse(row.answers);
+        const cells = keys.map(({ label }) => {
+          if (!Object.hasOwn(answers, label)) return '';
+          const value = answers[label];
+          const text =
+            typeof value === 'object' && value !== null
+              ? JSON.stringify(value)
+              : String(value ?? '');
+          return /^\s*[=+\-@]/.test(text) ? "'" + text : text;
+        });
+        yield '\r\n' + csvLine([row.id, row.telegramId, row.at, ...cells]);
+      }
+      if (rows.length < 100) break;
+      const last = rows[rows.length - 1];
+      cursor = Prisma.sql`AND (f.created_at,f.id)<(${last.at},${last.id})`;
+    }
+  }
+
+  async formPage(botId: string, appId: string, page: number) {
+    const rows = await this.listFormSubmissions(botId, appId, page);
+    const total = await this.prisma.formSubmission.count({ where: { appId, app: { botId } } });
+    const days = Number(process.env.RETENTION_FORMS_DAYS ?? 0);
+    return { rows, total, retentionDays: Number.isFinite(days) && days > 0 ? Math.floor(days) : 0 };
   }
 }

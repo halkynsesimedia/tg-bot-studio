@@ -221,7 +221,7 @@ describe('bot export/import round-trip', () => {
     }
   });
 
-  it('preserves one customized connection when group discovery and sync overlap', async () => {
+  it('preserves one customized connection when group discovery and manual registration overlap', async () => {
     const model = new ChatConnectionModel(prisma);
     const group = {
       botId: sourceBotId,
@@ -229,11 +229,11 @@ describe('bot export/import round-trip', () => {
       title: 'Reading group',
       type: 'supergroup',
     };
-    await Promise.all([model.upsertGroup(group), model.addDiscoveredConnection(group)]);
+    await Promise.all([model.observeChat(group), model.createConnection(group)]);
     const row = await model.findConnectionByChatId(sourceBotId, group.chatId);
     expect(row).not.toBeNull();
     await model.updateConnection(row!.id, { title: 'Club', isActive: 0 });
-    await Promise.all([model.upsertGroup(group), model.addDiscoveredConnection(group)]);
+    await Promise.all([model.observeChat(group), model.observeChat({ ...group, member: true })]);
     expect(await model.findConnectionByChatId(sourceBotId, group.chatId)).toMatchObject({
       id: row!.id,
       title: 'Club',

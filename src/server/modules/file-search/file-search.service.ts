@@ -4,7 +4,7 @@ import { GroupFileIndexModel } from './group-file-index.model';
 import { BotModel } from '../../bots/bot.model';
 import { LiveEventsService } from '../../common/live/live-events.service';
 import { displayName } from '../../common/utils/telegram-text.util';
-import { extractMedia, matchFiles, normalizeForSearch } from './search-logic';
+import { extractMedia, matchFilePage, normalizeForSearch } from './search-logic';
 
 /** JSON-safe dashboard row shape (BigInt ids serialized as strings). */
 export interface FileIndexRow {
@@ -96,18 +96,30 @@ export class FileSearchService {
 
   /**
    * Runs token matching over one chat's index (rows are pre-ordered newest
-   * first; matching happens in JS against the folded `search_text`). The
-   * full match list is returned — the runtime caps and counts remainders.
+   * first; matching happens in JS against the folded `search_text`). Only
+   * the displayed results are hydrated, with the full count returned separately.
    *
    * @param {string} botId - Studio bot id.
    * @param {number} chatId - Telegram chat id.
    * @param {string[]} tokens - Normalized query tokens.
    * @param {'all'|'any'} mode - Match mode.
-   * @returns {Promise<import('@prisma/client').GroupFileIndex[]>} Matches, newest first.
+   * @returns Total matches and displayed results, newest first.
    */
-  async search(botId: string, chatId: number, tokens: string[], mode: 'all' | 'any') {
+  async search(
+    botId: string,
+    chatId: number,
+    tokens: string[],
+    mode: 'all' | 'any',
+    maxResults = 5,
+  ) {
+    if (!tokens.length) return { total: 0, shown: [] };
+    const limit = Math.min(50, Math.max(1, Math.floor(maxResults) || 5));
     const rows = await this.indexModel.listForChat(botId, String(chatId));
-    return matchFiles(rows, tokens, mode);
+    const { ids, total } = matchFilePage(rows, tokens, mode, limit);
+    return {
+      total,
+      shown: ids.length ? await this.indexModel.details(botId, String(chatId), ids) : [],
+    };
   }
 
   /**

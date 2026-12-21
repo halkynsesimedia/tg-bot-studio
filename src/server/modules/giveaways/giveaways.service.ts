@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException, OnApplicationShutdown } from '@nestjs/common';
 import { InlineKeyboard } from 'grammy';
 import { BotPoolService } from '../../bot-engine/bot-pool.service';
-import { SystemSettingsService } from '../../database/system-settings.service';
+import { withDbRetry } from '../../database/db-retry';
 import { PrismaService } from '../../database/prisma.service';
 import { safeJsonObjectParse, safeJsonParse } from '../../common/utils/json.util';
 import { GiveawayModel } from './giveaway.model';
@@ -33,8 +33,8 @@ export interface GiveawayRow {
 const TICK_INTERVAL_MS = 60_000;
 
 /**
- * Giveaways & Contest Engine: CRUD, participant bookkeeping (stored in
- * bot_settings), required-channel verification, and a ticker that draws
+ * Giveaways & Contest Engine: CRUD, participant bookkeeping,
+ * required-channel verification, and a ticker that draws
  * verifiable winners (seeded shuffle) when a giveaway ends.
  */
 @Injectable()
@@ -46,7 +46,6 @@ export class GiveawaysService implements OnApplicationShutdown {
   constructor(
     private readonly giveawayModel: GiveawayModel,
     private readonly pool: BotPoolService,
-    private readonly settings: SystemSettingsService,
     private readonly prisma: PrismaService,
   ) {
     this.ticker = setInterval(() => {
@@ -68,29 +67,23 @@ export class GiveawaysService implements OnApplicationShutdown {
    */
   async list(botId: string): Promise<Array<Record<string, unknown>>> {
     const rows = await this.giveawayModel.list(botId);
-    return Promise.all(
-      rows.map(async (row) => ({
-        id: row.id,
-        bot_id: row.botId,
-        title: row.title,
-        required_channels_json: row.requiredChannelsJson,
-        winners_count: row.winnersCount,
-        prize_details: row.prizeDetails,
-        ends_at: row.endsAt,
-        status: row.status,
-        botId: row.botId,
-        requiredChannelsJson: row.requiredChannelsJson,
-        winnersCount: row.winnersCount,
-        prizeDetails: row.prizeDetails,
-        endsAt: row.endsAt,
-        requiredChannels: safeJsonParse<string[]>(
-          row.requiredChannelsJson,
-          [],
-          'giveaway:channels',
-        ),
-        participants: (await this.participants(botId, row.id)).length,
-      })),
-    );
+    return rows.map((row) => ({
+      id: row.id,
+      bot_id: row.botId,
+      title: row.title,
+      required_channels_json: row.requiredChannelsJson,
+      winners_count: row.winnersCount,
+      prize_details: row.prizeDetails,
+      ends_at: row.endsAt,
+      status: row.status,
+      botId: row.botId,
+      requiredChannelsJson: row.requiredChannelsJson,
+      winnersCount: row.winnersCount,
+      prizeDetails: row.prizeDetails,
+      endsAt: row.endsAt,
+      requiredChannels: safeJsonParse<string[]>(row.requiredChannelsJson, [], 'giveaway:channels'),
+      participants: row._count.participants,
+    }));
   }
 
   /**
@@ -149,7 +142,7 @@ export class GiveawaysService implements OnApplicationShutdown {
           : existing.prizeDetails,
       endsAt: data.endsAt !== undefined ? (data.endsAt as string) || null : existing.endsAt,
     });
-    const parts = await this.participants(botId, id);
+    const parts = await this.prisma.giveawayParticipant.count({ where: { giveawayId: id } });
     return {
       id: updated.id,
       bot_id: updated.botId,
@@ -167,7 +160,7 @@ export class GiveawaysService implements OnApplicationShutdown {
       requiredChannels: updated.requiredChannelsJson
         ? (JSON.parse(updated.requiredChannelsJson) as string[])
         : [],
-      participants: parts.length,
+      participants: parts,
     };
   }
 
@@ -180,27 +173,47 @@ export class GiveawaysService implements OnApplicationShutdown {
       throw new NotFoundException(`Giveaway ${id} not found`);
     }
     await this.giveawayModel.delete(id);
-    await this.settings.setBotJson(botId, `giveaway_participants_${id}`, []);
+    await this.prisma.botSetting.deleteMany({ where: { botId, key: `giveaway_winners_${id}` } });
   }
 
   /**
    * Reads the participant list of a giveaway.
    */
   async participants(botId: string, giveawayId: string): Promise<number[]> {
-    return (
-      (await this.settings.getBotJson<number[]>(botId, `giveaway_participants_${giveawayId}`)) ?? []
-    );
+    const rows = await this.prisma.giveawayParticipant.findMany({
+      where: { giveawayId, giveaway: { botId } },
+      orderBy: { telegramId: 'asc' },
+    });
+    return rows.map((row) => Number(row.telegramId));
   }
 
-  /**
-   * Adds a participant (idempotent).
-   */
-  async addParticipant(botId: string, giveawayId: string, telegramId: number): Promise<boolean> {
-    const list = await this.participants(botId, giveawayId);
-    if (list.includes(telegramId)) return false;
-    list.push(telegramId);
-    await this.settings.setBotJson(botId, `giveaway_participants_${giveawayId}`, list);
-    return true;
+  async active(botId: string, id: string) {
+    const giveaway = await this.giveawayModel.findById(botId, id);
+    if (
+      !giveaway ||
+      giveaway.status !== 'active' ||
+      (giveaway.endsAt && Date.parse(giveaway.endsAt) <= Date.now())
+    )
+      return null;
+    return {
+      requiredChannels: safeJsonParse<string[]>(
+        giveaway.requiredChannelsJson,
+        [],
+        'giveaway:channels',
+      ),
+    };
+  }
+
+  /** Close the membership race with a single conditional insert. */
+  async addParticipant(botId: string, giveawayId: string, telegramId: number) {
+    return withDbRetry(async () => {
+      const inserted = await this.prisma
+        .$executeRaw`INSERT INTO giveaway_participants(giveaway_id,telegram_id)
+        SELECT id,${BigInt(telegramId)} FROM giveaways WHERE bot_id=${botId} AND id=${giveawayId}
+          AND status='active' AND (ends_at IS NULL OR julianday(ends_at)>julianday('now'))
+        ON CONFLICT DO NOTHING`;
+      return inserted === 1;
+    }, 'giveaway join');
   }
 
   /**
@@ -236,11 +249,36 @@ export class GiveawaysService implements OnApplicationShutdown {
       const due = await this.giveawayModel.findDue(now);
       for (const giveaway of due) {
         const bot = this.pool.getBot(giveaway.botId);
-        const participants = await this.participants(giveaway.botId, giveaway.id);
-        const winners = this.drawWinners(giveaway.id, participants, giveaway.winnersCount);
-
-        await this.giveawayModel.finish(giveaway.id);
-        await this.settings.setBotJson(giveaway.botId, `giveaway_winners_${giveaway.id}`, winners);
+        const winners = await this.prisma.$transaction(async (tx) => {
+          const changed = await tx.giveaway.updateMany({
+            where: {
+              id: giveaway.id,
+              botId: giveaway.botId,
+              status: 'active',
+              endsAt: giveaway.endsAt,
+            },
+            data: { status: 'finished' },
+          });
+          if (!changed.count) return null;
+          const entries = await tx.giveawayParticipant.findMany({
+            where: { giveawayId: giveaway.id },
+            orderBy: { telegramId: 'asc' },
+          });
+          const selected = this.drawWinners(
+            giveaway.id,
+            entries.map((e) => Number(e.telegramId)),
+            giveaway.winnersCount,
+          );
+          const setting = { botId: giveaway.botId, key: `giveaway_winners_${giveaway.id}` };
+          const value = JSON.stringify(selected);
+          await tx.botSetting.upsert({
+            where: { botId_key: setting },
+            create: { ...setting, value },
+            update: { value },
+          });
+          return selected;
+        });
+        if (!winners) continue;
 
         if (bot) {
           const moduleRow = await this.prisma.botModule.findUnique({

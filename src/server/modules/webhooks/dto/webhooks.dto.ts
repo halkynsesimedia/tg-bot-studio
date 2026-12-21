@@ -21,6 +21,6 @@ export class CreateWebhookEndpointDto {
   @IsArray()
   @ArrayMaxSize(20)
   @IsString({ each: true })
-  @MaxLength(64)
+  @MaxLength(64, { each: true })
   events?: string[];
 }

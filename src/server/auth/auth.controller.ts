@@ -62,7 +62,7 @@ export class AuthController {
     res.cookie(SESSION_COOKIE, result.token, {
       httpOnly: true,
       sameSite: 'strict',
-      secure: req.secure,
+      secure: req.secure || /^https:\/\//i.test(process.env.APP_URL ?? ''),
       path: '/',
       maxAge: SESSION_COOKIE_MAX_AGE_MS,
     });

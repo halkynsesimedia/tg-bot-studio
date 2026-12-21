@@ -1,6 +1,18 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  StreamableFile,
+} from '@nestjs/common';
+import { StarsReviewService } from './stars-review.service';
+import { StarsFulfilmentService } from './stars-fulfilment.service';
 import { MiniAppsService } from './mini-apps.service';
-import { toCsv } from '../../common/utils/csv.util';
+import { Readable } from 'node:stream';
 
 /**
  * Dashboard-facing Mini App studio endpoints (CRUD, publish, orders, forms).
@@ -10,7 +22,44 @@ export class MiniAppsController {
   /**
    * @param {MiniAppsService} service - Mini App studio service.
    */
-  constructor(private readonly service: MiniAppsService) {}
+  constructor(
+    private readonly service: MiniAppsService,
+    private readonly stars: StarsFulfilmentService,
+    private readonly history: StarsReviewService,
+  ) {}
+
+  private pageNumber(page: string) {
+    return Math.max(0, Math.min(1000000, Math.floor(Number(page) || 0)));
+  }
+
+  @Get('payments')
+  payments(
+    @Param('botId') botId: string,
+    @Query('unresolved') unresolved?: string,
+    @Query('page') page?: string,
+  ) {
+    if (page !== undefined)
+      return this.stars.page(botId, unresolved === '1', this.pageNumber(page));
+    return this.stars.list(botId, unresolved === '1');
+  }
+
+  @Post('payments/review')
+  review(@Param('botId') botId: string, @Body() body: { offset?: number }) {
+    return this.history.review(botId, body?.offset ?? 0);
+  }
+
+  @Post('payments/retry')
+  retry(
+    @Param('botId') botId: string,
+    @Body() body: { chargeId: string; checkedHistory?: boolean },
+  ) {
+    return this.stars.settle(
+      botId,
+      String(body?.chargeId ?? ''),
+      true,
+      body?.checkedHistory === true,
+    );
+  }
 
   /**
    * Lists Mini Apps for the bot.
@@ -84,7 +133,8 @@ export class MiniAppsController {
    * @returns {object[]} Order rows.
    */
   @Get(':id/orders')
-  orders(@Param('botId') botId: string, @Param('id') id: string) {
+  orders(@Param('botId') botId: string, @Param('id') id: string, @Query('page') page?: string) {
+    if (page !== undefined) return this.service.orderPage(botId, id, this.pageNumber(page));
     return this.service.listOrders(botId, id);
   }
 
@@ -92,17 +142,31 @@ export class MiniAppsController {
    * Lists form submissions for an app, optionally serialized as CSV.
    * @param {number} botId - Owning bot id.
    * @param {number} id - App identifier.
-   * @param {string} [format] - Set to `csv` for a CSV document.
+   * @param {string} [format] - Set to `download` for streamed CSV or `csv` for the existing JSON-wrapped response.
    * @returns {object[]|string} Submissions as JSON rows or a CSV document.
    */
   @Get(':id/forms')
-  forms(@Param('botId') botId: string, @Param('id') id: string, @Query('format') format?: string) {
-    const submissions = this.service.listFormSubmissions(botId, id);
-    if (format !== 'csv') return submissions;
-    const rows = submissions.map((entry) => {
-      const answers = (entry as { answers?: Record<string, unknown> }).answers ?? {};
-      return { telegramId: (entry as { telegramId?: number }).telegramId, ...answers };
-    });
-    return toCsv(rows);
+  async forms(
+    @Param('botId') botId: string,
+    @Param('id') id: string,
+    @Query('format') format?: string,
+    @Query('page') page?: string,
+  ) {
+    if (format === 'download') {
+      return new StreamableFile(
+        Readable.from(this.service.formCsv(botId, id, true), { objectMode: false }),
+        {
+          type: 'text/csv; charset=utf-8',
+          disposition: 'attachment; filename="submissions.csv"',
+        },
+      );
+    }
+    if (format === 'csv') {
+      const lines: string[] = [];
+      for await (const line of this.service.formCsv(botId, id)) lines.push(line);
+      return lines.join('');
+    }
+    if (page !== undefined) return this.service.formPage(botId, id, this.pageNumber(page));
+    return this.service.listFormSubmissions(botId, id);
   }
 }

@@ -9,6 +9,7 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    stop_grace_period: 45s
     expose:
       - 3000
     # In Coolify, public web traffic routes to port 3000 via the reverse proxy (Traefik/Caddy).
@@ -40,6 +41,8 @@ services:
       # SQLite persistent storage path inside container
       - DATA_DIR=/app/data
       - DB_PATH=/app/data/studio.sqlite
+      - STUDIO_KEYS_DIR=/app/keys/private
+      - STUDIO_BACKUP_DIR=/app/backups/encrypted
 
       # Network, Reverse Proxy & Security settings
       - TRUST_PROXY=${TRUST_PROXY:-1}
@@ -59,6 +62,8 @@ services:
       - RETENTION_AI_CHAT_DAYS=${RETENTION_AI_CHAT_DAYS:-90}
       - RETENTION_SUPPORT_DAYS=${RETENTION_SUPPORT_DAYS:-180}
       - RETENTION_SECURITY_LOGS_DAYS=${RETENTION_SECURITY_LOGS_DAYS:-180}
+      - RETENTION_FORMS_DAYS=${RETENTION_FORMS_DAYS:-0}
+      - RETENTION_PAYMENT_DETAILS_DAYS=${RETENTION_PAYMENT_DETAILS_DAYS:-0}
       - RETENTION_ORDERS_DAYS=${RETENTION_ORDERS_DAYS:-365}
       - RETENTION_LINKS_DAYS=${RETENTION_LINKS_DAYS:-90}
       - RETENTION_HEALTH_DAYS=${RETENTION_HEALTH_DAYS:-30}
@@ -81,6 +86,8 @@ services:
       - studio_data:/app/data
       # Shared read-only mount for local Telegram Bot API (--local) file downloads
       - /home/personal/tg-bot-api/tg-bot-api-data:/home/personal/tg-bot-api/tg-bot-api-data:ro
+      - studio_keys:/app/keys
+      - studio_backups:/app/backups
     # Debian-based image ships no wget; probe with Bun itself (must mirror
     # the Dockerfile HEALTHCHECK, which this compose block overrides).
     healthcheck:
@@ -101,5 +108,9 @@ networks:
     external: true
 
 volumes:
+  studio_keys:
+    name: tg_bot_studio_keys
+  studio_backups:
+    name: tg_bot_studio_backups
   studio_data:
     name: tg_bot_studio_data

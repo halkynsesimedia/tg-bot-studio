@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { collection } from '../achievements/achievement.service';
 import { socialScore } from '../social-rating/social-score';
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException, type OnModuleInit } from '@nestjs/common';
+import { normalizedTags } from './knowledge-index';
+export interface KnowledgePart {
+  idx: number;
+  content: string;
+  vectorJson: string | null;
+}
 import { PrismaService } from '../../database/prisma.service';
 import type { AiChatHistoryMessage, AiKnowledgeDocEntity } from './ai.entity';
 
@@ -22,8 +28,107 @@ function spontaneousQuota(bot: string, chat: string, now: number, perHour?: numb
  * Model managing AiChatHistory and AiKnowledgeDoc entities via Prisma.
  */
 @Injectable()
-export class AiModel {
+export class AiModel implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Fold historical tags with the same Unicode rules as the editor before serving requests. */
+  async onModuleInit() {
+    for (;;) {
+      const legacy = await this.prisma.aiKnowledgeDoc.findMany({
+        where: { revision: 'legacy' },
+        select: { id: true, tags: true },
+        take: 100,
+      });
+      if (!legacy.length) return;
+      await this.prisma.$transaction(async (tx) => {
+        for (const row of legacy) {
+          await tx.aiKnowledgeDoc.update({
+            where: { id: row.id, revision: 'legacy' },
+            data: {
+              revision: randomUUID(),
+              labels: { create: normalizedTags(row.tags).map((tag) => ({ tag })) },
+            },
+          });
+        }
+      });
+    }
+  }
+
+  async knowledgeVersion(botId: string) {
+    return (
+      (
+        await this.prisma.bot.findUnique({
+          where: { id: botId },
+          select: { knowledgeVersion: true },
+        })
+      )?.knowledgeVersion ?? null
+    );
+  }
+  private eligible(botId: string, tags: string[]): Prisma.AiKnowledgeDocWhereInput {
+    return {
+      botId,
+      revision: { not: 'legacy' },
+      labels: tags.length
+        ? { some: { tag: { in: tags } } }
+        : { none: { tag: { startsWith: 'group:' } } },
+    };
+  }
+
+  async *vectorPages(botId: string, tags: string[]) {
+    let cursor: { id: string; docId: string; idx: number } | undefined;
+    for (;;) {
+      const tail: Prisma.AiKnowledgeChunkWhereInput = cursor
+        ? {
+            OR: [
+              { docId: { gt: cursor.docId } },
+              { docId: cursor.docId, idx: { gt: cursor.idx } },
+              { docId: cursor.docId, idx: cursor.idx, id: { gt: cursor.id } },
+            ],
+          }
+        : {};
+      const page = await this.prisma.aiKnowledgeChunk.findMany({
+        where: { botId, doc: this.eligible(botId, tags), vectorJson: { not: null }, ...tail },
+        orderBy: [{ docId: 'asc' }, { idx: 'asc' }, { id: 'asc' }],
+        take: 256,
+        select: { id: true, docId: true, idx: true, vectorJson: true },
+      });
+      if (!page.length) return;
+      yield page;
+      if (page.length < 256) return;
+      cursor = page.at(-1);
+    }
+  }
+
+  async matchedChunks(botId: string, tags: string[], ids: string[]) {
+    if (!ids.length) return [];
+    return this.prisma.aiKnowledgeChunk.findMany({
+      where: { botId, id: { in: ids }, doc: this.eligible(botId, tags) },
+      select: { id: true, docId: true, content: true, doc: { select: { title: true } } },
+    });
+  }
+
+  async *documentPages(botId: string, tags: string[]) {
+    let cursor: { id: string; createdAt: string } | undefined;
+    for (;;) {
+      const tail: Prisma.AiKnowledgeDocWhereInput = cursor
+        ? {
+            OR: [
+              { createdAt: { lt: cursor.createdAt } },
+              { createdAt: cursor.createdAt, id: { lt: cursor.id } },
+            ],
+          }
+        : {};
+      const page = await this.prisma.aiKnowledgeDoc.findMany({
+        where: { ...this.eligible(botId, tags), ...tail },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 32,
+      });
+      if (!page.length) return;
+      yield page;
+      if (page.length < 32) return;
+      cursor = page.at(-1);
+    }
+  }
 
   async groupProfile(bot: string, chat: string, user: string) {
     const [score, rows] = await Promise.all([
@@ -200,89 +305,99 @@ export class AiModel {
     title: string,
     content: string,
     tags?: string,
-  ): Promise<{ id: string }> {
-    const created = await this.prisma.aiKnowledgeDoc.create({
-      data: {
-        botId,
-        title,
-        content,
-        tags: tags ?? null,
-        createdAt: new Date().toISOString(),
+    chunks: KnowledgePart[] = [],
+  ) {
+    const id = randomUUID();
+    await this.prisma.$transaction(
+      async (tx) => {
+        await tx.aiKnowledgeDoc.create({
+          data: {
+            id,
+            botId,
+            title,
+            content,
+            tags: tags ?? null,
+            createdAt: new Date().toISOString(),
+            revision: randomUUID(),
+            labels: { create: normalizedTags(tags).map((tag) => ({ tag })) },
+          },
+        });
+        await this.writeChunks(tx, botId, id, chunks);
       },
-    });
-    return { id: created.id };
+      { timeout: 30000 },
+    );
+    return { id };
   }
 
-  /**
-   * Updates an existing knowledge document.
-   */
   async updateDoc(
     botId: string,
     docId: string,
     title: string,
     content: string,
     tags?: string,
-  ): Promise<void> {
-    await this.prisma.aiKnowledgeDoc.updateMany({
-      where: { botId, id: docId },
-      data: {
-        title,
-        content,
-        tags: tags ?? null,
+    chunks: KnowledgePart[] = [],
+  ) {
+    await this.prisma.$transaction(
+      async (tx) => {
+        const updated = await tx.aiKnowledgeDoc.updateMany({
+          where: { id: docId, botId },
+          data: { title, content, tags: tags ?? null, revision: randomUUID() },
+        });
+        if (!updated.count) throw new NotFoundException('Unknown document');
+        await tx.aiKnowledgeTag.deleteMany({ where: { docId } });
+        const labels = normalizedTags(tags).map((tag) => ({ docId, tag }));
+        if (labels.length) await tx.aiKnowledgeTag.createMany({ data: labels });
+        await this.writeChunks(tx, botId, docId, chunks);
       },
+      { timeout: 30000 },
+    );
+  }
+
+  async removeDoc(botId: string, docId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const removed = await tx.aiKnowledgeDoc.deleteMany({ where: { id: docId, botId } });
+      if (removed.count) await this.bump(tx, botId);
     });
   }
 
-  /**
-   * Deletes a knowledge document.
-   */
-  async removeDoc(botId: string, docId: string): Promise<void> {
-    await this.prisma.aiKnowledgeDoc.deleteMany({
-      where: { botId, id: docId },
+  private async bump(tx: Prisma.TransactionClient, botId: string) {
+    await tx.bot.update({
+      where: { id: botId },
+      data: { knowledgeVersion: randomUUID() },
+      select: { id: true },
     });
   }
 
-  /**
-   * Replaces the stored chunks of one document (used on re-index).
-   */
-  async replaceChunks(
+  private async writeChunks(
+    tx: Prisma.TransactionClient,
     botId: string,
     docId: string,
-    chunks: Array<{ idx: number; content: string; vectorJson?: string | null }>,
-  ): Promise<void> {
-    await this.prisma.aiKnowledgeChunk.deleteMany({ where: { botId, docId } });
-    if (chunks.length === 0) return;
-    const now = new Date().toISOString();
-    await this.prisma.aiKnowledgeChunk.createMany({
-      data: chunks.map((chunk) => ({
-        botId,
-        docId,
-        idx: chunk.idx,
-        content: chunk.content,
-        vectorJson: chunk.vectorJson ?? null,
-        createdAt: now,
-      })),
-    });
+    chunks: KnowledgePart[],
+  ) {
+    await tx.aiKnowledgeChunk.deleteMany({ where: { botId, docId } });
+    const createdAt = new Date().toISOString();
+    for (let i = 0; i < chunks.length; i += 100) {
+      await tx.aiKnowledgeChunk.createMany({
+        data: chunks.slice(i, i + 100).map((chunk) => ({ ...chunk, botId, docId, createdAt })),
+      });
+    }
+    await this.bump(tx, botId);
   }
 
-  /**
-   * Lists every chunk (with vectors) for a bot, oldest docs first.
-   */
-  async listChunks(botId: string): Promise<
-    Array<{
-      id: string;
-      docId: string;
-      idx: number;
-      content: string;
-      vectorJson: string | null;
-    }>
-  > {
-    const rows = await this.prisma.aiKnowledgeChunk.findMany({
-      where: { botId },
-      orderBy: [{ docId: 'asc' }, { idx: 'asc' }],
-      select: { id: true, docId: true, idx: true, content: true, vectorJson: true },
-    });
-    return rows;
+  /** A delayed reindex must not restore content from a removed or replaced document. */
+  async replaceChunks(botId: string, docId: string, chunks: KnowledgePart[], revision: string) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        const current = await tx.aiKnowledgeDoc.updateMany({
+          where: { id: docId, botId, revision },
+          data: { revision: randomUUID() },
+        });
+        if (!current.count) return false;
+        await this.writeChunks(tx, botId, docId, chunks);
+        return true;
+      },
+      { timeout: 30000 },
+    );
   }
 
   /**

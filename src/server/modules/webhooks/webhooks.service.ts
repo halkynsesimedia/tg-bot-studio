@@ -1,6 +1,13 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { SystemSettingsService } from '../../database/system-settings.service';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { PrismaService } from '../../database/prisma.service';
+import { withDbRetry } from '../../database/db-retry';
+import { readHooks } from './webhook-outbox.service';
 import { BotPoolService } from '../../bot-engine/bot-pool.service';
 import { renderTemplate } from '../../common/utils/template.util';
 import { assertPublicHttpUrl } from '../../common/utils/url.util';
@@ -35,158 +42,136 @@ export interface InboundAction {
   template: string;
 }
 
-/** Delivery log entry (most recent 100 per bot). */
-interface DeliveryLog {
-  event: string;
-  url: string;
-  status: number | 'error';
-  at: string;
-}
-
 /** Inbound rate limit: 30 requests per hook per rolling minute. */
 const INBOUND_RATE_LIMIT = 30;
 const INBOUND_RATE_WINDOW_MS = 60_000;
-/** Outbound delivery timeout — a hanging target must not stall the loop. */
-const DISPATCH_TIMEOUT_MS = 10_000;
 
-/**
- * Webhooks Hub service: signed outgoing event delivery to Zapier, Make,
- * n8n, or custom APIs, plus HMAC-verified inbound hooks that render templated
- * messages into a target chat.
- */
+type Hook = WebhookEndpoint | InboundAction;
+function signingKey(value?: unknown) {
+  if (value === undefined || value === null || value === '')
+    return randomBytes(32).toString('base64url');
+  if (typeof value !== 'string' || value.trim().length < 32 || value.length > 200)
+    throw new BadRequestException(
+      'Use a signing key of 32–200 characters or let Studio generate one',
+    );
+  return value;
+}
+function publicUrl(value: string) {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return '—';
+  }
+}
+
 @Injectable()
 export class WebhooksService {
-  private readonly logger = new Logger(WebhooksService.name);
   private readonly inboundHits = new Map<string, number[]>();
-
-  /**
-   * @param {SystemSettingsService} settings - Bot settings key-value store.
-   * @param {BotPoolService} pool - Multi-bot runtime pool.
-   */
   constructor(
-    private readonly settings: SystemSettingsService,
+    private readonly prisma: PrismaService,
     private readonly pool: BotPoolService,
   ) {}
 
-  /**
-   * Lists configured outgoing endpoints.
-   * @param {number} botId - Owning bot id.
-   * @returns {WebhookEndpoint[]} Endpoint definitions.
-   */
-  list(botId: string): WebhookEndpoint[] {
-    return this.settings.getBotJson<WebhookEndpoint[]>(botId, 'webhook_endpoints') ?? [];
+  private mutate<T extends Hook, R>(
+    botId: string,
+    key: 'webhook_endpoints' | 'webhook_inbound',
+    edit: (list: T[]) => R,
+  ) {
+    return withDbRetry(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          const list = await readHooks<T>(tx, botId, key);
+          const result = edit(list);
+          const value = JSON.stringify(list);
+          await tx.botSetting.upsert({
+            where: { botId_key: { botId, key } },
+            create: { botId, key, value },
+            update: { value },
+          });
+          return result;
+        }),
+      'webhook config',
+    );
   }
 
-  /**
-   * Creates an outgoing endpoint. The URL must be an absolute http(s) URL
-   * pointing at a public host (internal targets need WEBHOOKS_ALLOW_PRIVATE=1).
-   * @param {number} botId - Owning bot id.
-   * @param {Record<string, unknown>} data - url, secret, events.
-   * @returns {WebhookEndpoint} Created endpoint.
-   * @throws {Error} When the URL fails the public-http validation.
-   */
-  create(botId: string, data: Record<string, unknown>): WebhookEndpoint {
-    const url = String(data.url ?? '');
+  async list(botId: string) {
+    const endpoints = await readHooks<WebhookEndpoint>(this.prisma, botId, 'webhook_endpoints');
+    return endpoints.map(({ id, url, events, secret }) => ({
+      id,
+      url: publicUrl(url),
+      events,
+      hasSecret: !!secret,
+      needsRotation: !secret || secret.trim().length < 32,
+    }));
+  }
+  async listInbound(botId: string) {
+    const actions = await readHooks<InboundAction>(this.prisma, botId, 'webhook_inbound');
+    return actions.map(({ hookId, targetChatId, template, secret }) => ({
+      hookId,
+      targetChatId,
+      template,
+      hasSecret: !!secret,
+      needsRotation: !secret || secret.trim().length < 32,
+    }));
+  }
+
+  create(botId: string, data: Record<string, unknown>) {
+    const url = String(data.url ?? '').trim();
     const violation = assertPublicHttpUrl(url);
-    if (violation) {
-      throw new BadRequestException(violation);
-    }
-    const endpoints = this.list(botId);
+    if (violation) throw new BadRequestException(violation);
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password)
+      throw new BadRequestException('Use a URL without credentials');
     const endpoint: WebhookEndpoint = {
-      id: `hook_${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`,
+      id: 'hook_' + randomUUID(),
       url,
-      secret: String(data.secret ?? ''),
-      events: (data.events as string[]) ?? [],
+      secret: signingKey(data.secret),
+      events: [...new Set(((data.events as string[]) ?? []).map((e) => e.trim()).filter(Boolean))],
     };
-    endpoints.push(endpoint);
-    this.settings.setBotJson(botId, 'webhook_endpoints', endpoints);
-    return endpoint;
+    return this.mutate(botId, 'webhook_endpoints', (list: WebhookEndpoint[]) => {
+      list.push(endpoint);
+      return { ...endpoint, url: publicUrl(url) };
+    });
   }
 
-  /**
-   * Deletes an outgoing endpoint.
-   * @param {number} botId - Owning bot id.
-   * @param {string} id - Endpoint identifier.
-   * @returns {void}
-   */
-  remove(botId: string, id: string): void {
-    this.settings.setBotJson(
+  createInbound(botId: string, data: Record<string, unknown>) {
+    const raw = String(data.targetChatId ?? '').trim();
+    const targetChatId = raw.startsWith('@') ? raw : Number(raw);
+    if (
+      typeof targetChatId === 'number'
+        ? !Number.isSafeInteger(targetChatId) || targetChatId === 0
+        : !/^@[a-z0-9_]+$/i.test(raw)
+    )
+      throw new BadRequestException('Invalid target chat');
+    const action: InboundAction = {
+      hookId: 'in_' + randomUUID().replaceAll('-', ''),
+      secret: signingKey(),
+      targetChatId,
+      template: String(data.template ?? 'Event received: {payload.event}'),
+    };
+    return this.mutate(botId, 'webhook_inbound', (list: InboundAction[]) => {
+      list.push(action);
+      return { ...action, url: `/api/hooks/${botId}/${action.hookId}` };
+    });
+  }
+
+  change(botId: string, kind: string, id: string, rotate = false) {
+    if (kind !== 'inbound' && kind !== 'endpoints') throw new NotFoundException();
+    return this.mutate(
       botId,
-      'webhook_endpoints',
-      this.list(botId).filter((endpoint) => endpoint.id !== id),
-    );
-  }
-
-  /**
-   * Dispatches an event to all matching endpoints with an HMAC-SHA256
-   * signature header (`X-Studio-Signature`) and a hard 10s timeout.
-   * @param {number} botId - Owning bot id.
-   * @param {string} event - Stable event name.
-   * @param {Record<string, unknown>} payload - Event payload.
-   * @returns {Promise<void>} Resolves once delivery was attempted everywhere.
-   */
-  async dispatch(botId: string, event: string, payload: Record<string, unknown>): Promise<void> {
-    const endpoints = this.list(botId).filter(
-      (endpoint) => endpoint.events.length === 0 || endpoint.events.includes(event),
-    );
-    if (endpoints.length === 0) return;
-
-    const body = JSON.stringify({ event, botId, payload, at: new Date().toISOString() });
-    await Promise.allSettled(
-      endpoints.map(async (endpoint) => {
-        try {
-          const signature = createHmac('sha256', endpoint.secret).update(body).digest('hex');
-          const response = await fetch(endpoint.url, {
-            method: 'POST',
-            signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS),
-            redirect: 'error',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Studio-Event': event,
-              'X-Studio-Signature': signature,
-            },
-            body,
-          });
-          this.logDelivery(botId, {
-            event,
-            url: endpoint.url,
-            status: response.status,
-            at: new Date().toISOString(),
-          });
-        } catch (error) {
-          this.logger.warn(
-            `Webhook delivery to ${endpoint.url} failed: ${error instanceof Error ? error.message : String(error)}`,
-          );
-          this.logDelivery(botId, {
-            event,
-            url: endpoint.url,
-            status: 'error',
-            at: new Date().toISOString(),
-          });
+      kind === 'inbound' ? 'webhook_inbound' : 'webhook_endpoints',
+      (list: Hook[]) => {
+        const index = list.findIndex((h) => ('hookId' in h ? h.hookId : h.id) === id);
+        if (index < 0) throw new NotFoundException('Unknown hook');
+        if (rotate) {
+          const secret = signingKey();
+          list[index].secret = secret;
+          return { secret };
         }
-      }),
+        list.splice(index, 1);
+        return { success: true };
+      },
     );
-  }
-
-  /**
-   * Appends a delivery log entry (capped at 100).
-   * @param {number} botId - Owning bot id.
-   * @param {DeliveryLog} entry - Delivery outcome.
-   * @returns {void}
-   */
-  private logDelivery(botId: string, entry: DeliveryLog): void {
-    const log = this.settings.getBotJson<DeliveryLog[]>(botId, 'webhook_delivery_log') ?? [];
-    log.unshift(entry);
-    this.settings.setBotJson(botId, 'webhook_delivery_log', log.slice(0, 100));
-  }
-
-  /**
-   * Returns the recent delivery log.
-   * @param {number} botId - Owning bot id.
-   * @returns {DeliveryLog[]} Newest entries first.
-   */
-  deliveryLog(botId: string): DeliveryLog[] {
-    return this.settings.getBotJson<DeliveryLog[]>(botId, 'webhook_delivery_log') ?? [];
   }
 
   /**
@@ -228,115 +213,38 @@ export class WebhooksService {
     rawBody: Buffer | string,
     provided: string | undefined,
   ): boolean {
-    if (!action.secret || !provided) return false;
-    const expected = createHmac('sha256', action.secret)
-      .update(typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8'))
-      .digest('hex');
-    const providedBuffer = Buffer.from(provided.trim().replace(/^sha256=/, ''), 'hex');
+    if (
+      !action.secret ||
+      typeof provided !== 'string' ||
+      !/^(?:sha256=)?[a-f0-9]{64}$/i.test(provided.trim())
+    )
+      return false;
+    const expected = createHmac('sha256', action.secret).update(rawBody).digest('hex');
+    const providedBuffer = Buffer.from(provided.trim().replace(/^sha256=/i, ''), 'hex');
     if (providedBuffer.length !== expected.length / 2) return false;
     return timingSafeEqual(providedBuffer, Buffer.from(expected, 'hex'));
   }
 
-  /**
-   * Resolves the hook and verifies its signature in one step.
-   * @param {number} botId - Owning bot id.
-   * @param {string} hookId - Inbound hook identifier from the URL.
-   * @param {Buffer | string} rawBody - Raw request body bytes.
-   * @param {string | undefined} provided - Signature header value.
-   * @returns {'unknown' | 'invalid' | 'ok'} Verification outcome.
-   */
-  verifyInboundAction(
+  async receive(
     botId: string,
     hookId: string,
-    rawBody: Buffer | string | undefined,
-    provided: string | undefined,
-  ): 'unknown' | 'invalid' | 'ok' {
-    const actions = this.settings.getBotJson<InboundAction[]>(botId, 'webhook_inbound') ?? [];
-    const action = actions.find((entry) => entry.hookId === hookId);
-    if (!action) return 'unknown';
-    if (!rawBody) return 'invalid';
-    return this.verifyInboundSignature(action, rawBody, provided) ? 'ok' : 'invalid';
-  }
-
-  /**
-   * Handles a verified inbound webhook by rendering its template with the
-   * payload values and sending the message to the target chat.
-   * @param {number} botId - Owning bot id.
-   * @param {string} hookId - Inbound hook identifier from the URL.
-   * @param {Record<string, unknown>} payload - Arbitrary JSON payload.
-   * @returns {Promise<boolean>} True when an action matched and was attempted.
-   */
-  async handleInbound(
-    botId: string,
-    hookId: string,
+    rawBody: Buffer | undefined,
+    signature: string | undefined,
     payload: Record<string, unknown>,
-  ): Promise<boolean> {
-    const actions = this.settings.getBotJson<InboundAction[]>(botId, 'webhook_inbound') ?? [];
-    const action = actions.find((entry) => entry.hookId === hookId);
-    if (!action) return false;
-
-    const flattened: Record<string, string> = {};
-    for (const [key, value] of Object.entries(payload)) {
-      flattened[`payload.${key}`] = String(value);
-    }
-    const text = renderTemplate(action.template, flattened);
+  ) {
+    const actions = await readHooks<InboundAction>(this.prisma, botId, 'webhook_inbound');
+    const action = actions.find((h) => h.hookId === hookId);
+    if (!action) return 'unknown';
+    if (!rawBody || !this.verifyInboundSignature(action, rawBody, signature)) return 'invalid';
     const bot = this.pool.getBot(botId);
-    if (bot) {
-      await bot.api.sendMessage(action.targetChatId, text).catch(() => undefined);
+    if (!bot) throw new ServiceUnavailableException('Bot is offline');
+    const flattened: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(payload)) flattened[`payload.${key}`] = String(value);
+    try {
+      await bot.api.sendMessage(action.targetChatId, renderTemplate(action.template, flattened));
+    } catch {
+      throw new ServiceUnavailableException('Bot could not deliver message');
     }
-    return true;
-  }
-
-  /**
-   * Lists inbound hook actions.
-   * @param {number} botId - Owning bot id.
-   * @returns {InboundAction[]} Configured actions.
-   */
-  listInbound(botId: string): InboundAction[] {
-    return this.settings.getBotJson<InboundAction[]>(botId, 'webhook_inbound') ?? [];
-  }
-
-  /**
-   * Creates an inbound hook action with a high-entropy hook id and a signing
-   * secret. Callers must send `X-Webhook-Signature: hex(hmac_sha256(secret, rawBody))`
-   * with every request; unsigned calls are rejected.
-   * @param {number} botId - Owning bot id.
-   * @param {Record<string, unknown>} data - targetChatId, template.
-   * @returns {InboundAction & {url: string}} Created action with its URL and secret.
-   */
-  createInbound(botId: string, data: Record<string, unknown>): InboundAction & { url: string } {
-    const actions = this.listInbound(botId);
-    // Connections may reference public chats by @username; numeric ids stay numbers.
-    const rawTarget = data.targetChatId;
-    const targetChatId =
-      typeof rawTarget === 'string' && rawTarget.startsWith('@')
-        ? rawTarget
-        : Number(rawTarget ?? 0);
-    const action: InboundAction = {
-      hookId: `in_${randomUUID().replaceAll('-', '')}`,
-      secret: randomUUID().replaceAll('-', ''),
-      targetChatId,
-      template: String(data.template ?? 'Event received: {payload.event}'),
-    };
-    actions.push(action);
-    this.settings.setBotJson(botId, 'webhook_inbound', actions);
-    return {
-      ...action,
-      url: `/api/hooks/${botId}/${action.hookId}`,
-    };
-  }
-
-  /**
-   * Deletes an inbound hook action.
-   * @param {number} botId - Owning bot id.
-   * @param {string} hookId - Inbound hook identifier.
-   * @returns {void}
-   */
-  removeInbound(botId: string, hookId: string): void {
-    this.settings.setBotJson(
-      botId,
-      'webhook_inbound',
-      this.listInbound(botId).filter((action) => action.hookId !== hookId),
-    );
+    return 'ok';
   }
 }

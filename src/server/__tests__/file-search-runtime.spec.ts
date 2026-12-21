@@ -31,9 +31,11 @@ function fakeIndexModel() {
   return {
     rows,
     indexMessage: async (data: Record<string, unknown>) => {
-      rows.push(data);
+      rows.push({ ...data, id: String(data.messageId) });
       return data;
     },
+    details: async (_botId: string, chatId: string, ids: string[]) =>
+      ids.map((id) => rows.find((row) => row.chatId === chatId && row.id === id)),
     listForChat: async (_botId: string, chatId: string) =>
       rows
         .filter((row) => row.chatId === chatId)

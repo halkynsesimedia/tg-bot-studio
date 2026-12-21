@@ -254,15 +254,7 @@ export class FlowsRuntime extends BotModuleHandler implements OnModuleDestroy {
       for (const { state, flow } of due) {
         const graph = this.flowModel.parseGraph(flow.graphJson);
         const vars = this.parseVars(state.varsJson);
-        await this.flowModel.saveState({
-          botId,
-          flowId: flow.id,
-          telegramId: state.telegramId,
-          nodeId: state.nodeId,
-          waitInput: 0,
-          varsJson: state.varsJson,
-          resumeAt: null,
-        });
+        if (!(await this.flowModel.claimDueState(state))) continue;
         await this.executeFrom(
           bot,
           botId,
@@ -424,7 +416,8 @@ export class FlowsRuntime extends BotModuleHandler implements OnModuleDestroy {
       this.logger.warn(
         `Flow message media delivery failed (flow ${flowId}, node ${node.id}): ${error instanceof Error ? error.message : String(error)}`,
       );
-      if (text.trim()) {
+      // A transport failure may follow acceptance. Only fall back from a rejected media request.
+      if (media && text.trim() && Number((error as { error_code?: number })?.error_code) === 400) {
         await bot.api
           .sendMessage(telegramId, text, { parse_mode: 'HTML', reply_markup: markup })
           .catch(() => undefined);

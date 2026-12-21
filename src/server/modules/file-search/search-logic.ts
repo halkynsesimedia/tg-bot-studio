@@ -216,9 +216,36 @@ export function tokenizeQuery(query: string): string[] {
  * @param {string[]} words - Word split of `searchText`.
  * @returns {boolean} True when the token hits.
  */
-function tokenMatches(token: string, searchText: string, words: string[]): boolean {
-  if (searchText.includes(token)) return true;
-  return words.some((word) => word.length >= 4 && token.includes(word));
+function fileMatches(searchText: string, tokens: string[], mode: 'all' | 'any') {
+  if (!tokens.length) return false;
+  let words: string[] | undefined;
+  for (const token of tokens) {
+    const hit =
+      searchText.includes(token) ||
+      (token.length >= 4 &&
+        (words ??= searchText.split(/[^a-z0-9]+/)).some(
+          (word) => word.length >= 4 && token.includes(word),
+        ));
+    if (mode === 'all' && !hit) return false;
+    if (mode === 'any' && hit) return true;
+  }
+  return mode === 'all';
+}
+
+export function matchFilePage(
+  rows: { id: string; searchText: string }[],
+  tokens: string[],
+  mode: 'all' | 'any',
+  limit: number,
+) {
+  let total = 0;
+  const ids: string[] = [];
+  for (const row of rows) {
+    if (!fileMatches(row.searchText, tokens, mode)) continue;
+    total++;
+    if (ids.length < limit) ids.push(row.id);
+  }
+  return { ids, total };
 }
 
 /**
@@ -236,13 +263,7 @@ export function matchFiles<T extends { searchText: string }>(
   tokens: string[],
   mode: 'all' | 'any',
 ): T[] {
-  if (tokens.length === 0) return [];
-  return rows.filter((row) => {
-    const words = row.searchText.split(/[^a-z0-9]+/).filter(Boolean);
-    return mode === 'all'
-      ? tokens.every((token) => tokenMatches(token, row.searchText, words))
-      : tokens.some((token) => tokenMatches(token, row.searchText, words));
-  });
+  return rows.filter((r) => fileMatches(r.searchText, tokens, mode));
 }
 
 /**

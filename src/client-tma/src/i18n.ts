@@ -50,6 +50,11 @@ export const EN_DEFAULTS: Record<string, string> = {
   'common.pts': 'pts',
 
   // Ecommerce template
+  'ecommerce.pending': 'Payment awaiting confirmation. Check the status before paying again.',
+  'ecommerce.check': 'Check payment',
+  'ecommerce.dismissWarning':
+    'This will not cancel your payment. Check with support before paying again. Continue?',
+  'ecommerce.dismiss': 'Return to store',
   'ecommerce.add': 'Add',
   'ecommerce.cart': 'Cart',
   'ecommerce.checkout': 'Checkout',

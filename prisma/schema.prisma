@@ -19,6 +19,13 @@ model DeliveryReceipt {
 
 model Bot {
   deliveryReceipts DeliveryReceipt[]
+  starsPayments StarsPayment[]
+  starsRefunds StarsRefund[]
+  webhookDeliveries WebhookDelivery[]
+  rewardClaims RewardClaim[]
+  quizzes Quiz[]
+  reactions ReactionCount[]
+  reactionCredits ReactionCredit[]
   id        String  @id @default(uuid())
   name      String
   token     String  @unique
@@ -43,6 +50,7 @@ model Bot {
   broadcastReviews BroadcastReview[]
   broadcasts            Broadcast[]
   supportMessages       SupportMessage[]
+  supportTopics         SupportTopic[]
   dripCampaigns         DripCampaign[]
   dripSubscribers       DripSubscriber[]
   giveaways             Giveaway[]
@@ -59,6 +67,7 @@ model Bot {
   aiMemberExtractions   AiMemberExtraction[]
   aiChatMessages        AiChatMessage[]
   aiChatHistories       AiChatHistory[]
+  knowledgeVersion      String @default("0") @map("knowledge_version")
   aiKnowledgeDocs       AiKnowledgeDoc[]
   aiKnowledgeChunks     AiKnowledgeChunk[]
   chatModuleSettings    ChatModuleSetting[]
@@ -344,6 +353,7 @@ model MiniApp {
 
   bot    Bot            @relation(fields: [botId], references: [id], onDelete: Cascade)
   orders MiniAppOrder[]
+  submissions FormSubmission[]
 
   @@index([botId])
   @@map("mini_apps")
@@ -460,6 +470,17 @@ model Broadcast {
   status          String
   /// Last processed recipient telegram id (progress checkpoint for resume).
   sentCursor      BigInt? @map("sent_cursor")
+  // Write-ahead reservation. A restart must not silently re-send it.
+  sendingTo       BigInt? @map("sending_to")
+  uncertain       BroadcastUnconfirmed[]
+  reviewId        String? @map("review_id")
+  variantIndex    Int? @map("variant_index")
+  variantCount    Int? @map("variant_count")
+  splitPercent    Int? @map("split_percent")
+  // Only the final broadcast claims this unique experiment id.
+  rolloutFor      String? @unique @map("rollout_for")
+  winnerBroadcastId String? @map("winner_broadcast_id")
+  deliveryVersion Int @default(1) @map("delivery_version")
   /// A/B experiment group id (uuid); null for single-shot broadcasts.
   experimentId    String? @map("experiment_id")
   /// Variant label within the experiment ("A", "B", ...).
@@ -474,6 +495,8 @@ model Broadcast {
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
 
   @@index([botId, experimentId])
+  @@index([botId, createdAt, id])
+  @@index([reviewId])
   @@index([botId, status])
   @@map("broadcasts")
 }
@@ -526,7 +549,7 @@ model GroupFileIndex {
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
 
   @@unique([botId, chatId, messageId])
-  @@index([botId, chatId])
+  @@index([botId, chatId, sentAt, id])
   @@map("group_file_index")
 }
 
@@ -602,7 +625,7 @@ model FlowState {
   /// Serves the per-message session lookup for private chats.
   @@index([botId, telegramId])
   /// Serves the delay-node resume scan on every tick.
-  @@index([resumeAt])
+  @@index([botId,resumeAt,flowId,telegramId])
   @@id([flowId, telegramId])
   @@map("flow_states")
 }
@@ -636,6 +659,20 @@ model BotTemplate {
   createdAt   String? @map("created_at")
 
   @@map("bot_templates")
+}
+
+/// A forum thread is local to its admin group. Never match on the thread id alone.
+model SupportTopic {
+  botId        String @map("bot_id")
+  adminChatId  BigInt @map("admin_chat_id")
+  telegramId   BigInt @map("telegram_id")
+  forumTopicId Int    @map("forum_topic_id")
+
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@id([botId, adminChatId, telegramId])
+  @@unique([botId, adminChatId, forumTopicId])
+  @@map("support_topics")
 }
 
 model SupportMessage {
@@ -688,13 +725,84 @@ model DripSubscriber {
   attempts Int @default(0)
 
   /// Serves the dispatcher's due-subscriber scan on every tick.
-  @@index([nextRunAt])
+  @@index([nextRunAt, campaignId, telegramId])
   @@index([botId, telegramId])
   @@id([campaignId, telegramId])
   @@map("drip_subscribers")
 }
 
+model GiveawayParticipant {
+  giveawayId String @map("giveaway_id")
+  telegramId BigInt @map("telegram_id")
+  giveaway Giveaway @relation(fields:[giveawayId],references:[id],onDelete:Cascade)
+  @@id([giveawayId,telegramId])
+  @@map("giveaway_participants")
+}
+
+model Quiz {
+  botId String @map("bot_id")
+  id String
+  definition String
+  bot Bot @relation(fields:[botId],references:[id],onDelete:Cascade)
+  polls QuizPoll[]
+  scores QuizScore[]
+  @@id([botId,id])
+  @@map("quizzes")
+}
+
+model QuizPoll {
+  botId String @map("bot_id")
+  quizId String @map("quiz_id")
+  pollId String @map("poll_id")
+  quiz Quiz @relation(fields:[botId,quizId],references:[botId,id],onDelete:Cascade)
+  answers QuizAnswer[]
+  @@id([botId,pollId])
+  @@index([botId,quizId])
+  @@map("quiz_polls")
+}
+
+model QuizAnswer {
+  botId String @map("bot_id")
+  pollId String @map("poll_id")
+  telegramId BigInt @map("telegram_id")
+  poll QuizPoll @relation(fields:[botId,pollId],references:[botId,pollId],onDelete:Cascade)
+  @@id([botId,pollId,telegramId])
+  @@map("quiz_answers")
+}
+
+model QuizScore {
+  botId String @map("bot_id")
+  quizId String @map("quiz_id")
+  telegramId BigInt @map("telegram_id")
+  correct Int @default(0)
+  quiz Quiz @relation(fields:[botId,quizId],references:[botId,id],onDelete:Cascade)
+  @@id([botId,quizId,telegramId])
+  @@index([botId,quizId,correct])
+  @@map("quiz_scores")
+}
+
+model ReactionCount {
+  botId String @map("bot_id")
+  emoji String
+  count Int @default(0)
+  bot Bot @relation(fields:[botId],references:[id],onDelete:Cascade)
+  @@id([botId,emoji])
+  @@map("reaction_counts")
+}
+
+model ReactionCredit {
+  botId String @map("bot_id")
+  chatId String @map("chat_id")
+  messageId Int @map("message_id")
+  telegramId BigInt @map("telegram_id")
+  emoji String
+  bot Bot @relation(fields:[botId],references:[id],onDelete:Cascade)
+  @@id([botId,chatId,messageId,telegramId,emoji])
+  @@map("reaction_credits")
+}
+
 model Giveaway {
+  participants GiveawayParticipant[]
   id                   String     @id @default(uuid())
   botId                String     @map("bot_id")
   title                String
@@ -723,9 +831,12 @@ model ScheduledPost {
 
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
   files ScheduledPostFile[]
+  followUpText String? @map("follow_up_text")
+  retryAt String? @map("retry_at")
+  retryCount Int @default(0) @map("retry_count")
 
   /// Serves the dispatcher's due-post scan on every tick.
-  @@index([status, scheduledAt])
+  @@index([status, scheduledAt, id])
   @@index([botId])
   @@map("scheduled_posts")
 }
@@ -764,6 +875,7 @@ model BotGroup {
   title       String
   type        String
   memberCount Int     @default(0) @map("member_count")
+  rejected    Boolean @default(false)
   isActive    Int     @default(1) @map("is_active")
   createdAt   String? @map("created_at")
 
@@ -840,10 +952,23 @@ model StoredUpload {
   complete  Boolean             @default(false)
   purpose   String              @default("attachment")
   retained  Boolean             @default(false)
+  orphanedAt DateTime? @map("orphaned_at")
   chunks    StoredUploadChunk[]
+  exports   UploadExport[]
 
   @@index([retained, updatedAt])
   @@map("stored_uploads")
+}
+
+/// A downloaded configuration still needs its attachment after the bot or template is edited.
+model UploadExport {
+  exportId String @map("export_id")
+  uploadId String @map("upload_id")
+  createdAt String @map("created_at")
+  upload StoredUpload @relation(fields:[uploadId],references:[id],onDelete:Restrict)
+  @@id([exportId,uploadId])
+  @@index([uploadId])
+  @@map("upload_exports")
 }
 
 model StoredUploadChunk {
@@ -863,9 +988,14 @@ model VipSubscription {
   channelId  BigInt @map("channel_id")
   expiresAt  String @map("expires_at")
   isActive   Int    @default(1) @map("is_active")
+  state      String @default("legacy")
+  inviteStatus String @default("legacy") @map("invite_status")
+  inviteLink String? @map("invite_link")
+  nextCheckAt String? @map("next_check_at")
 
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
 
+  @@index([state, nextCheckAt])
   /// Serves the expiry sweeper scan.
   @@index([isActive, expiresAt])
   @@index([botId])
@@ -1044,7 +1174,18 @@ model AiChatHistory {
   @@map("ai_chat_history")
 }
 
+model AiKnowledgeTag {
+  docId String @map("doc_id")
+  tag String
+  doc AiKnowledgeDoc @relation(fields:[docId],references:[id],onDelete:Cascade)
+  @@id([docId,tag])
+  @@index([tag,docId])
+  @@map("ai_knowledge_tags")
+}
+
 model AiKnowledgeDoc {
+  revision String @default("legacy")
+  labels AiKnowledgeTag[]
   id        String     @id @default(uuid())
   botId     String     @map("bot_id")
   title     String
@@ -1072,7 +1213,7 @@ model AiKnowledgeChunk {
   bot Bot            @relation(fields: [botId], references: [id], onDelete: Cascade)
   doc AiKnowledgeDoc @relation(fields: [docId], references: [id], onDelete: Cascade)
 
-  @@index([botId])
+  @@index([botId,docId,idx,id])
   @@index([docId])
   @@map("ai_knowledge_chunks")
 }
@@ -1136,4 +1277,87 @@ model YoutubeVideoDraft {
   @@unique([feedId, videoId])
   @@index([botId, status, createdAt])
   @@map("youtube_video_drafts")
+}
+
+// A refund and its original invoice can arrive on different pages, in either order.
+model StarsRefund {
+  botId String @map("bot_id")
+  chargeId String @map("charge_id")
+  bot Bot @relation(fields:[botId], references:[id], onDelete:Cascade)
+  @@id([botId, chargeId])
+  @@map("stars_refunds")
+}
+
+// Retained independently from orders so a pruned order cannot lose a charge id.
+model StarsPayment {
+  botId String @map("bot_id")
+  chargeId String @map("charge_id")
+  orderId String @map("order_id")
+  telegramId BigInt @map("telegram_id")
+  totalAmount Int @map("total_amount")
+  currency String
+  state String @default("pending")
+  reason String?
+  createdAt DateTime @default(now()) @map("created_at")
+  settledAt DateTime? @map("settled_at")
+  bot Bot @relation(fields:[botId], references:[id], onDelete:Cascade)
+  @@id([botId, chargeId])
+  @@index([botId, orderId])
+  @@index([state, createdAt])
+  @@map("stars_payments")
+}
+
+// One immutable event may have multiple destinations, each acknowledged separately.
+model WebhookDelivery {
+  subjectId BigInt? @map("subject_id")
+  id String @id @default(uuid())
+  botId String @map("bot_id")
+  eventId String @map("event_id")
+  endpointId String @map("endpoint_id")
+  event String
+  body String
+  state String @default("pending")
+  attempts Int @default(0)
+  status Int?
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  bot Bot @relation(fields:[botId], references:[id], onDelete:Cascade)
+  @@unique([botId,eventId,endpointId])
+  @@index([state,nextAttemptAt])
+  @@index([botId,updatedAt])
+  @@map("webhook_deliveries")
+}
+
+model FormSubmission {
+  id String @id @default(uuid())
+  appId String @map("app_id")
+  telegramId BigInt @map("telegram_id")
+  answersJson String @map("answers_json")
+  fieldsJson String? @map("fields_json")
+  createdAt String @map("created_at")
+  app MiniApp @relation(fields:[appId], references:[id], onDelete:Cascade)
+  @@index([appId,createdAt,id])
+  @@map("form_submissions")
+}
+
+model RewardClaim {
+  botId String @map("bot_id")
+  scope String
+  telegramId BigInt @map("telegram_id")
+  day String
+  points Int
+  bot Bot @relation(fields:[botId], references:[id], onDelete:Cascade)
+  @@id([botId,scope,telegramId,day])
+  @@index([day])
+  @@map("reward_claims")
+}
+
+model BroadcastUnconfirmed {
+  broadcastId String @map("broadcast_id")
+  telegramId BigInt @map("telegram_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  broadcast Broadcast @relation(fields:[broadcastId], references:[id], onDelete:Cascade)
+  @@id([broadcastId,telegramId])
+  @@map("broadcast_unconfirmed")
 }

@@ -18,6 +18,9 @@ export class MonetizationModel {
       channel_id: Number(r.channelId),
       expires_at: r.expiresAt,
       is_active: r.isActive,
+      invite_status: r.inviteStatus,
+      state: r.state,
+      next_check_at: r.nextCheckAt,
     };
   }
 
@@ -28,15 +31,19 @@ export class MonetizationModel {
     botId: string;
     telegramId: number | bigint;
     channelId: number | bigint;
-    expiresAt: string;
+    inviteLink: string;
   }): Promise<VipSubscriptionEntity> {
     const created = await this.prisma.vipSubscription.create({
       data: {
         botId: data.botId,
         telegramId: BigInt(data.telegramId),
         channelId: BigInt(data.channelId),
-        expiresAt: data.expiresAt,
-        isActive: 1,
+        inviteLink: data.inviteLink,
+        inviteStatus: 'created',
+        state: 'waiting',
+        expiresAt: '',
+        isActive: 0,
+        nextCheckAt: new Date(Date.now() + 60000).toISOString(),
       },
     });
     return this.toEntity(created);
@@ -63,26 +70,14 @@ export class MonetizationModel {
     return row ? this.toEntity(row) : null;
   }
 
-  /**
-   * Deactivates a subscription.
-   */
-  async deactivate(id: string): Promise<void> {
-    await this.prisma.vipSubscription.update({
-      where: { id },
-      data: { isActive: 0 },
-    });
-  }
-
-  /**
-   * Finds active subscriptions whose expiresAt has passed.
-   */
-  async findExpired(nowIso: string): Promise<VipSubscriptionEntity[]> {
-    const rows = await this.prisma.vipSubscription.findMany({
+  async due(nowIso: string) {
+    return this.prisma.vipSubscription.findMany({
       where: {
-        isActive: 1,
-        expiresAt: { lte: nowIso },
+        state: { not: 'revoked' },
+        OR: [{ nextCheckAt: null }, { nextCheckAt: { lte: nowIso } }],
       },
+      orderBy: [{ nextCheckAt: 'asc' }, { id: 'asc' }],
+      take: 40,
     });
-    return rows.map((r) => this.toEntity(r));
   }
 }

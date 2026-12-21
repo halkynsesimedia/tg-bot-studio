@@ -12,6 +12,7 @@ export const commerceGuides = {
     operation: [
       'The E-commerce template uses Telegram Stars checkout and records orders. Forms collects submissions. Loyalty and Daily spin use points, and Leaderboard shows standings.',
       'Member profile and Achievements display group activity and milestones. Support forwards requests to the configured desk. Webview embeds a compatible website.',
+      'After a storage interruption, open Stars payments and compare with Telegram. Check every page. Missing invoice receipts for outstanding orders require review. Verify the buyer, amount, earlier delivery and any refunds before confirming. Comparison alone never marks an order paid.',
       'Review orders and submitted forms in Studio. Connect Webhooks for fulfillment or submission events. Member-bound actions validate Telegram’s signed launch data.',
     ],
     example:
@@ -105,19 +106,19 @@ export const commerceGuides = {
     prerequisites:
       'Use a private channel with a numeric chat ID. Give the running bot permission to manage invite links and remove members.',
     setup: [
-      'Enable VIP Subscriptions. Select the channel and choose a 30-day period and set a price between 1 and 10,000 Stars.',
-      'Choose the member’s Telegram ID and use Grant VIP. Share the generated subscription invite with the intended member.',
+      'Enable VIP Subscriptions. Select the channel and set a price between 1 and 10,000 Stars.',
+      'Choose the member’s Telegram ID and use Send invitation. Share the generated subscription invite with the intended member.',
       'Review the subscription row and its expiration in Studio.',
     ],
     operation: [
-      'Telegram creates a Stars-priced invite link. Studio records an expiry for the supplied member and periodically sweeps expired subscriptions.',
-      'Expiry uses a ban and unban cycle so the user can join again later. The dashboard entry records a grant, while payment and membership happen through Telegram.',
+      'The billing period is fixed at 30 days. Studio tracks link creation, message delivery and membership separately.',
+      'Studio periodically reads the subscription expiry from Telegram. A local timestamp never triggers a ban. An operator can revoke an invite and remove a confirmed member.',
     ],
     example:
       'Create a 30-day invitation for a workshop supporter and check the resulting expiry in the VIP list.',
     troubleshooting: [
       'If link creation fails, confirm the numeric channel ID, invite rights, 30-day period and price range.',
-      'If a member remains after expiry, verify that the bot can restrict members and the Studio runtime is running.',
+      'If a DM fails, share the link privately. Use Check membership to refresh Telegram status after the bot reconnects.',
     ],
     related: ['connections', 'paid-media', 'mini-apps'],
   },

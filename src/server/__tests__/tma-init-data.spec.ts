@@ -1,23 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { createHmac } from 'node:crypto';
+import { generateValidInitData } from './helpers/tma-fixture';
 import { validateInitData } from '../common/utils/telegram.util';
 
 describe('Telegram Mini App initData HMAC validation', () => {
   const botToken = '123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ';
-
-  function generateValidInitData(params: Record<string, string>, token: string): string {
-    const searchParams = new URLSearchParams(params);
-    const dataCheckString = [...searchParams.entries()]
-      .map(([k, v]) => `${k}=${v}`)
-      .sort()
-      .join('\n');
-
-    const secretKey = createHmac('sha256', 'WebAppData').update(token).digest();
-    const hash = createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
-
-    searchParams.set('hash', hash);
-    return searchParams.toString();
-  }
 
   function freshAuthDate(): string {
     return String(Math.floor(Date.now() / 1000));
