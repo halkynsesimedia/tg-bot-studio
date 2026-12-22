@@ -1543,7 +1543,12 @@
       "scheduled": "Geplant",
       "dismissed": "Verworfen",
       "all": "Alle"
-    }
+    },
+    "publishModeLabel": "Veröffentlichungsmodus",
+    "videoQualityLabel": "Standard-Videoqualität",
+    "modeThumbnail": "Vorschaubild + Link",
+    "modeVideo": "Videodatei (Cobalt MP4)",
+    "modeVideoQuality": "Video {{q}}"
   },
   "richText": {
     "bold": "Fett",

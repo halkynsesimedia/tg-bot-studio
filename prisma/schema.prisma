@@ -1229,6 +1229,8 @@ model YoutubeChannelFeed {
   notifyChatId         String  @default("") @map("notify_chat_id")
   template             String
   includeThumbnail     Int     @default(1) @map("include_thumbnail")
+  publishMode          String  @default("thumbnail") @map("publish_mode")
+  videoQuality         String  @default("720") @map("video_quality")
   skipShorts           Int     @default(0) @map("skip_shorts")
   checkIntervalMinutes Int     @default(30) @map("check_interval_minutes")
   activeFrom           String? @map("active_from")
@@ -1263,6 +1265,8 @@ model YoutubeVideoDraft {
   draftText            String  @map("draft_text")
   targetChatIdsJson    String  @default("[]") @map("target_chat_ids_json")
   includeThumbnail     Int     @default(1) @map("include_thumbnail")
+  publishMode          String  @default("thumbnail") @map("publish_mode")
+  videoQuality         String  @default("720") @map("video_quality")
   status               String  @default("pending")
   notifyChatId         String? @map("notify_chat_id")
   notifyMessageId      Int?    @map("notify_message_id")

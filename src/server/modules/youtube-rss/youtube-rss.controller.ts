@@ -68,8 +68,12 @@ export class YoutubeRssController {
 
   @StudioAgentAccess('write')
   @Post('drafts/:id/publish')
-  publishDraft(@Param('botId') botId: string, @Param('id') id: string) {
-    return this.service.publishDraft(botId, id);
+  publishDraft(
+    @Param('botId') botId: string,
+    @Param('id') id: string,
+    @Body() body?: Record<string, unknown>,
+  ) {
+    return this.service.publishDraft(botId, id, body);
   }
 
   @StudioAgentAccess('write')

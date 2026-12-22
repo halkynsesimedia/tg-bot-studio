@@ -14,6 +14,7 @@ import {
   FormControlLabel,
   IconButton,
   Link,
+  MenuItem,
   Stack,
   Switch,
   Tab,
@@ -54,6 +55,8 @@ interface YoutubeFeed {
   notifyChatId: string;
   template: string;
   includeThumbnail: boolean;
+  publishMode: 'thumbnail' | 'video';
+  videoQuality: '360' | '480' | '720' | '1080';
   skipShorts: boolean;
   checkIntervalMinutes: number;
   activeFrom: string | null;
@@ -78,6 +81,8 @@ interface YoutubeDraft {
   draftText: string;
   targetChatIds: string[];
   includeThumbnail: boolean;
+  publishMode: 'thumbnail' | 'video';
+  videoQuality: '360' | '480' | '720' | '1080';
   status: string;
   createdAt: string | null;
   publishedAtTelegram: string | null;
@@ -90,6 +95,8 @@ interface FeedFormState {
   targetChatIds: string[];
   template: string;
   includeThumbnail: boolean;
+  publishMode: 'thumbnail' | 'video';
+  videoQuality: '360' | '480' | '720' | '1080';
   skipShorts: boolean;
   checkIntervalMinutes: number;
   activeFrom: string;
@@ -121,6 +128,8 @@ function emptyFeedForm(): FeedFormState {
     targetChatIds: [],
     template: DEFAULT_TEMPLATE,
     includeThumbnail: true,
+    publishMode: 'thumbnail',
+    videoQuality: '720',
     skipShorts: false,
     checkIntervalMinutes: 30,
     activeFrom: '',
@@ -187,6 +196,7 @@ export default function YoutubeRssPage({
   const [scheduleAt, setScheduleAt] = useState(defaultScheduleDateTime);
   const [busyDraftId, setBusyDraftId] = useState<string | null>(null);
   const [deleteDraftId, setDeleteDraftId] = useState<string | null>(null);
+  const [draftDeliveryChoice, setDraftDeliveryChoice] = useState<Record<string, string>>({});
 
   async function reloadAll(): Promise<void> {
     setLoading(true);
@@ -235,6 +245,8 @@ export default function YoutubeRssPage({
       targetChatIds: feed.targetChatIds,
       template: feed.template,
       includeThumbnail: feed.includeThumbnail,
+      publishMode: feed.publishMode ?? 'thumbnail',
+      videoQuality: feed.videoQuality ?? '720',
       skipShorts: feed.skipShorts,
       checkIntervalMinutes: feed.checkIntervalMinutes,
       activeFrom: feed.activeFrom ?? '',
@@ -258,6 +270,8 @@ export default function YoutubeRssPage({
             targetChatIds: feedForm.targetChatIds,
             template: feedForm.template,
             includeThumbnail: feedForm.includeThumbnail,
+            publishMode: feedForm.publishMode,
+            videoQuality: feedForm.videoQuality,
             skipShorts: feedForm.skipShorts,
             checkIntervalMinutes: feedForm.checkIntervalMinutes,
             activeFrom: feedForm.activeFrom || null,
@@ -277,6 +291,8 @@ export default function YoutubeRssPage({
             targetChatIds: feedForm.targetChatIds,
             template: feedForm.template,
             includeThumbnail: feedForm.includeThumbnail,
+            publishMode: feedForm.publishMode,
+            videoQuality: feedForm.videoQuality,
             skipShorts: feedForm.skipShorts,
             checkIntervalMinutes: feedForm.checkIntervalMinutes,
             activeFrom: feedForm.activeFrom || null,
@@ -375,11 +391,18 @@ export default function YoutubeRssPage({
     }
   }
 
-  async function handlePublishDraft(draftId: string): Promise<void> {
-    setBusyDraftId(draftId);
+  async function handlePublishDraft(draft: YoutubeDraft): Promise<void> {
+    setBusyDraftId(draft.id);
     try {
-      await apiFetch(`/api/bots/${botId}/youtube-rss/drafts/${draftId}/publish`, {
+      const choice =
+        draftDeliveryChoice[draft.id] ??
+        (draft.publishMode === 'video' ? `video:${draft.videoQuality}` : 'thumbnail');
+      const isVideo = choice.startsWith('video:');
+      const publishMode = isVideo ? 'video' : 'thumbnail';
+      const videoQuality = isVideo ? choice.split(':')[1] || '720' : draft.videoQuality;
+      await apiFetch(`/api/bots/${botId}/youtube-rss/drafts/${draft.id}/publish`, {
         method: 'POST',
+        body: JSON.stringify({ publishMode, videoQuality }),
       });
       showSuccess(t('youtubeRss.draftPublished'));
       await reloadAll();
@@ -595,6 +618,29 @@ export default function YoutubeRssPage({
                         >
                           {draft.status === 'pending' && (
                             <>
+                              <TextField
+                                select
+                                size="small"
+                                value={
+                                  draftDeliveryChoice[draft.id] ??
+                                  (draft.publishMode === 'video'
+                                    ? `video:${draft.videoQuality}`
+                                    : 'thumbnail')
+                                }
+                                onChange={(e) =>
+                                  setDraftDeliveryChoice((prev) => ({
+                                    ...prev,
+                                    [draft.id]: e.target.value,
+                                  }))
+                                }
+                                sx={{ minWidth: 155 }}
+                              >
+                                <MenuItem value="thumbnail">{t('youtubeRss.modeThumbnail')}</MenuItem>
+                                <MenuItem value="video:360">{t('youtubeRss.modeVideoQuality', { q: '360p' })}</MenuItem>
+                                <MenuItem value="video:480">{t('youtubeRss.modeVideoQuality', { q: '480p' })}</MenuItem>
+                                <MenuItem value="video:720">{t('youtubeRss.modeVideoQuality', { q: '720p' })}</MenuItem>
+                                <MenuItem value="video:1080">{t('youtubeRss.modeVideoQuality', { q: '1080p' })}</MenuItem>
+                              </TextField>
                               <Button
                                 size="small"
                                 variant="contained"
@@ -602,7 +648,7 @@ export default function YoutubeRssPage({
                                   busy ? <CircularProgress size={14} /> : <SendIcon />
                                 }
                                 disabled={busy || draft.targetChatIds.length === 0}
-                                onClick={() => void handlePublishDraft(draft.id)}
+                                onClick={() => void handlePublishDraft(draft)}
                               >
                                 {t('youtubeRss.publishNow')}
                               </Button>
@@ -697,6 +743,14 @@ export default function YoutubeRssPage({
                             icon={<AccessTimeIcon />}
                             label={`${feed.checkIntervalMinutes}m · ${windowLabel}`}
                           />
+                          {feed.publishMode === 'video' && (
+                            <Chip
+                              size="small"
+                              color="primary"
+                              variant="outlined"
+                              label={t('youtubeRss.modeVideoQuality', { q: `${feed.videoQuality}p` })}
+                            />
+                          )}
                           {feed.skipShorts && (
                             <Chip
                               size="small"
@@ -917,6 +971,45 @@ export default function YoutubeRssPage({
                 ))}
               </Stack>
             </Box>
+
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <TextField
+                select
+                size="small"
+                label={t('youtubeRss.publishModeLabel')}
+                value={feedForm.publishMode}
+                onChange={(e) =>
+                  setFeedForm((f) => ({
+                    ...f,
+                    publishMode: e.target.value as 'thumbnail' | 'video',
+                  }))
+                }
+                fullWidth
+              >
+                <MenuItem value="thumbnail">{t('youtubeRss.modeThumbnail')}</MenuItem>
+                <MenuItem value="video">{t('youtubeRss.modeVideo')}</MenuItem>
+              </TextField>
+              {feedForm.publishMode === 'video' && (
+                <TextField
+                  select
+                  size="small"
+                  label={t('youtubeRss.videoQualityLabel')}
+                  value={feedForm.videoQuality}
+                  onChange={(e) =>
+                    setFeedForm((f) => ({
+                      ...f,
+                      videoQuality: e.target.value as '360' | '480' | '720' | '1080',
+                    }))
+                  }
+                  fullWidth
+                >
+                  <MenuItem value="360">360p</MenuItem>
+                  <MenuItem value="480">480p</MenuItem>
+                  <MenuItem value="720">720p</MenuItem>
+                  <MenuItem value="1080">1080p</MenuItem>
+                </TextField>
+              )}
+            </Stack>
 
             <Box
               sx={{

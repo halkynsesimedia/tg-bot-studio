@@ -49,6 +49,8 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:-}
       - TELEGRAM_BOT_API_ROOT=${TELEGRAM_BOT_API_ROOT:-}
       - TELEGRAM_BOT_API_FILES_DIR=${TELEGRAM_BOT_API_FILES_DIR:-}
+      - COBALT_API_URL=${COBALT_API_URL:-}
+      - COBALT_API_KEY=${COBALT_API_KEY:-}
       - AI_GAME_ORIGIN=${AI_GAME_ORIGIN:-}
       - METRICS_BEARER_TOKEN=${METRICS_BEARER_TOKEN:-}
       - HEALTH_ALERT_BOT_TOKEN=${HEALTH_ALERT_BOT_TOKEN:-}
@@ -81,6 +83,7 @@ services:
     networks:
       - default
       - tg-bot-api_default
+      - ii4ddfz07r548xmkrxefddpy
     volumes:
       # Named volume ensures persistence across Coolify rebuilds & fixes Linux/UID permission issues
       - studio_data:/app/data
@@ -105,6 +108,8 @@ services:
 
 networks:
   tg-bot-api_default:
+    external: true
+  ii4ddfz07r548xmkrxefddpy:
     external: true
 
 volumes:

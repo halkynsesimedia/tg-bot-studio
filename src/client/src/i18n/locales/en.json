@@ -1543,7 +1543,12 @@
       "scheduled": "Scheduled",
       "dismissed": "Dismissed",
       "all": "All"
-    }
+    },
+    "publishModeLabel": "Publish mode",
+    "videoQualityLabel": "Default video quality",
+    "modeThumbnail": "Thumbnail + link",
+    "modeVideo": "Video file (MP4 via Cobalt)",
+    "modeVideoQuality": "Video {{q}}"
   },
   "richText": {
     "bold": "Bold",

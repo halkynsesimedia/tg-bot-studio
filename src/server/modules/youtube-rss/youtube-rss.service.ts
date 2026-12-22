@@ -7,14 +7,22 @@ import {
   OnApplicationShutdown,
 } from '@nestjs/common';
 import type { YoutubeChannelFeed, YoutubeVideoDraft } from '@prisma/client';
-import { InlineKeyboard } from 'grammy';
+import { InlineKeyboard, InputFile } from 'grammy';
 import { BotPoolService } from '../../bot-engine/bot-pool.service';
 import { BotModel } from '../../bots/bot.model';
 import { normalizeChatTargets } from '../../common/utils/chat-targets.util';
 import { sendTelegramTextOrRich } from '../../common/utils/send-media.util';
+import { telegramUploadLimit } from '../../common/utils/telegram-api.util';
 import { safeTimeZone } from '../../common/utils/tz.util';
 import { SchedulerService } from '../scheduler/scheduler.service';
 import { YoutubeRssModel } from './youtube-rss.model';
+import {
+  downloadYoutubeVideoViaCobalt,
+  normalizePublishMode,
+  normalizeVideoQuality,
+  type YoutubePublishMode,
+  type YoutubeVideoQuality,
+} from './cobalt-downloader.util';
 import {
   DEFAULT_YOUTUBE_TEMPLATE,
   extractChannelIdFromHtml,
@@ -44,6 +52,8 @@ export interface YoutubeFeedDto {
   notifyChatId: string;
   template: string;
   includeThumbnail: boolean;
+  publishMode: YoutubePublishMode;
+  videoQuality: YoutubeVideoQuality;
   skipShorts: boolean;
   checkIntervalMinutes: number;
   activeFrom: string | null;
@@ -70,6 +80,8 @@ export interface YoutubeDraftDto {
   draftText: string;
   targetChatIds: string[];
   includeThumbnail: boolean;
+  publishMode: YoutubePublishMode;
+  videoQuality: YoutubeVideoQuality;
   status: string;
   notifyChatId: string | null;
   notifyMessageId: number | null;
@@ -106,6 +118,8 @@ function toFeedDto(row: YoutubeChannelFeed): YoutubeFeedDto {
     notifyChatId: row.notifyChatId,
     template: row.template,
     includeThumbnail: row.includeThumbnail === 1,
+    publishMode: normalizePublishMode(row.publishMode),
+    videoQuality: normalizeVideoQuality(row.videoQuality),
     skipShorts: row.skipShorts === 1,
     checkIntervalMinutes: row.checkIntervalMinutes,
     activeFrom: row.activeFrom,
@@ -134,6 +148,8 @@ function toDraftDto(row: YoutubeVideoDraft): YoutubeDraftDto {
     draftText: row.draftText,
     targetChatIds: parseJsonStringArray(row.targetChatIdsJson),
     includeThumbnail: row.includeThumbnail === 1,
+    publishMode: normalizePublishMode(row.publishMode),
+    videoQuality: normalizeVideoQuality(row.videoQuality),
     status: row.status,
     notifyChatId: row.notifyChatId,
     notifyMessageId: row.notifyMessageId,
@@ -230,6 +246,8 @@ export class YoutubeRssService implements OnApplicationShutdown {
       notifyChatId,
       template,
       includeThumbnail: parseBoolFlag(body.includeThumbnail, true),
+      publishMode: normalizePublishMode(body.publishMode, 'thumbnail'),
+      videoQuality: normalizeVideoQuality(body.videoQuality, '720'),
       skipShorts: parseBoolFlag(body.skipShorts, false),
       checkIntervalMinutes: clampIntervalMinutes(body.checkIntervalMinutes, 30),
       activeFrom,
@@ -273,6 +291,8 @@ export class YoutubeRssService implements OnApplicationShutdown {
         draftText,
         targetChatIdsJson: created.targetChatIdsJson,
         includeThumbnail: created.includeThumbnail,
+        publishMode: created.publishMode,
+        videoQuality: created.videoQuality,
         status: shouldCreateDraft ? 'pending' : 'seen',
         notifyChatId: created.notifyChatId || null,
         createdAt: nowIso,
@@ -322,6 +342,12 @@ export class YoutubeRssService implements OnApplicationShutdown {
     }
     if (body.includeThumbnail !== undefined) {
       updates.includeThumbnail = parseBoolFlag(body.includeThumbnail, true);
+    }
+    if (body.publishMode !== undefined) {
+      updates.publishMode = normalizePublishMode(body.publishMode, normalizePublishMode(existing.publishMode));
+    }
+    if (body.videoQuality !== undefined) {
+      updates.videoQuality = normalizeVideoQuality(body.videoQuality, normalizeVideoQuality(existing.videoQuality));
     }
     if (body.skipShorts !== undefined) {
       updates.skipShorts = parseBoolFlag(body.skipShorts, false);
@@ -382,6 +408,12 @@ export class YoutubeRssService implements OnApplicationShutdown {
     if (body.includeThumbnail !== undefined) {
       updates.includeThumbnail = parseBoolFlag(body.includeThumbnail, existing.includeThumbnail === 1);
     }
+    if (body.publishMode !== undefined) {
+      updates.publishMode = normalizePublishMode(body.publishMode, normalizePublishMode(existing.publishMode));
+    }
+    if (body.videoQuality !== undefined) {
+      updates.videoQuality = normalizeVideoQuality(body.videoQuality, normalizeVideoQuality(existing.videoQuality));
+    }
 
     const updated = await this.model.updateDraft(botId, draftId, updates);
     if (!updated) throw new NotFoundException(`YouTube draft ${draftId} not found`);
@@ -408,8 +440,13 @@ export class YoutubeRssService implements OnApplicationShutdown {
 
   /**
    * Publishes a draft immediately to its configured target Telegram channels/groups.
+   * Supports both thumbnail/link posts and direct MP4 video uploads via Cobalt.
    */
-  async publishDraft(botId: string, draftId: string): Promise<YoutubeDraftDto> {
+  async publishDraft(
+    botId: string,
+    draftId: string,
+    override?: { publishMode?: unknown; videoQuality?: unknown },
+  ): Promise<YoutubeDraftDto> {
     const draft = await this.model.findDraft(botId, draftId);
     if (!draft) throw new NotFoundException(`YouTube draft ${draftId} not found`);
 
@@ -428,29 +465,72 @@ export class YoutubeRssService implements OnApplicationShutdown {
       throw new BadRequestException('Draft text cannot be empty');
     }
 
-    const usePhoto =
-      draft.includeThumbnail === 1 &&
-      Boolean(draft.thumbnailUrl) &&
-      text.length <= TELEGRAM_CAPTION_LIMIT;
+    const publishMode =
+      override?.publishMode !== undefined
+        ? normalizePublishMode(override.publishMode, normalizePublishMode(draft.publishMode))
+        : normalizePublishMode(draft.publishMode);
+    const videoQuality =
+      override?.videoQuality !== undefined
+        ? normalizeVideoQuality(override.videoQuality, normalizeVideoQuality(draft.videoQuality))
+        : normalizeVideoQuality(draft.videoQuality);
 
     const errors: string[] = [];
     let delivered = 0;
 
-    for (const chatId of targets) {
+    if (publishMode === 'video') {
+      const downloaded = await downloadYoutubeVideoViaCobalt(
+        draft.videoUrl,
+        videoQuality,
+        telegramUploadLimit(),
+      );
       try {
-        if (usePhoto && draft.thumbnailUrl) {
-          await bot.api.sendPhoto(chatId, draft.thumbnailUrl, {
-            caption: text,
-            parse_mode: 'HTML',
-          });
-        } else {
-          await sendTelegramTextOrRich(bot.api, chatId, text);
+        let cachedFileId: string | null = null;
+        const captionFits = text.length <= TELEGRAM_CAPTION_LIMIT;
+        for (const chatId of targets) {
+          try {
+            const mediaInput = cachedFileId ?? new InputFile(downloaded.filePath, `${draft.videoId}.mp4`);
+            const sent = await bot.api.sendVideo(chatId, mediaInput, {
+              ...(captionFits ? { caption: text, parse_mode: 'HTML' as const } : {}),
+              supports_streaming: true,
+            });
+            if (!cachedFileId && sent.video?.file_id) {
+              cachedFileId = sent.video.file_id;
+            }
+            if (!captionFits) {
+              await sendTelegramTextOrRich(bot.api, chatId, text);
+            }
+            delivered += 1;
+          } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            errors.push(`${chatId}: ${msg}`);
+            this.logger.warn(`Failed to publish YouTube video draft ${draftId} to ${chatId}: ${msg}`);
+          }
         }
-        delivered += 1;
-      } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
-        errors.push(`${chatId}: ${msg}`);
-        this.logger.warn(`Failed to publish YouTube draft ${draftId} to ${chatId}: ${msg}`);
+      } finally {
+        await downloaded.cleanup();
+      }
+    } else {
+      const usePhoto =
+        draft.includeThumbnail === 1 &&
+        Boolean(draft.thumbnailUrl) &&
+        text.length <= TELEGRAM_CAPTION_LIMIT;
+
+      for (const chatId of targets) {
+        try {
+          if (usePhoto && draft.thumbnailUrl) {
+            await bot.api.sendPhoto(chatId, draft.thumbnailUrl, {
+              caption: text,
+              parse_mode: 'HTML',
+            });
+          } else {
+            await sendTelegramTextOrRich(bot.api, chatId, text);
+          }
+          delivered += 1;
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error);
+          errors.push(`${chatId}: ${msg}`);
+          this.logger.warn(`Failed to publish YouTube draft ${draftId} to ${chatId}: ${msg}`);
+        }
       }
     }
 
@@ -461,6 +541,8 @@ export class YoutubeRssService implements OnApplicationShutdown {
     const nowIso = new Date().toISOString();
     const updated = await this.model.updateDraft(botId, draftId, {
       status: 'published',
+      publishMode,
+      videoQuality,
       publishedAtTelegram: nowIso,
       updatedAt: nowIso,
     });
@@ -604,6 +686,8 @@ export class YoutubeRssService implements OnApplicationShutdown {
           draftText,
           targetChatIdsJson: feed.targetChatIdsJson,
           includeThumbnail: feed.includeThumbnail,
+          publishMode: feed.publishMode,
+          videoQuality: feed.videoQuality,
           status: isSkippedShort ? 'seen' : 'pending',
           notifyChatId: feed.notifyChatId || null,
           createdAt: nowIso,

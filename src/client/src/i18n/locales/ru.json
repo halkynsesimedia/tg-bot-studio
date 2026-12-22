@@ -1543,7 +1543,12 @@
       "scheduled": "Запланировано",
       "dismissed": "Отклонено",
       "all": "Все"
-    }
+    },
+    "publishModeLabel": "Режим публикации",
+    "videoQualityLabel": "Качество видео по умолчанию",
+    "modeThumbnail": "Превью + ссылка",
+    "modeVideo": "Видеофайл (Cobalt MP4)",
+    "modeVideoQuality": "Видео {{q}}"
   },
   "richText": {
     "bold": "Жирный",
