@@ -2000,5 +2000,16 @@
     "albumHint": "Tek dosya, bağlantı veya dosya kimliği seç. Albüm için yüklenmiş en fazla 10 dosya seçebilirsin.",
     "icon": "En fazla 5 MB boyutunda yüklenmiş PNG veya WebP seç.",
     "paid": "Fotoğraf veya video seç."
+  },
+  "greetingEditor": {
+    "replace": "Eki kaldır",
+    "legacy": "Bu mesajda gömülü medya var. Yeni düzenleyiciyi kullanmak için eki kaldır.",
+    "omitted": "Bu türde açıklama yok. Taslak metni geri almak için kaydetmeden önce önceki türe dön.",
+    "routing": "Konu ve konum ayarları",
+    "topic": "Yalnızca forum gruplarında kullanılır. Varsayılan hedef için boş bırak.",
+    "buttons": "Bağlantı, geri çağırma veya kopyalama düğmesi ekle. Albümlere düğme eklenemez.",
+    "privateOnly": "Mini App düğmeleri ve mesaj efektleri yalnızca özel sohbette kullanılabilir.",
+    "empty": "Mesaj yaz, dosya ekle veya bir mesaj türü seç.",
+    "variables": "{mention} · {first_name} · {last_name} · {fullname} · {username} · {user_id} · {group_name} · {bot_name} · {date} · {time}"
   }
 }

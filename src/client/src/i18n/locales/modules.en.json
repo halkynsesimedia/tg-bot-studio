@@ -372,7 +372,7 @@
   },
   "welcome": {
     "name": "Group Welcome & Goodbye",
-    "description": "Media greetings with buttons, goodbyes, clean-welcome, and service cleanup.",
+    "description": "Choose separate message types, media, buttons and delivery options for joins and departures.",
     "fields": {
       "welcomeEnabled": {
         "label": "Welcome messages enabled",
@@ -392,11 +392,11 @@
       },
       "mediaUrl": {
         "label": "Welcome media",
-        "help": "Photo, video or GIF sent with the greeting — upload a file, paste a URL / file_id, or pick from the media library"
+        "help": "Select files from the library or use a URL or Telegram file_id. Choose the send type for each upload."
       },
       "buttonsJson": {
         "label": "Welcome buttons",
-        "help": "Inline buttons under the greeting (URL, callback, Web App, copy text)"
+        "help": "Add links, callbacks or copy buttons. Albums cannot include buttons."
       },
       "goodbyeEnabled": {
         "label": "Goodbye messages enabled",
@@ -408,7 +408,7 @@
       },
       "goodbyeMediaUrl": {
         "label": "Goodbye media",
-        "help": "Media sent with the goodbye message"
+        "help": "Select files from the library or use a URL or Telegram file_id. Choose the send type for each upload."
       },
       "deleteServiceMessages": {
         "label": "Delete join service messages",
@@ -421,7 +421,7 @@
     },
     "docs": {
       "overview": [
-        "Greets new members with templates, media and inline buttons.",
+        "Choose separate message types, media, buttons and delivery options for joins and departures.",
         "Choose whether each greeting replaces the last one. Goodbyes have a separate switch.",
         "You can remove join and leave notices independently.",
         "Runs on every join in groups; enable Captcha alongside — the captcha challenge is a separate message from the greeting."
@@ -430,14 +430,14 @@
         "Add the bot as a group administrator with delete permissions.",
         "Save a per-chat entry for the group below — enabling the module alone keeps it idle in that chat.",
         "Compose templates with placeholders such as {mention} and {group_name}.",
-        "Media, buttons, goodbyes and cleanup are in the same form. Choose Add Button, enter the text and URL, then save for this group. Leave the list empty for a greeting without buttons.",
+        "Pick a message type separately for each event. Try a welcome quiz and a farewell sticker. Configure buttons and delivery options, then save for this group.",
         "Keep the greeting short when Captcha is enabled so both messages stay readable in busy chats."
       ],
       "troubleshooting": [
         "Joins are detected from both service messages and chat_member updates, so greetings still fire when the group hides join messages.",
         "Goodbyes also fire on kicks and bans, which never produce a leave service message.",
-        "Templates are sent as HTML; invalid markup (a raw < or &) falls back to plain text and logs a server-side warning.",
-        "Media greetings (uploads, URLs, file_ids) fall back to text when they cannot be sent.",
+        "Use plain text, HTML, MarkdownV2 or rich messages. Stickers, video notes and polls have no caption. Replace previous greeting removes every item in the previous album.",
+        "Albums accept 2–10 photos and videos, audio only or documents only. Remove keyboards and check the bot’s sending rights.",
         "Auto-delete accepts 15 seconds up to one hour.",
         "Does not fire in channels; welcomes are group/supergroup only."
       ],

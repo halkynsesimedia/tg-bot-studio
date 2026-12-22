@@ -372,7 +372,7 @@
   },
   "welcome": {
     "name": "Gruppen-Willkommen & Abschied",
-    "description": "Medienbegrüßungen mit Buttons, Abschiede, Clean-Welcome und Service-Aufräumen.",
+    "description": "Wähle für Beitritt und Austritt jeweils Nachrichtentyp, Medien, Tasten und Versandoptionen.",
     "fields": {
       "welcomeEnabled": {
         "label": "Willkommensnachrichten aktiv",
@@ -392,11 +392,11 @@
       },
       "mediaUrl": {
         "label": "Willkommens-Medien",
-        "help": "Foto, Video oder GIF mit der Begrüßung — Datei hochladen, URL / file_id einfügen oder aus der Medienbibliothek wählen"
+        "help": "Wähle Dateien aus der Bibliothek oder nutze URL oder Telegram file_id. Wähle den Typ je Upload."
       },
       "buttonsJson": {
         "label": "Willkommens-Buttons",
-        "help": "Inline-Buttons unter der Begrüßung (URL, Callback, Web App, Text kopieren)"
+        "help": "Links, Rückrufe oder Kopiertasten hinzufügen. Alben unterstützen keine Tasten."
       },
       "goodbyeEnabled": {
         "label": "Abschiedsnachrichten aktiv",
@@ -408,7 +408,7 @@
       },
       "goodbyeMediaUrl": {
         "label": "Abschieds-Medien",
-        "help": "Mit der Abschiedsnachricht gesendete Medien"
+        "help": "Wähle Dateien aus der Bibliothek oder nutze URL oder Telegram file_id. Wähle den Typ je Upload."
       },
       "deleteServiceMessages": {
         "label": "Beitritts-Service Nachrichten löschen",
@@ -421,7 +421,7 @@
     },
     "docs": {
       "overview": [
-        "Begrüßt neue Mitglieder mit Vorlagen, Medien und Inline-Buttons.",
+        "Wähle für Beitritt und Austritt jeweils Nachrichtentyp, Medien, Tasten und Versandoptionen.",
         "Auf Wunsch ersetzt die Begrüßung die vorherige. Abschiedsnachrichten haben einen eigenen Schalter.",
         "Eintritts- und Austrittsmeldungen lassen sich getrennt entfernen.",
         "Läuft bei jedem Beitritt in Gruppen; aktiviere Captcha daneben — die Captcha-Aufgabe ist eine eigene Nachricht, getrennt von der Begrüßung."
@@ -430,14 +430,14 @@
         "Füge den Bot als Gruppenadministrator mit Löschrechten hinzu.",
         "Lege unten für die Gruppe einen Chat-Eintrag an — das Modul allein zu aktivieren lässt es in dem Chat inaktiv.",
         "Stelle Vorlagen mit Platzhaltern wie {mention} und {group_name} zusammen.",
-        "Medien, Schaltflächen, Abschied und Bereinigung stehen im selben Formular. Wähle „Button hinzufügen“, gib Text und URL ein und speichere für diese Gruppe. Für eine Begrüßung ohne Schaltflächen bleibt die Liste leer.",
+        "Wähle den Typ je Ereignis, etwa ein Quiz zur Begrüßung und einen Sticker zum Abschied. Stelle Tasten und Versand ein und speichere für diese Gruppe.",
         "Halte die Begrüßung kurz, wenn Captcha aktiv ist, damit beide Nachrichten in belebten Chats lesbar bleiben."
       ],
       "troubleshooting": [
         "Beitritte werden sowohl aus Servicenachrichten als auch aus chat_member-Updates erkannt — Begrüßungen erscheinen auch, wenn die Gruppe Beitrittsnachrichten ausblendet.",
         "Abschiedsnachrichten erscheinen auch bei Kicks und Banns, die nie eine Verlassens-Servicenachricht erzeugen.",
-        "Vorlagen werden als HTML gesendet; ungültiges Markup (ein rohes < oder &) fällt auf Klartext zurück und protokolliert eine serverseitige Warnung.",
-        "Medienbegrüßungen (Uploads, URLs, file_ids) fallen auf Text zurück, wenn sie nicht gesendet werden können.",
+        "Nutze Text, HTML, MarkdownV2 oder formatierte Nachrichten. Sticker, Videonotizen und Umfragen haben keine Bildunterschrift. Beim Ersetzen wird das ganze vorige Album entfernt.",
+        "Alben enthalten 2–10 Fotos und Videos, nur Audios oder nur Dokumente. Entferne Tastaturen und prüfe die Senderechte.",
         "Auto-Löschen akzeptiert 15 Sekunden bis zu einer Stunde.",
         "Feuert nicht in Kanälen; Begrüßungen sind nur für Gruppen/Superggruppen."
       ],

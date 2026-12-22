@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.15
+
+### Group Welcome & Goodbye
+
+- Compose separate welcome and goodbye messages for each group. Use formatted text, media library files and albums, voice and video notes, stickers, live photos, paid media, polls and quizzes, locations, venues, contacts, dice, games, widgets and copied or forwarded channel posts.
+- Configure keyboards, delivery options and forum topics separately. The panel checks message and keyboard combinations before saving. Previous templates and attachments continue to work without a database migration.
+- Replace or automatically delete every item in a welcome album. Use /welcome and /goodbye to post the configured messages for a group.
+
 ## 1.0.14
 
 ### Dashboard and notifications

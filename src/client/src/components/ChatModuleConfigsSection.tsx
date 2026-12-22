@@ -1,3 +1,5 @@
+import { GreetingEditor } from '../pages/modules/welcome/GreetingEditor';
+import { saveGreetings } from '../pages/modules/welcome/draft';
 import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { Link as RouterLink } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -506,6 +508,10 @@ function ChatConfigEditor({
     }
   }, [draftKey]);
   const [pendingUploads, setPendingUploads] = useState(0);
+  const uploading = useCallback(
+    (busy: boolean) => setPendingUploads((count) => count + (busy ? 1 : -1)),
+    [],
+  );
   const [savedFlash, setSavedFlash] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -536,7 +542,14 @@ function ChatConfigEditor({
   const welcome = module.key === 'welcome';
   // Keep the greeting, media, buttons and cleanup controls in registry order.
   const switchFields = welcome ? [] : fields.filter((field) => field.type === 'switch');
-  const contentFields = welcome ? fields : fields.filter((field) => field.type !== 'switch');
+  const contentFields = welcome
+    ? fields.filter(
+        (f) =>
+          !['template', 'mediaUrl', 'buttonsJson', 'goodbyeText', 'goodbyeMediaUrl'].includes(
+            f.key,
+          ),
+      )
+    : fields.filter((field) => field.type !== 'switch');
 
   const dirty = draft !== null && !sameConfig(draft, baseline);
 
@@ -554,8 +567,16 @@ function ChatConfigEditor({
    */
   function setField(key: string, value: unknown): void {
     setDraft((prev) => {
-      const next = prev ? { ...prev, [key]: value } : prev;
-      if (next) sessionStorage.setItem(draftKey, JSON.stringify(next));
+      const next = prev
+        ? { ...prev, [key]: typeof value === 'function' ? value(prev[key]) : value }
+        : prev;
+      if (next) {
+        try {
+          sessionStorage.setItem(draftKey, JSON.stringify(next));
+        } catch {
+          sessionStorage.removeItem(draftKey);
+        }
+      }
       return next;
     });
   }
@@ -567,7 +588,27 @@ function ChatConfigEditor({
   function save(): void {
     if (pendingUploads) return;
     setError(null);
-    const payload = { ...draft };
+    let payload = { ...draft };
+    if (welcome) {
+      const result = saveGreetings(payload);
+      if (!result.payload) {
+        const label = fields.find(
+          (f) => f.key === (result.kind === 'welcome' ? 'template' : 'goodbyeText'),
+        )?.label;
+        const issue = result.error;
+        const details =
+          issue === 'privateOnly' || issue === 'empty'
+            ? t('greetingEditor.' + issue)
+            : t('announce.' + issue, {
+                defaultValue: t('support.' + issue, { defaultValue: t('announce.invalid') }),
+              });
+        const message = label + ' · ' + details;
+        setError(message);
+        showError(message);
+        return;
+      }
+      payload = result.payload;
+    }
     delete payload.targetChats;
     if (module.key === 'locks') {
       // Command-only rules are maintained by the server.
@@ -661,25 +702,29 @@ function ChatConfigEditor({
 
         {welcome && <Typography>{t('guide.groupScope', { name: chatLabel })}</Typography>}
         <ConfigSwitchGroup botId={botId} fields={switchFields} values={draft} onChange={setField} />
-        {contentFields.map((field) => (
-          <React.Fragment key={field.key}>
-            <ConfigFieldInput
+        {contentFields.map((field) =>
+          welcome && (field.key === 'welcomeEnabled' || field.key === 'goodbyeEnabled') ? (
+            <GreetingEditor
+              key={field.key}
               botId={botId}
-              field={field}
-              value={draft[field.key]}
-              onChange={(value) => setField(field.key, value)}
-              onUploadBusyChange={(busy) => setPendingUploads((count) => count + (busy ? 1 : -1))}
+              kind={field.key === 'welcomeEnabled' ? 'welcome' : 'goodbye'}
+              fields={fields}
+              config={draft}
+              setField={setField}
+              uploading={uploading}
             />
-            {welcome && field.key === 'template' && (
-              <Button
-                sx={{ alignSelf: 'flex-start' }}
-                onClick={() => setField('template', t('guide.greeting'))}
-              >
-                {t('guide.example')}
-              </Button>
-            )}
-          </React.Fragment>
-        ))}
+          ) : (
+            <React.Fragment key={field.key}>
+              <ConfigFieldInput
+                botId={botId}
+                field={field}
+                value={draft[field.key]}
+                onChange={(value) => setField(field.key, value)}
+                onUploadBusyChange={(busy) => setPendingUploads((count) => count + (busy ? 1 : -1))}
+              />
+            </React.Fragment>
+          ),
+        )}
         {fields.length === 0 && (
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             {t('chatConfigs.noFields')}

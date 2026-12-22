@@ -32,11 +32,13 @@ export function Composer({
   update,
   uploading,
   chatType = 'private',
+  greetingLabel,
 }: {
   botId: string;
   value: Variant;
   update: (patch: Partial<Variant>) => void;
   chatType?: string;
+  greetingLabel?: string;
   uploading: (busy: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -248,7 +250,7 @@ export function Composer({
       {(textAllowed || v.messageText) && (
         <>
           <TextField
-            label={t('broadcast.messageText')}
+            label={greetingLabel ?? t('broadcast.messageText')}
             inputRef={textRef}
             multiline
             minRows={3}
@@ -256,7 +258,7 @@ export function Composer({
             value={v.messageText}
             onChange={(e) => update({ messageText: e.target.value })}
             helperText={
-              t('broadcast.placeholdersHelp') +
+              t(greetingLabel ? 'greetingEditor.variables' : 'broadcast.placeholdersHelp') +
               ' · ' +
               v.messageText.length +
               ' / ' +
@@ -376,7 +378,7 @@ export function Composer({
           )}
         </Box>
       )}
-      <Box component="details">
+      <Box component="details" open={greetingLabel ? true : undefined}>
         <summary>{t('announce.controls')}</summary>
         <Stack spacing={1.6} sx={{ pt: 2 }}>
           <TextField
@@ -405,10 +407,11 @@ export function Composer({
           )}
           {v.keyboard === 'inline' && (
             <VisualButtonBuilder
+              allowWebApp={chatType === 'private'}
               value={v.buttons}
               onChange={(buttons) => update({ buttons })}
               label={t('broadcast.inlineButtons')}
-              helperText={t('broadcast.buttonsExample')}
+              helperText={t(greetingLabel ? 'greetingEditor.buttons' : 'broadcast.buttonsExample')}
             />
           )}
         </Stack>

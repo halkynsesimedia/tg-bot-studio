@@ -372,7 +372,7 @@
   },
   "welcome": {
     "name": "Yeni üyeleri karşıla",
-    "description": "Gruba katılanlara hoş geldin mesajı, ayrılanlara veda mesajı hazırla.",
+    "description": "Katılan ve ayrılan üyeler için mesaj türünü, medyayı, düğmeleri ve gönderim ayarlarını ayrı ayrı seç.",
     "fields": {
       "welcomeEnabled": {
         "label": "Karşılama mesajları açık",
@@ -392,11 +392,11 @@
       },
       "mediaUrl": {
         "label": "Karşılama medyası",
-        "help": "Karşılamayla gönderilen fotoğraf, video veya GIF — dosya yükleyin, URL / file_id girin veya medya kütüphanesinden seçin"
+        "help": "Kütüphaneden dosya seç veya URL ya da Telegram file_id kullan. Yüklenen her dosya için gönderim türünü seç."
       },
       "buttonsJson": {
         "label": "Karşılama butonları",
-        "help": "Karşılama mesajının altındaki satır içi butonlar (URL, callback, Web App, metin kopyala)"
+        "help": "Bağlantı, geri çağırma veya kopyalama düğmesi ekle. Albümlere düğme eklenemez."
       },
       "goodbyeEnabled": {
         "label": "Vedalaşma mesajları açık",
@@ -408,7 +408,7 @@
       },
       "goodbyeMediaUrl": {
         "label": "Vedalaşma medyası",
-        "help": "Vedalaşma mesajıyla gönderilen medya"
+        "help": "Kütüphaneden dosya seç veya URL ya da Telegram file_id kullan. Yüklenen her dosya için gönderim türünü seç."
       },
       "deleteServiceMessages": {
         "label": "Katılım servis mesajlarını sil",
@@ -421,7 +421,7 @@
     },
     "docs": {
       "overview": [
-        "Yeni üyeleri şablonlar, medya ve satır içi butonlarla karşılar.",
+        "Katılan ve ayrılan üyeler için mesaj türünü, medyayı, düğmeleri ve gönderim ayarlarını ayrı ayrı seç.",
         "Önceki karşılamayı silme seçeneği açıksa yeni mesaj eskisinin yerini alır. Veda mesajını ayrıca açabilirsin.",
         "Telegram’ın katılım ve ayrılma bildirimlerini ayrı ayrı silebilirsin.",
         "Gruplardaki her girişte çalışır; Captcha'yı yanına açın — captcha sınaması karşılama mesajından ayrıdır."
@@ -430,14 +430,14 @@
         "Botu Telegram’da gruba ekle ve mesaj yazabildiğinden emin ol.",
         "“Gruplarımı bul”u seç. Karşılama ekranında mesajın gideceği grubu seç.",
         "Karşılamayı aç ve örnek mesajı düzenle. Bot, {first_name} yerine katılan kişinin adını yazar.",
-        "Aynı formda medya, butonlar, veda ve temizlik ayarları bulunur. Bağlantı için “Yanına Buton Ekle” seçeneğine bas, metni ve adresi gir. Butonsuz karşılama için listeyi boş bırak. Bu grup için kaydet.",
+        "Her olay için ayrı mesaj türü seç. Karşılamada test, vedada çıkartma kullanabilirsin. Düğmeleri ve gönderim seçeneklerini düzenleyip gruba kaydet.",
         "Önceki mesajları da temizlemek istiyorsan bota mesaj silme izni ver."
       ],
       "troubleshooting": [
         "Katılımlar hem servis mesajlarından hem chat_member güncellemelerinden algılanır; grup katılım mesajlarını gizlese bile karşılamalar gönderilir.",
         "Veda mesajları, hiçbir ayrılma servis mesajı üretmeyen atma ve yasaklama durumlarında da gönderilir.",
-        "Şablonlar HTML olarak gönderilir; geçersiz biçimlendirme (ham < veya &) düz metne düşer ve sunucu tarafında uyarı olarak loglanır.",
-        "Medya karşılamaları (yüklemeler, URL'ler, file_id'ler) gönderilemediğinde metne döner.",
+        "Düz metin, HTML, MarkdownV2 veya zengin mesaj kullan. Çıkartma, video notu ve anket açıklama almaz. Önceki karşılamayı değiştirme ayarı albümün tamamını siler.",
+        "Albümde 2–10 fotoğraf ve video, yalnızca sesler veya yalnızca belgeler kullan. Klavyeyi kaldır ve botun gönderim izinlerini kontrol et.",
         "Otomatik silme 15 saniye ile bir saat arasını kabul eder.",
         "Kanallarda tetiklenmez; karşılamalar yalnızca grup/süpergrup içindir."
       ],

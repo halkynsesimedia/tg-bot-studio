@@ -2000,5 +2000,16 @@
     "albumHint": "Eine Datei, URL oder Datei-ID wählen. Für Alben bis zu 10 hochgeladene Dateien wählen.",
     "icon": "Hochgeladene PNG- oder WebP-Datei bis 5 MB wählen.",
     "paid": "Foto oder Video wählen."
+  },
+  "greetingEditor": {
+    "replace": "Anhang entfernen",
+    "legacy": "Diese Nachricht enthält eingebettete Medien. Entferne den Anhang für den neuen Editor.",
+    "omitted": "Dieser Typ hat keine Bildunterschrift. Wechsle vor dem Speichern zurück, um den Entwurf wiederzusehen.",
+    "routing": "Thema und Standort",
+    "topic": "Nur für Forengruppen. Leer lassen für das Standardziel.",
+    "buttons": "Links, Rückrufe oder Kopiertasten hinzufügen. Alben unterstützen keine Tasten.",
+    "privateOnly": "Mini-App-Tasten und Effekte erfordern einen privaten Chat.",
+    "empty": "Schreibe eine Nachricht, füge eine Datei hinzu oder wähle einen Nachrichtentyp.",
+    "variables": "{mention} · {first_name} · {last_name} · {fullname} · {username} · {user_id} · {group_name} · {bot_name} · {date} · {time}"
   }
 }

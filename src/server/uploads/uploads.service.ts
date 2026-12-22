@@ -6,6 +6,7 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import type { Prisma, StoredUpload } from '@prisma/client';
+import { greetingKeys, greetings, greetingSchema, greetingIssue } from '../modules/welcome/message';
 import { detectMediaKind } from '../common/utils/media-kinds';
 import { InputFile } from 'grammy';
 import { withDbRetry } from '../database/db-retry';
@@ -99,6 +100,34 @@ export class UploadsService {
     db: Prisma.TransactionClient = this.prisma,
     botId?: string,
   ): Promise<void> {
+    for (const key of greetingKeys) {
+      const spec = greetings[key];
+      const raw = config[spec.message];
+      if (raw == null) continue;
+      const parsed = greetingSchema.safeParse(raw);
+      const text = config[spec.text] ?? '';
+      if (!parsed.success || typeof text !== 'string' || greetingIssue(parsed.data, text))
+        throw new BadRequestException('Invalid ' + key + ' message');
+      for (const file of parsed.data.content.files) {
+        if ('uploadId' in file) {
+          const stored = await this.claimAttachment(file.uploadId, db, botId);
+          if (
+            stored.size > telegramUploadLimit() ||
+            (['photo', 'live_photo'].includes(file.kind) && stored.size > 10_000_000)
+          )
+            throw new BadRequestException('Attachment exceeds the Telegram size limit');
+        } else if ('assetId' in file) {
+          if (
+            !botId ||
+            !(await db.mediaAsset.findFirst({
+              where: { botId, kind: file.kind, id: file.assetId },
+              select: { id: true },
+            }))
+          )
+            throw new BadRequestException('Unavailable library attachment');
+        }
+      }
+    }
     for (const value of [config.mediaUrl, config.goodbyeMediaUrl]) {
       const id = getUploadId(typeof value === 'string' ? value : null);
       if (id) await this.claimAttachment(id, db, botId);

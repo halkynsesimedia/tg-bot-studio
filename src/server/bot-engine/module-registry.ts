@@ -176,6 +176,8 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
     defaultConfig: {
       template: 'Welcome {mention} to {group_name}!',
       welcomeEnabled: true,
+      welcomeMessage: null,
+      goodbyeMessage: null,
       autoDeleteSeconds: 0,
       cleanWelcome: false,
       mediaUrl: '',

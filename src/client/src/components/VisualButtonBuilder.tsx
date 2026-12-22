@@ -263,6 +263,7 @@ const validateCard = (card: TelegramButtonCard): FieldIssue | null => {
 };
 
 interface VisualButtonBuilderProps {
+  allowWebApp?: boolean;
   value: string;
   onChange: (jsonValue: string) => void;
   label?: string;
@@ -276,6 +277,7 @@ interface VisualButtonBuilderProps {
  * properties across visual <-> JSON round-trips.
  */
 export default function VisualButtonBuilder({
+  allowWebApp = true,
   value,
   onChange,
   label,
@@ -559,7 +561,10 @@ export default function VisualButtonBuilder({
                       onChange={(_, v) => v && patchCard(idx, { type: v as TelegramButtonType })}
                       sx={{ flexWrap: 'wrap' }}
                     >
-                      {TYPE_OPTIONS.map((option) => (
+                      {TYPE_OPTIONS.filter(
+                        (option) =>
+                          allowWebApp || option.value !== 'webapp' || btn.type === 'webapp',
+                      ).map((option) => (
                         <ToggleButton
                           key={option.value}
                           value={option.value}

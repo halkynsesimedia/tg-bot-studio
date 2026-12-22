@@ -830,7 +830,7 @@ export class BotsService {
             if (!findModule(moduleKey)) continue;
             const config = row.config;
             if (moduleKey === 'welcome' && config && typeof config === 'object') {
-              await this.uploads.claimConfigUploads(config as Record<string, unknown>, tx);
+              await this.uploads.claimConfigUploads(config as Record<string, unknown>, tx, botId);
             }
             const configJson = config ? JSON.stringify(config) : null;
             await tx.botModule.upsert({
@@ -963,6 +963,7 @@ export class BotsService {
               await this.uploads.claimConfigUploads(
                 safeJsonObjectParse(configJson, {}, 'config-import'),
                 tx,
+                botId,
               );
             await tx.chatModuleSetting.upsert({
               where: {

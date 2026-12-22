@@ -1,3 +1,7 @@
+import { PrismaService } from '../../database/prisma.service';
+import { deliverContent, markupFor } from '../broadcast/dispatch';
+import { resolveFile } from '../connections/telegram-send';
+import { greetings, greetingSchema, greetingIssue, type Greeting } from './message';
 import { Injectable, Logger } from '@nestjs/common';
 import { InlineKeyboard, InputFile, type Api, type Bot, type Context } from 'grammy';
 import { BotModuleHandler, type ModuleRuntimeContext } from '../../bot-engine/bot-module-handler';
@@ -66,8 +70,8 @@ export class WelcomeRuntime extends BotModuleHandler {
   /** Registry key of the module. */
   readonly moduleKey = 'welcome';
 
-  /** Last greeting message id per (bot, chat) for cleanwelcome. */
-  private readonly lastGreeting = new Map<string, number>();
+  /** IDs of all messages in the last welcome, including albums. */
+  private readonly lastGreeting = new Map<string, number[]>();
 
   /** Recently handled (bot, chat, kind, user) events for dedup. */
   private readonly handledEvents = new Map<string, number>();
@@ -82,6 +86,7 @@ export class WelcomeRuntime extends BotModuleHandler {
     private readonly chatSettings: ChatSettingsService,
     registry: ModuleHandlerRegistry,
     private readonly uploads: UploadsService,
+    private readonly db?: PrismaService,
   ) {
     super();
     registry.register(this);
@@ -140,6 +145,7 @@ export class WelcomeRuntime extends BotModuleHandler {
         if (config.goodbyeEnabled === true && member && !member.is_bot) {
           if (this.claimEvent(botId, chatId, 'leave', member.id)) {
             await this.farewellMember(
+              botId,
               update.api,
               chatId,
               member,
@@ -197,6 +203,7 @@ export class WelcomeRuntime extends BotModuleHandler {
           if (config.goodbyeEnabled !== true) return;
           if (!this.claimEvent(botId, chatId, 'leave', user.id)) return;
           await this.farewellMember(
+            botId,
             update.api,
             chatId,
             user,
@@ -271,63 +278,122 @@ export class WelcomeRuntime extends BotModuleHandler {
     chatTitle: string | undefined,
     config: Record<string, unknown>,
   ): Promise<void> {
-    const template = String(config.template ?? 'Welcome {mention} to {group_name}!');
-    const text = renderTemplate(
-      template,
-      this.templateParams(member, chatTitle, bot.botInfo?.first_name ?? ''),
+    const ids = await this.deliver(
+      'welcome',
+      api,
+      botId,
+      chatId,
+      member,
+      chatTitle,
+      bot.botInfo?.first_name ?? '',
+      config,
     );
-
-    // Cleanwelcome: drop the previous greeting so only one stays visible.
-    if (config.cleanWelcome === true) {
-      const previous = this.lastGreeting.get(`${botId}:${chatId}`);
-      if (previous) {
-        await api.deleteMessage(chatId, previous).catch(() => undefined);
-      }
-    }
-
-    const sent = await this.sendGreeting(api, chatId, text, config);
-    if (sent) {
-      this.lastGreeting.set(`${botId}:${chatId}`, sent.message_id);
-      const autoDelete = Number(config.autoDeleteSeconds ?? 0);
-      if (autoDelete >= 15 && autoDelete <= 3_600) {
-        setTimeout(() => {
-          void bot.api.deleteMessage(chatId, sent.message_id).catch(() => undefined);
-        }, autoDelete * 1000);
-      }
+    if (!ids.length) return;
+    const key = botId + ':' + chatId;
+    const previous = this.lastGreeting.get(key);
+    this.lastGreeting.set(key, ids);
+    if (config.cleanWelcome === true && previous) await this.removeMessages(api, chatId, previous);
+    const seconds = Number(config.autoDeleteSeconds ?? 0);
+    if (seconds >= 15 && seconds <= 3600) {
+      const timer = setTimeout(() => {
+        if (this.lastGreeting.get(key) === ids) this.lastGreeting.delete(key);
+        void this.removeMessages(bot.api, chatId, ids);
+      }, seconds * 1000);
+      timer.unref?.();
     }
   }
 
-  /**
-   * Renders and sends one member's goodbye message.
-   *
-   * @param {Api} api - Telegram API adapter.
-   * @param {number} chatId - Target chat id.
-   * @param {MemberLike} member - Departing member.
-   * @param {string | undefined} chatTitle - Group title.
-   * @param {string} botName - Bot display name.
-   * @param {Record<string, unknown>} config - Effective module config.
-   * @returns {Promise<void>} Resolves once the goodbye attempt finished.
-   */
+  private async removeMessages(api: Api, chatId: number, ids: number[]) {
+    for (const id of ids) await api.deleteMessage(chatId, id).catch(() => undefined);
+  }
+
   private async farewellMember(
+    botId: string,
     api: Api,
     chatId: number,
     member: MemberLike,
     chatTitle: string | undefined,
     botName: string,
     config: Record<string, unknown>,
-  ): Promise<void> {
-    const template = String(config.goodbyeText ?? 'Nice knowing you, {first_name}!');
-    const text = renderTemplate(template, this.templateParams(member, chatTitle, botName));
-    await this.sendGreeting(api, chatId, text, {
-      ...config,
-      mediaUrl: config.goodbyeMediaUrl,
-    });
+  ) {
+    await this.deliver('goodbye', api, botId, chatId, member, chatTitle, botName, config);
+  }
+
+  private async deliver(
+    kind: Greeting,
+    api: Api,
+    botId: string,
+    chatId: number,
+    member: MemberLike,
+    chatTitle: string | undefined,
+    botName: string,
+    config: Record<string, unknown>,
+  ): Promise<number[]> {
+    const spec = greetings[kind];
+    const template = String(
+      config[spec.text] ??
+        (kind === 'welcome'
+          ? 'Welcome {mention} to {group_name}!'
+          : 'Nice knowing you, {first_name}!'),
+    );
+    const raw = config[spec.message];
+    if (raw == null) {
+      // Preserve legacy data URLs, implicit media types and file_id retries.
+      const text = renderTemplate(template, this.templateParams(member, chatTitle, botName));
+      const sent = await this.sendGreeting(api, chatId, text, {
+        ...config,
+        mediaUrl: config[spec.media],
+      });
+      return sent ? [sent.message_id] : [];
+    }
+    try {
+      const message = greetingSchema.parse(raw);
+      const { content, buttons, thread, live } = message;
+      const text = renderTemplate(
+        template,
+        this.templateParams(member, chatTitle, botName, content.format),
+      );
+      const plain = (v: string) =>
+        renderTemplate(v, this.templateParams(member, chatTitle, botName, 'plain'));
+      const extra = content.extra;
+      if (extra?.kind === 'poll') {
+        extra.question = plain(extra.question);
+        extra.options = extra.options.map(plain);
+        if (extra.explanation) extra.explanation = plain(extra.explanation);
+      }
+      if (extra?.kind === 'venue') {
+        extra.title = plain(extra.title);
+        extra.address = plain(extra.address);
+      }
+      if (extra?.kind === 'contact') {
+        extra.name = plain(extra.name);
+        if (extra.lastName) extra.lastName = plain(extra.lastName);
+      }
+      if (greetingIssue(message, text)) throw Error('Invalid rendered greeting');
+      const files = await Promise.all(
+        content.files.map((f) => resolveFile(this.uploads, botId, f, this.db)),
+      );
+      const markup = await markupFor(content, buttons);
+      const route = { message_thread_id: thread, live_period: live };
+      const result = await deliverContent(api, chatId, text, content, files, markup, route);
+      return (Array.isArray(result) ? result : [result]).map((m) => m.message_id);
+    } catch (err) {
+      // Do not repeat a delivery after an ambiguous network error.
+      this.logger.warn(
+        'Could not send ' +
+          kind +
+          ' in chat ' +
+          chatId +
+          ' (' +
+          (err instanceof Error ? err.name : 'error') +
+          ')',
+      );
+      return [];
+    }
   }
 
   /**
-   * Builds escaped template parameters for a member. Every user-controlled
-   * value is HTML-escaped: the rendered text is sent with parse_mode=HTML and
-   * a hostile display name must not inject markup into group messages.
+   * Escape member and group names according to the configured parse mode.
    *
    * @param {MemberLike} member - Telegram member (first_name/last_name/username/id).
    * @param {string | undefined} chatTitle - Group title.
@@ -338,18 +404,28 @@ export class WelcomeRuntime extends BotModuleHandler {
     member: MemberLike,
     chatTitle: string | undefined,
     botName: string,
+    format = 'HTML',
   ): Record<string, string | number> {
+    const html = format.endsWith('HTML');
+    const encode = (s: string) =>
+      html
+        ? escapeHtml(s)
+        : format === 'plain'
+          ? s
+          : s.replace(/[\\_*[\]()~\x60>#+\-=|{}.!]/g, '\\$&');
     return {
-      first_name: escapeHtml(member.first_name ?? ''),
-      last_name: escapeHtml(member.last_name ?? ''),
-      fullname: escapeHtml([member.first_name, member.last_name].filter(Boolean).join(' ')),
-      username: escapeHtml(member.username ?? ''),
+      first_name: encode(member.first_name ?? ''),
+      last_name: encode(member.last_name ?? ''),
+      fullname: encode([member.first_name, member.last_name].filter(Boolean).join(' ')),
+      username: encode(member.username ?? ''),
       user_id: member.id,
       mention: member.username
-        ? escapeHtml(`@${member.username}`)
-        : `<a href="tg://user?id=${member.id}">${escapeHtml(member.first_name ?? String(member.id))}</a>`,
-      group_name: escapeHtml(chatTitle ?? 'the group'),
-      bot_name: escapeHtml(botName),
+        ? encode(`@${member.username}`)
+        : !html
+          ? encode(member.first_name || String(member.id))
+          : `<a href="tg://user?id=${member.id}">${encode(member.first_name ?? String(member.id))}</a>`,
+      group_name: encode(chatTitle ?? 'the group'),
+      bot_name: encode(botName),
       date: new Date().toISOString().slice(0, 10),
       time: new Date().toISOString().slice(11, 16),
     };
@@ -648,6 +724,13 @@ export class WelcomeRuntime extends BotModuleHandler {
     const text = String(typeof c.match === 'string' ? c.match : '').trim();
     const override = (await this.chatSettings.getOverride(botId, chatId, this.moduleKey)) ?? {};
     const enabledField = field === 'template' ? 'welcomeEnabled' : 'goodbyeEnabled';
+    const spec = field === 'template' ? greetings.welcome : greetings.goodbye;
+    const effective = await this.chatSettings.getEffectiveConfig(botId, chatId, this.moduleKey);
+    const old = greetingSchema.safeParse(effective[spec.message]);
+    if (old.success && greetingIssue(old.data, text)) {
+      override[spec.message] = null;
+      override[spec.media] = '';
+    }
     await this.chatSettings.setOverride(botId, chatId, this.moduleKey, {
       ...override,
       [field]: text || undefined,
@@ -668,6 +751,8 @@ export class WelcomeRuntime extends BotModuleHandler {
     const chatId = await this.guard(c, botId);
     if (chatId === null) return;
     const override = (await this.chatSettings.getOverride(botId, chatId, this.moduleKey)) ?? {};
+    const spec = field === 'template' ? greetings.welcome : greetings.goodbye;
+    delete override[spec.message];
     delete override[resetField];
     if (Object.keys(override).length === 0) {
       await this.chatSettings.clearOverride(botId, chatId, this.moduleKey);
@@ -709,6 +794,16 @@ export class WelcomeRuntime extends BotModuleHandler {
       await c.reply(text || '—').catch(() => undefined);
       return;
     }
-    await this.sendGreeting(c.api, c.chat!.id, text || '—', {});
+    if (c.from && c.chat && 'title' in c.chat)
+      await this.deliver(
+        field === 'template' ? 'welcome' : 'goodbye',
+        c.api,
+        botId,
+        chatId,
+        c.from,
+        c.chat.title,
+        c.me.first_name,
+        config,
+      );
   }
 }

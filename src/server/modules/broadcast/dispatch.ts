@@ -61,6 +61,12 @@ export async function markupFor(
   return { inline_keyboard: rows } as InlineKeyboardMarkup;
 }
 
+type DeliveryRoute = {
+  message_thread_id?: number;
+  direct_messages_topic_id?: number;
+  reply_parameters?: import('grammy/types').ReplyParameters;
+  live_period?: number;
+};
 export async function dispatch(
   bot: Bot,
   user: AudienceUser,
@@ -68,16 +74,29 @@ export async function dispatch(
   c: Content,
   files: MediaInput[],
   reply_markup: Awaited<ReturnType<typeof markupFor>>,
-  route: {
-    message_thread_id?: number;
-    direct_messages_topic_id?: number;
-    reply_parameters?: import('grammy/types').ReplyParameters;
-    live_period?: number;
-  } = {},
+  route: DeliveryRoute = {},
 ) {
-  const api = bot.api,
-    id = user.telegram_id;
-  const text = personalize(template, user, c.format);
+  return deliverContent(
+    bot.api,
+    user.telegram_id,
+    personalize(template, user, c.format),
+    c,
+    files,
+    reply_markup,
+    route,
+  );
+}
+
+// Receives rendered text. A greeting targets the group but mentions the member.
+export async function deliverContent(
+  api: Bot['api'],
+  id: number,
+  text: string,
+  c: Content,
+  files: MediaInput[],
+  reply_markup: Awaited<ReturnType<typeof markupFor>>,
+  route: DeliveryRoute = {},
+) {
   const parse_mode = c.format === 'HTML' || c.format === 'MarkdownV2' ? c.format : undefined;
   const common = {
     ...route,

@@ -2000,5 +2000,16 @@
     "albumHint": "Choose one file, URL or file ID. For albums choose up to 10 uploaded files.",
     "icon": "Choose an uploaded PNG or WebP up to 5 MB.",
     "paid": "Choose a photo or video."
+  },
+  "greetingEditor": {
+    "replace": "Remove attachment",
+    "legacy": "This message has embedded media. Remove the attachment to use the new editor.",
+    "omitted": "This type has no caption. Switch back before saving to restore the draft text.",
+    "routing": "Topic and location settings",
+    "topic": "For forum groups only. Leave blank for the default destination.",
+    "buttons": "Add links, callbacks or copy buttons. Albums cannot include buttons.",
+    "privateOnly": "Mini App buttons and message effects require a private chat.",
+    "empty": "Write a message, attach a file or select a message type.",
+    "variables": "{mention} · {first_name} · {last_name} · {fullname} · {username} · {user_id} · {group_name} · {bot_name} · {date} · {time}"
   }
 }

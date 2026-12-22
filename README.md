@@ -121,6 +121,7 @@ Before upgrading an existing installation, read the [recovery and migration guid
 ## Automation & Content Features
 
 - **Visual flow builder**: multi-step conversation trees (message, input, condition, delay, tag nodes) triggered by commands, keywords, or `/start`, with persistent per-user sessions, inline-button navigation, and sandbox testing through the real middleware chain.
+- **[Group Welcome & Goodbye](https://sametcn99.github.io/tg-bot-studio/#screen/welcome)** lets each group choose separate messages for arrivals and departures. Send formatted text, files, albums, quizzes, locations and other Telegram messages with independent keyboards and topic routing. Cleanup covers the whole welcome album.
 - **[Notifications](https://sametcn99.github.io/tg-bot-studio/#screen/notifications)** collects pending chat approvals, join requests, support messages, sign-ins, delivery results, moderation alerts, bot health, backup failures, Studio updates, Mini App and payment events across bots. The sidebar bell turns amber for unread activity. Opening the list clears this session’s count. Select an event to open the relevant page and take action.
 - **Telegram tools** let you compose, schedule and manage messages from active chats, subscriber records and support threads. Review the destination before changing members, permissions, topics or invite links. Recent previews are held in memory for the running bot.
 - **Subscriber announcements** support direct uploads, albums, GIFs, voice and video messages, polls, quizzes, keyboards and Stars-locked photos or videos. Review fixes the audience. Choose a local send time or leave it blank for immediate dispatch.
@@ -579,7 +580,7 @@ Subscriber profiles, tags, notes, and CSV/JSON export.
 
 #### Group Welcome & Goodbye
 
-Media greetings with buttons, goodbyes, clean-welcome, and service cleanup.
+Choose separate message types, media, buttons and delivery options for joins and departures.
 
 ![Group Welcome & Goodbye](website/public/screens/welcome.webp)
 

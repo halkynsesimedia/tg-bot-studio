@@ -540,9 +540,21 @@ try {
   await page.getByText(welcomeFields.goodbyeEnabled.label, { exact: true }).waitFor();
   await page.getByText(welcomeFields.deleteLeaveMessages.label, { exact: true }).waitFor();
   assert.equal(await page.getByText(tr.guide.moreSettings, { exact: true }).count(), 0);
-  await page.getByRole('button', { name: tr.buttons.addButton, exact: true }).click();
-  const buttonText = page.getByRole('textbox', { name: tr.buttons.text, exact: true });
-  const buttonUrl = page.getByRole('textbox', { name: tr.buttons.url, exact: true });
+  const welcomeEditor = page.getByRole('region', {
+    name: welcomeFields.template.label,
+    exact: true,
+  });
+  const farewellEditor = page.getByRole('region', {
+    name: welcomeFields.goodbyeText.label,
+    exact: true,
+  });
+  await welcomeEditor.getByRole('button', { name: tr.buttons.addButton, exact: true }).click();
+  const buttonText = welcomeEditor.getByRole('textbox', { name: tr.buttons.text, exact: true });
+  const buttonUrl = welcomeEditor.getByRole('textbox', { name: tr.buttons.url, exact: true });
+  await farewellEditor.getByRole('combobox', { name: tr.support.sendAs, exact: true }).click();
+  await page.getByRole('option', { name: tr.support.kind.dice, exact: true }).click();
+  await farewellEditor.getByRole('combobox', { name: tr.support.emoji, exact: true }).click();
+  await page.getByRole('option', { name: '🎯', exact: true }).click();
   await buttonText.fill('Workshop');
   await buttonUrl.fill('https://example.org/workshop');
   const welcomeSave = page.waitForResponse(
@@ -555,6 +567,11 @@ try {
   await page.reload();
   assert.equal(await buttonText.inputValue(), 'Workshop');
   assert.equal(await buttonUrl.inputValue(), 'https://example.org/workshop');
+  await farewellEditor.getByText('🎯', { exact: true }).first().waitFor();
+  assert.equal(
+    await farewellEditor.getByRole('textbox', { name: tr.buttons.text, exact: true }).count(),
+    0,
+  );
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
   phase = 'mobile night mode';
   await page.goto(origin + '/bots/smoke/m/night-mode');

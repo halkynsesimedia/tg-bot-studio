@@ -41,17 +41,20 @@ export const communityGuides = {
       'Connect a group or supergroup and let the bot receive membership updates. Give it permission to delete messages if you enable cleanup.',
     setup: [
       'Enable the module for the bot, then add a group entry and turn on the greeting for that chat. The bot switch only changes activation. Save the group form separately to apply edits.',
-      'Write the greeting using {mention} or {group_name}. Media, buttons, goodbyes and cleanup appear in the same group form. To add a link, choose Add button, enter the label and URL and save for this group. Leave the button list empty for a greeting without a keyboard.',
-      'Decide whether to replace previous welcomes or delete greetings after a delay. Test an actual join and leave in a test group.',
+      'Configure Welcome and Goodbye separately. Choose text, a file or album, a poll or quiz, location, venue, contact, dice, game, widget, or a copied or forwarded channel post. Use the media library to pick files or upload new ones.',
+      'Use {mention}, {first_name}, {group_name} and {bot_name} in text or captions. Select plain text, HTML or MarkdownV2, or use rich formatting on a standalone text message. Check the topic ID if you want to route messages to a forum topic.',
+      'Choose a keyboard where supported. Albums, games and forwards cannot carry the composer keyboard. Effects and Web App buttons are private-chat features. Save the group and try a join and a departure in a test group.',
     ],
     operation: [
-      'Greeting messages are formatted as HTML. If media fails or markup is invalid, the bot can fall back to text. Join and leave updates allow greetings even when Telegram hides service messages.',
-      'Select join and leave service-message removal separately. Welcome and Captcha can run together and emit separate messages.',
+      'Photo and video albums can mix. Audio or document albums must use one type. Stickers, round videos, polls and forwards omit the text field. Check the Stars price before enabling paid media. A live location needs a period of 60 to 86400 seconds.',
+      'The bot detects both service messages and membership updates. Replace previous welcomes or delete them after 15 to 3600 seconds. Both options cover every item in a welcome album. Join and leave service messages have separate cleanup switches.',
+      'Admins with permission to change group info can send /welcome or /goodbye to post the configured message, append on or off to switch it, or append noformat to inspect its text. /setwelcome and /setgoodbye replace the text and clear incompatible content. /resetwelcome and /resetgoodbye restore the inherited template.',
+      'Existing greetings still work. If an old embedded file is shown, replace it through the media library to edit that message. Changing one greeting preserves the other.',
     ],
-    example:
-      'Greet new members by name, add a Rules button and remove the old greeting when a new member joins.',
+    example: 'Welcome a member with a quiz about group rules, then send a sticker when they leave.',
     troubleshooting: [
       'Check that the target is a connected group with its own active override. A channel cannot receive group welcome events.',
+      'Check bot permissions, file availability and type, formatting, topic ID and access to the source post. Games and widgets need valid resources for the sending bot. Test paid content only where intended.',
       'If cleanup fails, confirm the bot has deletion rights and that the chosen deletion delay is within the supported range.',
     ],
     related: ['connections', 'rules', 'captcha', 'media-library'],
