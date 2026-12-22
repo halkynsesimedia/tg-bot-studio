@@ -1,4 +1,8 @@
-import ConfirmDialog from '../../components/ConfirmDialog';
+import { TelegramTools } from '../telegram/TelegramTools';
+import { useSearchParams } from 'react-router-dom';
+import ModuleGuide from '../../components/ModuleGuide';
+import { useStudioForm, useFormField, z } from '../../hooks/useStudioForm';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -29,15 +33,18 @@ import EditIcon from '@mui/icons-material/Edit';
 import SearchIcon from '@mui/icons-material/Search';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useTranslation } from 'react-i18next';
-import { apiDownload, apiFetch } from '../../services/api';
-import { useApi } from '../../hooks/useApi';
+import { download, command } from '../../services/query';
+import { useResource } from '../../services/query';
 import { parseUsersPage } from '../../utils/usersPage';
-import PageHeader from '../../components/PageHeader';
-import { LoadingState } from '../../components/Feedback';
+import PageHeader from '../../components/ui/PageHeader';
+import { LoadingState } from '../../components/ui/Feedback';
 import { useSnackbar } from '../../context/SnackbarContext';
 import { formatDateTime } from '../../utils/format';
 import type { ModuleEntry } from '../../registry/modules';
 import { localizedErrorMessage } from '../../utils/errors';
+
+const searchInputSchema = z.object({ searchInput: z.string(), tag: z.string() });
+const editingSchema = z.object({ editing: z.record(z.string(), z.unknown()).nullable() });
 
 /**
  * CRM subscriber profile.
@@ -83,23 +90,55 @@ export default function UsersCrmPage({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const [searchInput, setSearchInput] = useState('');
+  const searchInputFormState = useStudioForm(
+    () => ({ searchInput: '', tag: '' }),
+    searchInputSchema,
+  );
+  const [searchInput, setSearchInput] = useFormField(searchInputFormState, 'searchInput');
   const [search, setSearch] = useState('');
-  const [tag, setTag] = useState('');
-  const [editing, setEditing] = useState<CrmUser | null>(null);
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(25);
-  const [orderBy, setOrderBy] = useState<'name' | 'points' | 'last_seen_at'>('last_seen_at');
-  const [order, setOrder] = useState<'asc' | 'desc'>('desc');
-
+  const [tag, setTag] = useFormField(searchInputFormState, 'tag');
+  const editingFormState = useStudioForm(
+    () => ({ editing: null as CrmUser | null }),
+    editingSchema,
+  );
+  const [editing, setEditing] = useFormField(editingFormState, 'editing');
+  const [params, updateParams] = useSearchParams();
+  const page = Math.max(
+    0,
+    z.coerce.number().int().min(1).max(1000000).catch(1).parse(params.get('page')) - 1,
+  );
+  const rowsPerPage = [10, 25, 50, 100].includes(Number(params.get('size')))
+    ? Number(params.get('size'))
+    : 25;
+  const orderBy = z
+    .enum(['name', 'points', 'last_seen_at'])
+    .catch('last_seen_at')
+    .parse(params.get('sort'));
+  const order = params.get('direction') === 'asc' ? 'asc' : 'desc';
+  const updateTable = React.useCallback(
+    (fields: Record<string, string>) => {
+      updateParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('page');
+          for (const [k, v] of Object.entries(fields)) next.set(k, v);
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [updateParams],
+  );
+  const setPage = (index: number) => updateTable(index ? { page: String(index + 1) } : {});
   // Debounced search: keystrokes land in the query only after a short pause.
   useEffect(() => {
+    if (search === searchInput.trim()) return;
     const timer = setTimeout(() => {
       setSearch(searchInput.trim());
-      setPage(0);
+      updateTable({});
     }, 350);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, search, updateTable]);
 
   const queryParams = new URLSearchParams({
     page: String(page + 1),
@@ -116,24 +155,21 @@ export default function UsersCrmPage({
     error: loadError,
     loading,
     reload,
-  } = useApi<unknown>(`/api/bots/${botId}/users?${query}`, [
-    botId,
-    search,
-    tag,
-    page,
-    rowsPerPage,
-    orderBy,
-    order,
-  ]);
+  } = useResource<unknown>(`/api/bots/${botId}/users?${query}`);
 
   // Distinct tag inventory for the filter dropdown (single page, tiny).
-  const { data: tagsData } = useApi<string[]>(`/api/bots/${botId}/users/tags/distinct`, [botId]);
+  const { data: tagsData } = useResource<string[]>(`/api/bots/${botId}/users/tags/distinct`);
   const availableTags = useMemo(() => tagsData ?? [], [tagsData]);
 
   const usersPage = useMemo(
     () => parseUsersPage<CrmUser>(data, page + 1, rowsPerPage),
     [data, page, rowsPerPage],
   );
+  useEffect(() => {
+    if (data && page > 0 && page * rowsPerPage >= usersPage.total) {
+      updateTable({ page: String(Math.max(1, Math.ceil(usersPage.total / rowsPerPage))) });
+    }
+  }, [data, page, rowsPerPage, usersPage.total, updateTable]);
   const users = usersPage.items;
   const [error, setError] = useState<string | null>(null);
 
@@ -143,7 +179,7 @@ export default function UsersCrmPage({
    */
   function saveEditing(): void {
     if (!editing) return;
-    apiFetch(`/api/bots/${botId}/users/${editing.telegram_id}`, {
+    command(`/api/bots/${botId}/users/${editing.telegram_id}`, {
       method: 'PATCH',
       body: JSON.stringify({ tags: editing.tags, notes: editing.notes }),
     })
@@ -174,7 +210,7 @@ export default function UsersCrmPage({
       <PageHeader
         title={module.name}
         subtitle={module.description}
-        guide={module}
+        guide={module && <ModuleGuide entry={module} key={module.key} />}
         actions={
           !loadError &&
           !loading && (
@@ -184,7 +220,7 @@ export default function UsersCrmPage({
                 disabled={loading || searchInput.trim() !== search || !usersPage.total}
                 startIcon={<DownloadIcon />}
                 onClick={() =>
-                  void apiDownload(
+                  void download(
                     `/api/bots/${botId}/users/export/csv?${queryParams}`,
                     'audience.csv',
                   ).catch((err) => setError(localizedErrorMessage(err)))
@@ -197,7 +233,7 @@ export default function UsersCrmPage({
                 disabled={loading || searchInput.trim() !== search || !usersPage.total}
                 startIcon={<DownloadIcon />}
                 onClick={() =>
-                  void apiDownload(
+                  void download(
                     `/api/bots/${botId}/users/export/json?${queryParams}`,
                     'audience.json',
                   ).catch((err) => setError(localizedErrorMessage(err)))
@@ -286,9 +322,7 @@ export default function UsersCrmPage({
                         direction={orderBy === 'name' ? order : 'asc'}
                         onClick={() => {
                           const isAsc = orderBy === 'name' && order === 'asc';
-                          setOrder(isAsc ? 'desc' : 'asc');
-                          setPage(0);
-                          setOrderBy('name');
+                          updateTable({ sort: 'name', direction: isAsc ? 'desc' : 'asc' });
                         }}
                       >
                         {t('crm.user')}
@@ -301,9 +335,7 @@ export default function UsersCrmPage({
                         direction={orderBy === 'points' ? order : 'asc'}
                         onClick={() => {
                           const isAsc = orderBy === 'points' && order === 'asc';
-                          setOrder(isAsc ? 'desc' : 'asc');
-                          setPage(0);
-                          setOrderBy('points');
+                          updateTable({ sort: 'points', direction: isAsc ? 'desc' : 'asc' });
                         }}
                       >
                         {t('crm.points')}
@@ -316,9 +348,7 @@ export default function UsersCrmPage({
                         direction={orderBy === 'last_seen_at' ? order : 'asc'}
                         onClick={() => {
                           const isAsc = orderBy === 'last_seen_at' && order === 'asc';
-                          setOrder(isAsc ? 'desc' : 'asc');
-                          setPage(0);
-                          setOrderBy('last_seen_at');
+                          updateTable({ sort: 'last_seen_at', direction: isAsc ? 'desc' : 'asc' });
                         }}
                       >
                         {t('crm.lastSeen')}
@@ -372,6 +402,13 @@ export default function UsersCrmPage({
                       </TableCell>
                       <TableCell>{formatDateTime(user.last_seen_at)}</TableCell>
                       <TableCell align="right" sx={{ display: { xs: 'none', sm: 'table-cell' } }}>
+                        <TelegramTools
+                          compact
+                          botId={botId}
+                          target={String(user.telegram_id)}
+                          title={user.first_name || user.username || String(user.telegram_id)}
+                          type="private"
+                        />
                         <IconButton
                           aria-label={t('ux.editPerson', {
                             name: user.first_name || user.username || user.telegram_id,
@@ -414,8 +451,7 @@ export default function UsersCrmPage({
               onPageChange={(_event, value: number) => setPage(value)}
               rowsPerPage={rowsPerPage}
               onRowsPerPageChange={(event) => {
-                setRowsPerPage(Number(event.target.value));
-                setPage(0);
+                updateTable({ size: event.target.value });
               }}
               rowsPerPageOptions={[10, 25, 50, 100]}
             />
@@ -476,6 +512,14 @@ export default function UsersCrmPage({
           </Stack>
         </DialogContent>
         <DialogActions>
+          {editing && (
+            <TelegramTools
+              botId={botId}
+              target={String(editing.telegram_id)}
+              title={editing.first_name || editing.username || String(editing.telegram_id)}
+              type="private"
+            />
+          )}
           <Button onClick={closeUser}>{t('actions.cancel')}</Button>
           <Button variant="contained" onClick={saveEditing}>
             {t('actions.save')}

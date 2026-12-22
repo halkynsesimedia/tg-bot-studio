@@ -26,7 +26,7 @@ const demo = {
 function api(url: string) {
   if (url === '/api/auth/me') return new Response(null, { status: 401 });
   const data: Record<string, unknown> = {
-    '/api/auth/login': { authenticated: true },
+    '/api/auth/login': { token: 'benchmark-fixture' },
     '/api/auth/security-status': { isDefaultJwtSecret: false, isDefaultMasterKey: false },
     '/api/bots': [demo],
     '/api/bots/bench/settings': { timezone: 'UTC' },
@@ -85,7 +85,15 @@ const browser = await chromium.launch({
 });
 const servers = dirs.map(fixture);
 const results = dirs.map(
-  () => [] as { login: number; bot: number; loginJs: number; totalJs: number }[],
+  () =>
+    [] as {
+      login: number;
+      bot: number;
+      loginJs: number;
+      totalJs: number;
+      requests: number;
+      calls: number;
+    }[],
 );
 try {
   for (let round = 0; round < rounds; round++) {
@@ -97,6 +105,12 @@ try {
       });
       const page = await context.newPage();
       const errors: string[] = [];
+      let requests = 0,
+        calls = 0;
+      page.on('request', (request) => {
+        requests++;
+        if (new URL(request.url()).pathname.startsWith('/api/')) calls++;
+      });
       page.on('pageerror', (e) => errors.push(e.message));
       try {
         const cdp = await context.newCDPSession(page);
@@ -143,6 +157,8 @@ try {
           bot: bot.time - submitted,
           loginJs: login.bytes,
           totalJs: bot.bytes,
+          requests,
+          calls,
         });
       } catch (error) {
         console.error(
@@ -173,6 +189,8 @@ try {
           total: stats(results[i].map((r) => r.bot + r.login)),
           loginJs: results[i][0].loginJs,
           totalJs: results[i][0].totalJs,
+          requests: stats(results[i].map((r) => r.requests)),
+          apiRequests: stats(results[i].map((r) => r.calls)),
         })),
       },
       null,

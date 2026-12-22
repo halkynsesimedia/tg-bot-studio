@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { MediaAssetModel } from './media-asset.model';
 import { MEDIA_KINDS } from './media-asset.constants';
@@ -6,7 +7,7 @@ import { BotModel } from '../../bots/bot.model';
 import { LiveEventsService } from '../../common/live/live-events.service';
 
 /**
- * Shared media library service: per-bot reusable URL / file_id assets for
+ * Shared media library service: per-bot uploads and reusable URL / file_id assets for
  * every media-capable composer in the studio (welcome, broadcast, drip,
  * autoresponder, scheduled posts).
  */
@@ -54,6 +55,8 @@ export class MediaLibraryService {
     if (source === 'url' && !/^https?:\/\//i.test(value)) {
       throw new BadRequestException('url assets must start with http(s)://');
     }
+    if (source === 'file_id' && !/^[\w-]+$/.test(value))
+      throw new BadRequestException('Invalid Telegram file ID');
     const kind = String(body.kind ?? 'photo');
     if (!(MEDIA_KINDS as readonly string[]).includes(kind)) {
       throw new BadRequestException(`kind must be one of: ${MEDIA_KINDS.join(', ')}`);
@@ -73,6 +76,33 @@ export class MediaLibraryService {
     return toMediaAssetRow(created);
   }
 
+  async modify(botId: string, body: unknown) {
+    const parsed = z
+      .object({
+        ids: z.array(z.string().min(1).max(128)).min(1).max(500),
+        patch: z
+          .object({
+            name: z.string().trim().min(1).max(255).optional(),
+            favorite: z.boolean().optional(),
+            folder: z.string().trim().max(80).nullable().optional(),
+            tags: z.string().trim().max(300).nullable().optional(),
+          })
+          .strict()
+          .nullable(),
+      })
+      .strict()
+      .safeParse(body);
+    if (!parsed.success) throw new BadRequestException('Invalid selection');
+    const { ids, patch } = parsed.data;
+    if (
+      new Set(ids).size !== ids.length ||
+      (patch && (!Object.keys(patch).length || (patch.name && ids.length !== 1)))
+    )
+      throw new BadRequestException('Invalid selection');
+    const result = await this.mediaModel.modify(botId, ids, patch);
+    this.live.emit('media', botId);
+    return result;
+  }
   /**
    * Deletes an asset.
    * @param {number} botId - Owning bot id.

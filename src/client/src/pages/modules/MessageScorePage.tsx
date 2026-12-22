@@ -1,3 +1,26 @@
+import { useResource } from '../../services/query';
+import ModuleGuide from '../../components/ModuleGuide';
+import { ScoreComposer } from './score/ScoreComposer';
+import {
+  PERIODS,
+  FREQUENCIES,
+  WEEKDAY_KEYS,
+  DEFAULT_COMPOSER,
+  type ComposerState,
+  type LeaderRow,
+  type ScheduleRow,
+  type PreviewRow,
+  type ScheduleDraft,
+  BLANK_DRAFT,
+  parseChatIds,
+  normalizePeriod,
+  normalizeFrequency,
+  toLocalInput,
+  periodLabel,
+  weekdayLabel,
+  recurrenceLabel,
+} from './score/model';
+import { useStudioForm, useFormField, z } from '../../hooks/useStudioForm';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -16,7 +39,6 @@ import {
   MenuItem,
   Paper,
   Stack,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -34,151 +56,29 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import SendIcon from '@mui/icons-material/Send';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
-import { apiFetch } from '../../services/api';
-import PageHeader from '../../components/PageHeader';
-import ConfirmDialog from '../../components/ConfirmDialog';
+
+import { command } from '../../services/query';
+import PageHeader from '../../components/ui/PageHeader';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { useSnackbar } from '../../context/SnackbarContext';
 import ModuleConfigPage from '../ModuleConfigPage';
-import { ConnectionMultiSelect, ConnectionSelect } from '../../components/ConnectionSelect';
-import { LoadingState } from '../../components/Feedback';
+import { ConnectionSelect } from '../../components/ConnectionSelect';
+import { LoadingState } from '../../components/ui/Feedback';
 import type { ModuleEntry } from '../../registry/modules';
 import { formatDateTime } from '../../utils/format';
 import { localizedErrorMessage } from '../../utils/errors';
 
+const lbChatSchema = z.object({
+  lbChat: z.string(),
+  lbPeriod: z.string(),
+  lbLimit: z.number().finite(),
+});
+const composerSchema = z.object({
+  composer: z.record(z.string(), z.unknown()),
+  draft: z.record(z.string(), z.unknown()).nullable(),
+});
+
 /** Leaderboard period options shared by browsing, preview, and schedules. */
-const PERIODS = ['daily', 'weekly', 'monthly', 'alltime'] as const;
-
-/** Period label i18n keys keyed by period value. */
-const PERIOD_LABEL_KEYS: Record<(typeof PERIODS)[number], string> = {
-  daily: 'periodDaily',
-  weekly: 'periodWeekly',
-  monthly: 'periodMonthly',
-  alltime: 'periodAlltime',
-};
-
-/** Recurrence options for schedules. */
-const FREQUENCIES = ['once', 'hourly', 'daily', 'weekly'] as const;
-
-/** Weekday label i18n keys indexed 0 (Sun) to 6 (Sat). */
-const WEEKDAY_KEYS = [
-  'daySunday',
-  'dayMonday',
-  'dayTuesday',
-  'dayWednesday',
-  'dayThursday',
-  'dayFriday',
-  'daySaturday',
-] as const;
-
-/** Placeholders available in the message format editor. */
-const SCORE_PLACEHOLDERS: Array<{ tag: string; phKey: string }> = [
-  { tag: '{group_name}', phKey: 'phGroupName' },
-  { tag: '{period_label}', phKey: 'phPeriodLabel' },
-  { tag: '{rank}', phKey: 'phRank' },
-  { tag: '{medal}', phKey: 'phMedal' },
-  { tag: '{mention}', phKey: 'phMention' },
-  { tag: '{name}', phKey: 'phName' },
-  { tag: '{username}', phKey: 'phUsername' },
-  { tag: '{user_id}', phKey: 'phUserId' },
-  { tag: '{score}', phKey: 'phScore' },
-  { tag: '{messages}', phKey: 'phMessages' },
-  { tag: '{replies}', phKey: 'phReplies' },
-  { tag: '{media}', phKey: 'phMedia' },
-  { tag: '{bot_name}', phKey: 'phBotName' },
-  { tag: '{date}', phKey: 'phDate' },
-  { tag: '{time}', phKey: 'phTime' },
-];
-
-/** Default composer values shown on first load. */
-const DEFAULT_COMPOSER = {
-  chatIds: [] as string[],
-  period: 'weekly',
-  topLimit: 10,
-  headerText: '🏆 <b>Most Active Members</b> — {group_name}\n<b>{period_label}</b>',
-  rowTemplate:
-    '{medal} {rank}. {mention} — <b>{score}</b> pts ({messages} msgs, {replies} replies)',
-  footerText: '💡 Keep chatting to climb the ranks!',
-  parseMode: 'HTML',
-  medals: true,
-  disableNotification: false,
-};
-
-type ComposerState = typeof DEFAULT_COMPOSER;
-
-/**
- * Leaderboard row from `GET /api/bots/:id/message-score/leaderboard`.
- * @interface LeaderRow
- */
-interface LeaderRow {
-  telegram_id: number;
-  username: string | null;
-  first_name: string | null;
-  last_name: string | null;
-  messages: number;
-  replies: number;
-  media: number;
-  score: number;
-}
-
-/**
- * Schedule row from the schedules CRUD endpoints.
- * @interface ScheduleRow
- */
-interface ScheduleRow {
-  id: string;
-  name: string;
-  chat_ids_json: string;
-  period: string;
-  frequency: string;
-  time_of_day: string | null;
-  day_of_week: number | null;
-  run_at: string;
-  top_limit: number;
-  header_text: string | null;
-  row_template: string | null;
-  footer_text: string | null;
-  parse_mode: string | null;
-  medals: number;
-  disable_notification: number;
-  status: string;
-  last_run_at: string | null;
-  last_result: string | null;
-  revision: number;
-  delivery: { chatId: string; status: 'done' | 'failed' | 'unconfirmed' }[];
-}
-
-/**
- * Server-rendered preview for one target chat.
- * @interface PreviewRow
- */
-interface PreviewRow {
-  chatId: string;
-  title: string;
-  text: string;
-}
-
-/**
- * Recurrence fields collected by the schedule dialog.
- * @interface ScheduleDraft
- */
-interface ScheduleDraft {
-  name: string;
-  frequency: (typeof FREQUENCIES)[number];
-  timeOfDay: string;
-  dayOfWeek: number;
-  runAt: string;
-}
-
-/** Blank recurrence draft. */
-const BLANK_DRAFT: ScheduleDraft = {
-  name: 'Activity leaderboard',
-  frequency: 'daily',
-  timeOfDay: '18:00',
-  dayOfWeek: 1,
-  runAt: '',
-};
-
 /**
  * Message Score & Activity Leaderboard page: live leaderboard, rich message
  * composer with live preview, one-off sends, and recurring schedules.
@@ -196,71 +96,63 @@ export default function MessageScorePage({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const [leaders, setLeaders] = useState<LeaderRow[]>([]);
-  const [lbChat, setLbChat] = useState('');
-  const [lbPeriod, setLbPeriod] = useState<(typeof PERIODS)[number]>('weekly');
-  const [lbLimit, setLbLimit] = useState(10);
-  const [composer, setComposer] = useState<ComposerState>(DEFAULT_COMPOSER);
+  const lbChatFormState = useStudioForm(
+    () => ({ lbChat: '', lbPeriod: 'weekly' as (typeof PERIODS)[number], lbLimit: 10 }),
+    lbChatSchema,
+  );
+  const [lbChat, setLbChat] = useFormField(lbChatFormState, 'lbChat');
+  const [lbPeriod, setLbPeriod] = useFormField(lbChatFormState, 'lbPeriod');
+  const [lbLimit, setLbLimit] = useFormField(lbChatFormState, 'lbLimit');
+  const composerFormState = useStudioForm(
+    () => ({ composer: DEFAULT_COMPOSER as ComposerState, draft: null as ScheduleDraft | null }),
+    composerSchema,
+  );
+  const [composer, setComposer] = useFormField(composerFormState, 'composer');
   const [sending, setSending] = useState(false);
   const [retry, setRetry] = useState<ComposerState | null>(null);
   const [previews, setPreviews] = useState<PreviewRow[]>([]);
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [schedules, setSchedules] = useState<ScheduleRow[]>([]);
-  const [schedulesLoading, setSchedulesLoading] = useState(true);
-  const [draft, setDraft] = useState<ScheduleDraft | null>(null);
+  const [draft, setDraft] = useFormField(composerFormState, 'draft');
   const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
   const [scheduleToDelete, setScheduleToDelete] = useState<ScheduleRow | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /**
-   * Loads the schedules table.
-   * @returns {void}
-   */
-  const loadSchedules = useCallback((): void => {
-    apiFetch<ScheduleRow[]>(`/api/bots/${botId}/message-score/schedules`)
-      .then((rows) => {
-        setSchedules(rows);
-        setSchedulesLoading(false);
-      })
-      .catch(() => setSchedulesLoading(false));
-  }, [botId]);
-
-  useEffect(() => {
-    loadSchedules();
-  }, [loadSchedules]);
-
-  useEffect(() => {
-    const params = new URLSearchParams({
-      period: lbPeriod,
-      limit: String(lbLimit),
-    });
-    if (lbChat) params.set('chatId', lbChat);
-    apiFetch<LeaderRow[]>(`/api/bots/${botId}/message-score/leaderboard?${params.toString()}`)
-      .then(setLeaders)
-      .catch(() => setLeaders([]));
-  }, [botId, lbChat, lbPeriod, lbLimit]);
-
+  const base = `/api/bots/${botId}/message-score`;
+  const scheduleQuery = useResource<ScheduleRow[]>(base + '/schedules');
+  const { reload: loadSchedules, loading: schedulesLoading } = scheduleQuery;
+  const schedules = scheduleQuery.data ?? [];
+  const params = new URLSearchParams({ period: lbPeriod, limit: String(lbLimit) });
+  if (lbChat) params.set('chatId', lbChat);
+  const ranking = useResource<LeaderRow[]>(base + '/leaderboard?' + params.toString());
+  const leaders = ranking.data ?? [];
+  const previewRevision = useRef(0);
+  const cancelPreview = useCallback(() => {
+    previewRevision.current++;
+  }, []);
   /**
    * Requests a fresh server-rendered preview for the current composer.
    * @returns {void}
    */
   const refreshPreview = useCallback((): void => {
+    const revision = ++previewRevision.current;
     if (composer.chatIds.length === 0) {
       setPreviews([]);
       setPreviewError(null);
       return;
     }
-    apiFetch<PreviewRow[]>(`/api/bots/${botId}/message-score/preview`, {
+    command<PreviewRow[]>(`/api/bots/${botId}/message-score/preview`, {
       method: 'POST',
       body: JSON.stringify(composer),
     })
       .then((rows) => {
+        if (revision !== previewRevision.current) return;
         setPreviews(rows);
         setPreviewError(null);
       })
       .catch((err: Error) => {
+        if (revision !== previewRevision.current) return;
         setPreviews([]);
         setPreviewError(err.message);
       });
@@ -271,9 +163,10 @@ export default function MessageScorePage({
     if (previewTimer.current) clearTimeout(previewTimer.current);
     previewTimer.current = setTimeout(refreshPreview, 600);
     return () => {
+      cancelPreview();
       if (previewTimer.current) clearTimeout(previewTimer.current);
     };
-  }, [refreshPreview]);
+  }, [refreshPreview, cancelPreview]);
 
   /**
    * Updates one composer field.
@@ -295,7 +188,7 @@ export default function MessageScorePage({
     setRetry(null);
     setError(null);
     setStatus(null);
-    apiFetch<Array<{ chatId: string; ok: boolean; retryable?: boolean; error?: string }>>(
+    command<Array<{ chatId: string; ok: boolean; retryable?: boolean; error?: string }>>(
       `/api/bots/${botId}/message-score/send`,
       { method: 'POST', body: JSON.stringify(request) },
     )
@@ -362,7 +255,7 @@ export default function MessageScorePage({
     const url = editingScheduleId
       ? `/api/bots/${botId}/message-score/schedules/${editingScheduleId}`
       : `/api/bots/${botId}/message-score/schedules`;
-    apiFetch(url, { method: editingScheduleId ? 'PATCH' : 'POST', body: JSON.stringify(payload) })
+    command(url, { method: editingScheduleId ? 'PATCH' : 'POST', body: JSON.stringify(payload) })
       .then(() => {
         setDraft(null);
         setEditingScheduleId(null);
@@ -387,7 +280,7 @@ export default function MessageScorePage({
   function runSchedule(row: ScheduleRow, retryFailed = false): void {
     setError(null);
     setStatus(null);
-    apiFetch(
+    command(
       `/api/bots/${botId}/message-score/schedules/${row.id}/${retryFailed ? 'retry' : 'run'}`,
       { method: 'POST', body: JSON.stringify({ revision: row.revision }) },
     )
@@ -410,7 +303,7 @@ export default function MessageScorePage({
   function handleDeleteSchedule(): void {
     if (!scheduleToDelete) return;
     const target = scheduleToDelete;
-    apiFetch(`/api/bots/${botId}/message-score/schedules/${target.id}`, { method: 'DELETE' })
+    command(`/api/bots/${botId}/message-score/schedules/${target.id}`, { method: 'DELETE' })
       .then(() => {
         showSuccess(t('messageScore.scheduleDeleted', { name: target.name }));
         setScheduleToDelete(null);
@@ -431,146 +324,27 @@ export default function MessageScorePage({
     [],
   );
 
-  const composerFields = (
-    <>
-      <ConnectionMultiSelect
-        label={t('messageScore.targetChats')}
-        value={composer.chatIds}
-        onChange={(chatIds) => setComposerField('chatIds', chatIds)}
-        types={['group', 'supergroup', 'channel']}
-        helperText={t('messageScore.targetChatsHelp')}
-      />
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 6, md: 3 }}>
-          <TextField
-            select
-            label={t('messageScore.period')}
-            size="small"
-            fullWidth
-            value={composer.period}
-            onChange={(event) => setComposerField('period', normalizePeriod(event.target.value))}
-          >
-            {PERIODS.map((period) => (
-              <MenuItem key={period} value={period}>
-                {periodLabel(period, t)}
-              </MenuItem>
-            ))}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
-          <TextField
-            select
-            label={t('messageScore.leaderboardSize')}
-            size="small"
-            fullWidth
-            value={String(composer.topLimit)}
-            onChange={(event) => setComposerField('topLimit', Number(event.target.value))}
-          >
-            {[3, 5, 10, 15, 20, 30].map((limit) => (
-              <MenuItem key={limit} value={String(limit)}>
-                {t('messageScore.topN', { count: limit })}
-              </MenuItem>
-            ))}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
-          <TextField
-            select
-            label={t('messageScore.format')}
-            size="small"
-            fullWidth
-            value={composer.parseMode}
-            onChange={(event) => setComposerField('parseMode', event.target.value)}
-            helperText={t('messageScore.formatHelp')}
-          >
-            {['HTML', 'Markdown', 'None'].map((mode) => (
-              <MenuItem key={mode} value={mode}>
-                {mode}
-              </MenuItem>
-            ))}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 6, md: 3 }}>
-          <Stack spacing={0.5}>
-            <Stack
-              direction="row"
-              sx={{
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              <Typography variant="body2">{t('messageScore.medalEmojis')}</Typography>
-              <Switch
-                size="small"
-                checked={composer.medals}
-                onChange={(event) => setComposerField('medals', event.target.checked)}
-                slotProps={{
-                  input: { 'aria-label': t('messageScore.medalEmojis') },
-                }}
-              />
-            </Stack>
-            <Stack
-              direction="row"
-              sx={{
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              <Typography variant="body2">{t('messageScore.sendSilently')}</Typography>
-              <Switch
-                size="small"
-                checked={composer.disableNotification}
-                onChange={(event) => setComposerField('disableNotification', event.target.checked)}
-                slotProps={{
-                  input: { 'aria-label': t('messageScore.sendSilently') },
-                }}
-              />
-            </Stack>
-          </Stack>
-        </Grid>
-      </Grid>
-      <TextField
-        label={t('messageScore.header')}
-        size="small"
-        fullWidth
-        multiline
-        minRows={2}
-        value={composer.headerText}
-        onChange={(event) => setComposerField('headerText', event.target.value)}
-      />
-      <TextField
-        label={t('messageScore.rowTemplate')}
-        size="small"
-        fullWidth
-        multiline
-        minRows={2}
-        value={composer.rowTemplate}
-        onChange={(event) => setComposerField('rowTemplate', event.target.value)}
-        helperText={t('messageScore.rowTemplateHelp')}
-      />
-      <TextField
-        label={t('messageScore.footer')}
-        size="small"
-        fullWidth
-        multiline
-        minRows={2}
-        value={composer.footerText}
-        onChange={(event) => setComposerField('footerText', event.target.value)}
-      />
-      <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
-        {SCORE_PLACEHOLDERS.map((placeholder) => (
-          <Tooltip key={placeholder.tag} title={t(`messageScore.${placeholder.phKey}`)}>
-            <Chip size="small" label={placeholder.tag} variant="outlined" />
-          </Tooltip>
-        ))}
-      </Stack>
-      {composer.chatIds.length > 50 && <Alert severity="warning">{t('plans.scoreLimit')}</Alert>}
-    </>
-  );
+  const composerFields = <ScoreComposer composer={composer} setComposerField={setComposerField} />;
   return (
     <Box>
-      <PageHeader title={module.name} subtitle={module.description} guide={module} />
+      <PageHeader
+        title={module.name}
+        subtitle={module.description}
+        guide={module && <ModuleGuide entry={module} key={module.key} />}
+      />
 
+      {[ranking, scheduleQuery].map(
+        (query, index) =>
+          query.error && (
+            <Alert
+              key={index}
+              severity="error"
+              action={<Button onClick={query.reload}>{t('actions.refresh')}</Button>}
+            >
+              {query.error}
+            </Alert>
+          ),
+      )}
       {status && (
         <Alert severity="success" sx={{ mb: 2 }} onClose={() => setStatus(null)}>
           {status}
@@ -1083,89 +857,4 @@ export default function MessageScorePage({
       />
     </Box>
   );
-}
-
-/**
- * Parses the stored chat id JSON of a schedule row.
- * @param {string} json - Stored JSON array.
- * @returns {string[]} Chat ids.
- */
-function parseChatIds(json: string): string[] {
-  try {
-    const parsed = JSON.parse(json) as unknown;
-    return Array.isArray(parsed) ? parsed.map((entry) => String(entry)) : [];
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Normalizes a raw period value.
- * @param {string} value - Raw period.
- * @returns {(typeof PERIODS)[number]} Valid period.
- */
-function normalizePeriod(value: string): (typeof PERIODS)[number] {
-  return (PERIODS as readonly string[]).includes(value)
-    ? (value as (typeof PERIODS)[number])
-    : 'weekly';
-}
-
-/**
- * Normalizes a raw frequency value.
- * @param {string} value - Raw frequency.
- * @returns {(typeof FREQUENCIES)[number]} Valid frequency.
- */
-function normalizeFrequency(value: string): (typeof FREQUENCIES)[number] {
-  return (FREQUENCIES as readonly string[]).includes(value)
-    ? (value as (typeof FREQUENCIES)[number])
-    : 'weekly';
-}
-
-/**
- * Converts an ISO timestamp into the local datetime-local input format.
- * @param {string} iso - ISO timestamp.
- * @returns {string} Local input value (YYYY-MM-DDTHH:mm).
- */
-function toLocalInput(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
-
-/**
- * Localized human label for a leaderboard period.
- * @param {string} period - Raw period value.
- * @param {TFunction} t - i18next translator.
- * @returns {string} Label such as `Last 7 days`.
- */
-function periodLabel(period: string, t: TFunction): string {
-  const key = PERIOD_LABEL_KEYS[period as (typeof PERIODS)[number]] ?? PERIOD_LABEL_KEYS.weekly;
-  return t(`messageScore.${key}`);
-}
-
-/**
- * Localized weekday label.
- * @param {number} index - Weekday index, 0 (Sun) to 6 (Sat).
- * @param {TFunction} t - i18next translator.
- * @returns {string} Weekday name.
- */
-function weekdayLabel(index: number, t: TFunction): string {
-  return t(`messageScore.${WEEKDAY_KEYS[index] ?? WEEKDAY_KEYS[1]}`);
-}
-
-/**
- * Humanizes the recurrence of a schedule row.
- * @param {ScheduleRow} row - Schedule row.
- * @param {TFunction} t - i18next translator.
- * @returns {string} Label such as `Every day at 18:00`.
- */
-function recurrenceLabel(row: ScheduleRow, t: TFunction): string {
-  const frequency = normalizeFrequency(row.frequency);
-  if (frequency === 'once') return t('messageScore.onceAt', { time: formatDateTime(row.run_at) });
-  if (frequency === 'hourly') return t('messageScore.freqHourly');
-  const time = row.time_of_day ?? '18:00';
-  if (frequency === 'daily') return t('messageScore.dailyAt', { time });
-  const day = weekdayLabel(row.day_of_week ?? 1, t);
-  return t('messageScore.weeklyOn', { day, time });
 }

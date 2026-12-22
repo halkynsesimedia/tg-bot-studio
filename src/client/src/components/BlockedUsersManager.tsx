@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -24,7 +25,9 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import PersonOffIcon from '@mui/icons-material/PersonOff';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
+
+const editorFormSchema = z.object({ form: z.record(z.string(), z.unknown()) });
 
 /** Blocked user row from GET /bots/:id/moderation/blocked. */
 interface BlockedUserRow {
@@ -47,13 +50,17 @@ export default function BlockedUsersManager({ botId }: { botId: string }): React
   const [rows, setRows] = useState<BlockedUserRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [form, setForm] = useState({ telegramId: '', reason: '' });
+  const editorForm = useStudioForm(
+    () => ({ form: { telegramId: '', reason: '' } }),
+    editorFormSchema,
+  );
+  const [form, setForm] = useFormField(editorForm, 'form');
 
   /**
    * Reloads the blocked user list.
    */
   const refresh = useCallback((): void => {
-    apiFetch<BlockedUserRow[]>(`/api/bots/${botId}/moderation/blocked`)
+    read<BlockedUserRow[]>(`/api/bots/${botId}/moderation/blocked`)
       .then(setRows)
       .catch((err: Error) => setError(err.message));
   }, [botId]);
@@ -74,7 +81,7 @@ export default function BlockedUsersManager({ botId }: { botId: string }): React
       return;
     }
     setError(null);
-    apiFetch(`/api/bots/${botId}/moderation/blocked`, {
+    command(`/api/bots/${botId}/moderation/blocked`, {
       method: 'POST',
       body: JSON.stringify({
         telegramId: numeric,
@@ -94,7 +101,7 @@ export default function BlockedUsersManager({ botId }: { botId: string }): React
    * Lifts a ban.
    */
   function unblock(telegramId: number | string): void {
-    apiFetch(`/api/bots/${botId}/moderation/blocked/${telegramId}`, { method: 'DELETE' })
+    command(`/api/bots/${botId}/moderation/blocked/${telegramId}`, { method: 'DELETE' })
       .then(refresh)
       .catch((err: Error) => setError(err.message));
   }

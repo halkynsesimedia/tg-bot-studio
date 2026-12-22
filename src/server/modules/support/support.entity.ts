@@ -1,3 +1,4 @@
+import type { publicDetails } from './support-content';
 /**
  * Domain shape for support message with number IDs.
  */
@@ -12,6 +13,7 @@ export interface SupportMessageEntity {
   sender_name: string | null;
   message_text: string | null;
   media_type: string | null;
+  telegram: ReturnType<typeof publicDetails>;
   created_at: string | null;
 }
 
@@ -22,6 +24,8 @@ export interface SupportThreadEntity {
   telegram_id: number;
   sender_name: string | null;
   message_count: number;
+  unanswered_count: number;
   last_activity: string | null;
   last_message: string | null;
+  last_media_type: string | null;
 }

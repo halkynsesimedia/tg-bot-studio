@@ -37,7 +37,7 @@ test('staff group replies are opt-in and scoped, including both media anchors, h
   try {
     await db.$executeRawUnsafe('pragma foreign_keys=on');
     await db.$executeRawUnsafe(
-      'create table support_messages(id text primary key,bot_id text,telegram_id bigint,user_message_id integer,admin_chat_id bigint,forum_topic_id integer,direction text,sender_name text,message_text text,media_type text,created_at text)',
+      'create table support_messages(id text primary key,bot_id text,telegram_id bigint,user_message_id integer,admin_chat_id bigint,forum_topic_id integer,direction text,sender_name text,message_text text,media_type text,telegram_json text,created_at text)',
     );
     for (const sql of readFileSync(
       'prisma/migrations/20261222000100_support_replies/migration.sql',
@@ -85,8 +85,14 @@ test('staff group replies are opt-in and scoped, including both media anchors, h
     expect(calls).toHaveLength(3);
     await send(from.id, 54, { text: 'again' });
     expect(calls).toHaveLength(4);
+    expect((await model.listThreads('one'))[0].unanswered_count).toBe(2);
     await send(admin, 55, { text: 'answer', reply_to_message: { message_id: 2 } });
     expect(calls[4].chat).toBe(from.id);
+    expect(calls[4].body.reply_parameters.message_id).toBe(50);
+    expect((await model.listThreads('one'))[0].unanswered_count).toBe(0);
+    expect(
+      (await model.listMessages('one')).find((m) => m.direction === 'out')?.user_message_id,
+    ).toBe(5);
     expect(await model.replyTarget('one', admin, 55)).toBe(from.id);
     await send(admin, 56, { text: '/engelle', reply_to_message: { message_id: 1 } });
     expect(bans).toEqual([from.id]);

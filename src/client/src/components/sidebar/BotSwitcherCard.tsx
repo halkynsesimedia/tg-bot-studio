@@ -37,7 +37,7 @@ export function BotSwitcherCard({
   onNavigate?: () => void;
 }): React.ReactElement {
   const { t } = useTranslation();
-  const { bots, activeBot, setActiveBotId } = useBots();
+  const { bots, activeBot } = useBots();
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const open = Boolean(anchor);
@@ -50,7 +50,6 @@ export function BotSwitcherCard({
    * @returns {void}
    */
   function select(botId: string): void {
-    setActiveBotId(botId);
     setAnchor(null);
     navigate(`/bots/${botId}`);
     onNavigate?.();

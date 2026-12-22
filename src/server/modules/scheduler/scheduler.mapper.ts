@@ -8,6 +8,7 @@ export function toScheduledPostRow(p: ScheduledPostWithFileNames): ScheduledPost
     target.startsWith('@') || Number.isNaN(Number(target)) ? target : Number(target);
   return {
     id: p.id,
+    telegram: Boolean(p.telegramJson),
     batchId: p.batchId,
     revision: p.revision,
     bot_id: p.botId,

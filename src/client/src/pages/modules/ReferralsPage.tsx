@@ -1,4 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import ModuleGuide from '../../components/ModuleGuide';
+import React from 'react';
+import { parseUsersPage } from '../../utils/usersPage';
+import { Alert, Button } from '@mui/material';
 import {
   Box,
   Card,
@@ -13,8 +16,8 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../services/api';
-import PageHeader from '../../components/PageHeader';
+import { useResource } from '../../services/query';
+import PageHeader from '../../components/ui/PageHeader';
 import ModuleConfigPage from '../ModuleConfigPage';
 import type { ModuleEntry } from '../../registry/modules';
 
@@ -48,24 +51,20 @@ export default function ReferralsPage({
   module: ModuleEntry;
 }): React.ReactElement {
   const { t } = useTranslation();
-  const [leaders, setLeaders] = useState<LeaderRow[]>([]);
-
-  useEffect(() => {
-    apiFetch<LeaderRow[]>(`/api/bots/${botId}/users`)
-      .then((users) =>
-        setLeaders(
-          [...users]
-            .filter((user) => user.points > 0)
-            .sort((a, b) => b.points - a.points)
-            .slice(0, 20),
-        ),
-      )
-      .catch(() => undefined);
-  }, [botId]);
-
+  const { data, loading, error, reload } = useResource<unknown>(
+    `/api/bots/${botId}/users?page=1&pageSize=20&sort=points&direction=desc`,
+  );
+  const leaders = parseUsersPage<LeaderRow>(data, 1, 20)
+    .items.filter((user) => user.points > 0)
+    .sort((a, b) => b.points - a.points)
+    .slice(0, 20);
   return (
     <Box>
-      <PageHeader title={module.name} subtitle={module.description} guide={module} />
+      <PageHeader
+        title={module.name}
+        subtitle={module.description}
+        guide={module && <ModuleGuide entry={module} key={module.key} />}
+      />
 
       <Stack spacing={3}>
         <ModuleConfigPage botId={botId} module={module} embedded={true} />
@@ -75,6 +74,15 @@ export default function ReferralsPage({
             <Typography variant="subtitle2" sx={{ mb: 1 }} component="h3">
               {t('referrals.leaderboard')}
             </Typography>
+            {loading && <Typography role="status">{t('common.loading')}</Typography>}
+            {error && (
+              <Alert
+                severity="error"
+                action={<Button onClick={reload}>{t('actions.refresh')}</Button>}
+              >
+                {error}
+              </Alert>
+            )}
             <TableContainer sx={{ overflowX: 'auto' }}>
               <Table size="small" aria-label={t('referrals.tableAria')}>
                 <TableHead>

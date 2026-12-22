@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../../../hooks/useStudioForm';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Box,
@@ -28,9 +29,9 @@ import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import SaveRoundedIcon from '@mui/icons-material/SaveRounded';
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../../services/api';
+import { command } from '../../../services/query';
 import { useSnackbar } from '../../../context/SnackbarContext';
-import ConfirmDialog from '../../../components/ConfirmDialog';
+import ConfirmDialog from '../../../components/ui/ConfirmDialog';
 import { useUnsavedGuard } from '../../../hooks/useUnsavedGuard';
 import { localizedErrorMessage } from '../../../utils/errors';
 import FlowCanvas, {
@@ -56,6 +57,11 @@ import {
   type WireField,
 } from './flowEditorModel';
 import { NODE_ICONS, PALETTE_TYPES, NodeTypeIconTile } from './nodeVisuals';
+
+const settingsSchema = z.object({
+  settings: z.record(z.string(), z.unknown()),
+  graph: z.record(z.string(), z.unknown()),
+});
 
 /** Flow row shape needed by the editor. */
 export interface EditorFlow {
@@ -118,15 +124,20 @@ export default function FlowEditorDialog({
   const [paletteDrawerOpen, setPaletteDrawerOpen] = useState(false);
   const [inspectorDrawerOpen, setInspectorDrawerOpen] = useState(false);
 
-  const [settings, setSettings] = useState<FlowSettings>({
-    name: flow.name,
-    triggerType: flow.triggerType,
-    triggerValue: flow.triggerValue,
-    isActive: flow.isActive,
-  });
-  const [graph, setGraph] = useState<FlowGraph>(
-    JSON.parse(JSON.stringify(flow.graph)) as FlowGraph,
+  const settingsFormState = useStudioForm(
+    () => ({
+      settings: {
+        name: flow.name,
+        triggerType: flow.triggerType,
+        triggerValue: flow.triggerValue,
+        isActive: flow.isActive,
+      } as FlowSettings,
+      graph: JSON.parse(JSON.stringify(flow.graph)) as FlowGraph as FlowGraph,
+    }),
+    settingsSchema,
   );
+  const [settings, setSettings] = useFormField(settingsFormState, 'settings');
+  const [graph, setGraph] = useFormField(settingsFormState, 'graph');
   const steps = React.useMemo(() => conversationSteps(graph), [graph]);
   const [preferSteps, setPreferSteps] = useState(true);
   const simple = preferSteps && steps !== null;
@@ -200,7 +211,7 @@ export default function FlowEditorDialog({
       setSettings({ ...entry.settings });
       setGraph(JSON.parse(JSON.stringify(entry.graph)) as FlowGraph);
     },
-    [bump],
+    [setGraph, setSettings, bump],
   );
 
   /**
@@ -325,7 +336,7 @@ export default function FlowEditorDialog({
       });
       setSelectedIds([node.id]);
     },
-    [bump, pushHistory],
+    [setGraph, bump, pushHistory],
   );
 
   /**
@@ -347,7 +358,7 @@ export default function FlowEditorDialog({
         ),
       }));
     },
-    [bump, pushHistory],
+    [setGraph, bump, pushHistory],
   );
 
   /**
@@ -369,7 +380,7 @@ export default function FlowEditorDialog({
         ),
       }));
     },
-    [bump, pushHistory],
+    [setGraph, bump, pushHistory],
   );
 
   /**
@@ -386,7 +397,7 @@ export default function FlowEditorDialog({
       });
       setSelectedIds([]);
     },
-    [bump, pushHistory],
+    [setGraph, bump, pushHistory],
   );
 
   /**
@@ -401,7 +412,7 @@ export default function FlowEditorDialog({
         nodes: current.nodes.map((node) => (node.id === id ? { ...node, ...patch } : node)),
       }));
     },
-    [bump, scheduleHistory],
+    [setGraph, bump, scheduleHistory],
   );
 
   /**
@@ -417,7 +428,7 @@ export default function FlowEditorDialog({
         ),
       }));
     },
-    [bump],
+    [setGraph, bump],
   );
 
   /**
@@ -433,7 +444,7 @@ export default function FlowEditorDialog({
       setGraph((current) => ({ ...current, nodes: [...current.nodes, clone] }));
       setSelectedIds([clone.id]);
     },
-    [bump, pushHistory],
+    [setGraph, bump, pushHistory],
   );
 
   /**
@@ -450,7 +461,7 @@ export default function FlowEditorDialog({
       setAnimating(false);
       canvasRef.current?.fitView();
     }, 340);
-  }, [bump, graph, placeTriggerBesideStart, pushHistory]);
+  }, [setGraph, bump, graph, placeTriggerBesideStart, pushHistory]);
 
   /**
    * Zooms by a factor around the canvas center.
@@ -476,7 +487,7 @@ export default function FlowEditorDialog({
   const save = useCallback((): void => {
     setSaving(true);
     const savedAtRevision = revision;
-    apiFetch(`/api/bots/${botId}/flows/${flow.id}`, {
+    command(`/api/bots/${botId}/flows/${flow.id}`, {
       method: 'PUT',
       body: JSON.stringify({
         name: settings.name,
@@ -508,7 +519,7 @@ export default function FlowEditorDialog({
         : settings.triggerType === 'keyword'
           ? `test ${settings.triggerValue}`
           : '/start';
-    apiFetch<{ text?: string; unmatched?: boolean }>(`/api/bots/${botId}/simulator/send`, {
+    command<{ text?: string; unmatched?: boolean }>(`/api/bots/${botId}/simulator/send`, {
       method: 'POST',
       body: JSON.stringify({ message, chatType: 'private' }),
     })
@@ -600,6 +611,7 @@ export default function FlowEditorDialog({
   /** Shared inspector element (desktop sidebar + mobile drawer). */
   const inspector = (
     <FlowInspector
+      botId={botId}
       graph={graph}
       selectedIds={selectedIds}
       settings={settings}
@@ -668,12 +680,11 @@ export default function FlowEditorDialog({
           {!simple && (
             <Chip
               size="small"
-              icon={<BoltRoundedIcon sx={{ fontSize: 14 }} />}
+              icon={<BoltRoundedIcon />}
               label={triggerSummary()}
               onClick={() => setSelectedIds([TRIGGER_NODE_ID])}
               sx={{
                 height: 26,
-                '&.MuiChip-sizeSmall > .MuiChip-icon': { ml: 0.75 },
                 borderColor: 'divider',
                 cursor: 'pointer',
               }}
@@ -834,6 +845,11 @@ export default function FlowEditorDialog({
                 {PALETTE_TYPES.map((type) => (
                   <Stack
                     key={type}
+                    component="button"
+                    type="button"
+                    onClick={(event) => {
+                      if (event.detail === 0) addNodeFromPalette(type);
+                    }}
                     data-testid={`palette-item-${type}`}
                     direction="row"
                     spacing={1}
@@ -853,6 +869,9 @@ export default function FlowEditorDialog({
                       p: 0.75,
                       borderRadius: 1.5,
                       cursor: 'grab',
+                      color: 'inherit',
+                      background: 'transparent',
+                      '&:focus-visible': { outline: '2px solid currentColor' },
                       userSelect: 'none',
                       border: '1px solid transparent',
 
@@ -979,6 +998,8 @@ export default function FlowEditorDialog({
               return (
                 <Stack
                   key={type}
+                  component="button"
+                  type="button"
                   direction="row"
                   spacing={1}
                   data-testid={`palette-drawer-item-${type}`}
@@ -986,6 +1007,10 @@ export default function FlowEditorDialog({
                   sx={{
                     alignItems: 'center',
                     p: 1.25,
+                    border: 0,
+                    color: 'inherit',
+                    background: 'transparent',
+                    '&:focus-visible': { outline: '2px solid currentColor' },
                     borderRadius: 1.5,
                     cursor: 'pointer',
                     '&:active': { backgroundColor: 'action.hover' },

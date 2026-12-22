@@ -8,6 +8,8 @@ import react from '@vitejs/plugin-react';
  */
 export default defineConfig({
   root: 'src/client',
+  // The dashboard and Mini App run simultaneously with different dependency graphs.
+  cacheDir: '../../node_modules/.vite-panel',
   plugins: [react()],
   server: {
     port: 5173,

@@ -6,6 +6,7 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import type { Prisma, StoredUpload } from '@prisma/client';
+import { detectMediaKind } from '../common/utils/media-kinds';
 import { InputFile } from 'grammy';
 import { withDbRetry } from '../database/db-retry';
 import { PrismaService } from '../database/prisma.service';
@@ -47,10 +48,21 @@ export class UploadsService {
         ? body.mime.toLowerCase()
         : 'application/octet-stream';
     const purpose = body.purpose === 'import' ? 'import' : 'attachment';
+    const libraryBotId = body.botId;
+    if (libraryBotId !== undefined) {
+      if (purpose !== 'attachment' || typeof libraryBotId !== 'string' || !libraryBotId)
+        throw new BadRequestException('Invalid attachment owner');
+      if (
+        !(await this.prisma.bot.findUnique({ where: { id: libraryBotId }, select: { id: true } }))
+      )
+        throw new NotFoundException('Missing bot');
+    }
     await this.prisma.storedUpload.deleteMany({
       where: { retained: false, updatedAt: { lt: new Date(Date.now() - temporaryLifetime) } },
     });
-    return this.prisma.storedUpload.create({ data: { fileName, mime, size, purpose } });
+    return this.prisma.storedUpload.create({
+      data: { fileName, mime, size, purpose, libraryBotId },
+    });
   }
 
   async get(id: string, db: Prisma.TransactionClient = this.prisma): Promise<StoredUpload> {
@@ -71,8 +83,11 @@ export class UploadsService {
   async claimAttachment(
     id: string,
     db: Prisma.TransactionClient = this.prisma,
+    botId?: string,
   ): Promise<StoredUpload> {
     const file = await this.requireComplete(id, db);
+    if (botId && file.libraryBotId && file.libraryBotId !== botId)
+      throw new NotFoundException('Attachment not found');
     if (file.purpose !== 'attachment')
       throw new BadRequestException('An attachment upload is required');
     if (file.retained && !file.orphanedAt) return file;
@@ -82,10 +97,11 @@ export class UploadsService {
   async claimConfigUploads(
     config: Record<string, unknown>,
     db: Prisma.TransactionClient = this.prisma,
+    botId?: string,
   ): Promise<void> {
     for (const value of [config.mediaUrl, config.goodbyeMediaUrl]) {
       const id = getUploadId(typeof value === 'string' ? value : null);
-      if (id) await this.claimAttachment(id, db);
+      if (id) await this.claimAttachment(id, db, botId);
     }
   }
 
@@ -114,6 +130,7 @@ export class UploadsService {
   async resolveAlbum(
     value: unknown,
     db: Prisma.TransactionClient = this.prisma,
+    botId?: string,
   ): Promise<
     | { position: number; fileName: string; uploadId?: string; data: Buffer<ArrayBuffer> }[]
     | undefined
@@ -127,7 +144,7 @@ export class UploadsService {
     const files = [];
     for (const [position, item] of value.entries()) {
       if (typeof item?.uploadId === 'string') {
-        const file = await this.claimAttachment(item.uploadId, db);
+        const file = await this.claimAttachment(item.uploadId, db, botId);
         bytes += file.size;
         files.push({ position, fileName: file.fileName, uploadId: file.id, data: Buffer.alloc(0) });
       } else {
@@ -167,10 +184,30 @@ export class UploadsService {
         this.prisma.$transaction(async (tx) => {
           const result = await tx.storedUpload.updateMany({
             where: { id, received: offset, complete: false },
-            data: { received: nextOffset, complete: nextOffset === file.size },
+            data: {
+              received: nextOffset,
+              complete: nextOffset === file.size,
+              ...(nextOffset === file.size && file.libraryBotId && { retained: true }),
+            },
           });
           if (result.count !== 1) throw new ConflictException('Upload offset has changed');
           await tx.storedUploadChunk.create({ data: { uploadId: id, offset, data } });
+          // Publishing the last chunk and indexing its attachment are one transaction.
+          // A lost chunk response can safely be recovered via GET /uploads/:id.
+          if (nextOffset === file.size && file.libraryBotId) {
+            await tx.mediaAsset.create({
+              data: {
+                botId: file.libraryBotId,
+                name: file.fileName,
+                source: 'upload',
+                value: 'upload:' + id,
+                kind: detectMediaKind(file.fileName, file.mime, file.size),
+                mimeType: file.mime,
+                fileSize: file.size,
+                createdAt: new Date().toISOString(),
+              },
+            });
+          }
           return tx.storedUpload.findUniqueOrThrow({ where: { id } });
         }),
       'upload chunk',

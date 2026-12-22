@@ -1,3 +1,4 @@
+import type { Palette } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import React from 'react';
 import Box from '@mui/material/Box';
@@ -7,20 +8,20 @@ import Typography from '@mui/material/Typography';
  * Maps a runtime status to a semantic color (green active, amber
  * synchronizing, crimson failed, gray inactive/off).
  * @param {string} status - Runtime status string.
+ * @param {Palette} palette - Active theme colors.
  * @returns {string} CSS color.
  */
-export function colorFor(status: string): string {
+export function colorFor(status: string, palette: Palette): string {
   switch (status) {
     case 'active':
-      return '#16a34a';
+      return palette.success.main;
     case 'starting':
-      return '#d97706';
     case 'retrying':
-      return '#eab308';
+      return palette.warning.main;
     case 'failed':
-      return '#dc2626';
+      return palette.error.main;
     default:
-      return '#94a3b8';
+      return palette.text.secondary;
   }
 }
 
@@ -42,7 +43,7 @@ export default function StatusDot({ status }: { status: string }): React.ReactEl
           width: 8,
           height: 8,
           borderRadius: '50%',
-          bgcolor: colorFor(status),
+          bgcolor: (theme) => colorFor(status, theme.palette),
           flexShrink: 0,
         }}
       />

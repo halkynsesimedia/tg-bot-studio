@@ -68,7 +68,7 @@ export const screens: Screen[] = [
   workspace(
     'fleet',
     'Bot fleet',
-    'Compare bot status, subscribers and daily activity across the workspace.',
+    'Bot cards show the Telegram profile photo when available, or a bot icon otherwise. Compare status, subscribers and daily activity.',
     '/',
   ),
   workspace(
@@ -92,8 +92,14 @@ export const screens: Screen[] = [
   workspace(
     'quick-reply',
     'Quick reply editor',
-    'Pair a trigger with a reply and preview it before saving.',
-    bot + '/reply?rule=rule1',
+    'Save a full-message rule and test it within Commands & Auto-Responder.',
+    bot + '/m/autoresponder?reply=new',
+  ),
+  workspace(
+    'notifications',
+    'Notifications',
+    'Review new sign-ins, chat approvals, support, deliveries, payments and bot health. Select an event to open its source.',
+    '/notifications',
   ),
   workspace(
     'security',
@@ -117,6 +123,12 @@ export const screens: Screen[] = [
     'chat',
     'Chat workspace',
     'See the features active in a single group.',
+    bot + '/chats/lobby',
+  ),
+  workspace(
+    'telegram-tools',
+    'Telegram tools',
+    'Compose a reply, manage members or change the selected chat.',
     bot + '/chats/lobby',
   ),
   workspace(
@@ -273,7 +285,11 @@ export const screens: Screen[] = [
     title,
     description,
     group: sectionFor(key),
-    path: bot + '/m/' + key + (id.startsWith('scan-') ? '?tab=scan-accounts' : ''),
+    path:
+      bot +
+      '/m/' +
+      (id === 'asset-picker' ? 'broadcast' : key) +
+      (id.startsWith('scan-') ? '?tab=scan-accounts' : ''),
   })),
   ...MODULES.map((module) => {
     const en = (labels as Record<string, { name?: string; description?: string }>)[module.key];
@@ -282,7 +298,7 @@ export const screens: Screen[] = [
       title: en?.name || module.name,
       description: en?.description || module.description,
       group: sectionFor(module.key),
-      path: bot + '/m/' + module.key,
+      path: bot + '/m/' + module.key + (module.key === 'support' ? '?person=101' : ''),
     };
   }),
   {

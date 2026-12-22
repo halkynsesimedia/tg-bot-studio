@@ -10,6 +10,12 @@ export const communityGuides = {
       'Enable the connection and select it in features that send to or listen in a chat.',
     ],
     operation: [
+      'Open Telegram tools on an active numeric connection, in its workspace or in settings. Start the bot to load current rights, member count and pinned message ID. Offline preview cannot send or change anything.',
+      'Compose messages, albums, polls, quizzes, games, locations or contacts. Use the recent list to reply or enter the message ID and exact quote. A forum or direct messages topic needs its own ID. Review the destination, content and local time. Leave time empty for immediate delivery.',
+      'Messages can edit text, captions, media and buttons, react, pin, close polls and update live locations. Rebuild buttons when editing. For bulk copy, forwarding or removal enter up to 100 increasing message IDs. Choose an approved source for copying or forwarding. Telegram can skip missing items. Check returned IDs.',
+      'Chat changes the Telegram profile and default permissions. Members lists administrators and recent join requests, accepts member IDs and controls bans, restrictions and administrator rights. Selecting no permissions can mute a member. Refresh before applying changes. Leaving disables the connection and requires adding the bot back.',
+      'Invites supports expiry, join approval or size limits. Subscription links charge 1–2500 Stars every 30 days on channels. Replacing the primary link revokes the old one. In forums, deleting a topic removes its messages too.',
+      'Refresh for up to 40 recent previews and requests per chat. The running bot caches up to 1000 message snippets and 500 requests across chats in memory. Restarting clears these lists. Privacy settings, outside moderation and deleted messages can make the list incomplete. Enter known IDs manually if needed.',
       'Discovery uses updates received by this bot. Refreshing the list does not approve chats. Automatic approval is off by default and affects only newly discovered chats. Existing pending and rejected entries still require a decision.',
       'Use Scan Accounts when you need optional history import. A scan account is a Telegram user account with access to the group and its history.',
       'A bot can be limited to one active supergroup from Chat Connections. Deactivating or removing a Studio connection does not remove the bot from Telegram.',
@@ -21,13 +27,20 @@ export const communityGuides = {
       'If a chat picker hides an entry, confirm it is active and its chat type satisfies the feature’s requirements.',
     ],
     related: ['welcome', 'file-search', 'scheduler', 'support', 'night-mode', 'moderation'],
-    extraScreens: ['chat', 'chat-add', 'chat-settings', 'scan-accounts', 'scan-wizard'],
+    extraScreens: [
+      'telegram-tools',
+      'chat',
+      'chat-add',
+      'chat-settings',
+      'scan-accounts',
+      'scan-wizard',
+    ],
   },
   welcome: {
     prerequisites:
       'Connect a group or supergroup and let the bot receive membership updates. Give it permission to delete messages if you enable cleanup.',
     setup: [
-      'Enable the module for the bot, then add a group entry and turn on the greeting for that chat.',
+      'Enable the module for the bot, then add a group entry and turn on the greeting for that chat. The bot switch only changes activation. Save the group form separately to apply edits.',
       'Write the greeting using {mention} or {group_name}. Media, buttons, goodbyes and cleanup appear in the same group form. To add a link, choose Add button, enter the label and URL and save for this group. Leave the button list empty for a greeting without a keyboard.',
       'Decide whether to replace previous welcomes or delete greetings after a delay. Test an actual join and leave in a test group.',
     ],
@@ -52,6 +65,7 @@ export const communityGuides = {
       'Choose CSV or JSON to export the current filtered audience.',
     ],
     operation: [
+      'Open Telegram tools on a subscriber to compose a private message or schedule one. The user must have started the bot. Use Support for ticket replies.',
       'Subscriber profiles are maintained by bot interactions. The points balance also supports Referrals, Quizzes, Reactions and compatible Mini Apps.',
       'Tags organize the CRM and can be assigned by flows. Broadcast targeting uses its own language and activity filters.',
     ],

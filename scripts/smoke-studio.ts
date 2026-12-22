@@ -1,3 +1,4 @@
+import { verifyPanel } from './panel-regressions';
 import { generateValidInitData } from '../src/server/__tests__/helpers/tma-fixture';
 import { chromium } from 'playwright';
 import { Database } from 'bun:sqlite';
@@ -66,6 +67,7 @@ try {
       VALUES('smoke','fixture-receipt','offline-order',17,7,'XTR','review','ORDER_MISMATCH'),
       ('smoke','from-history','recovered-order',17,7,'XTR','review','HISTORY_REVIEW'),
       ('smoke','already-refunded','blocked-order',17,7,'XTR','review','REFUND_SEEN');
+    INSERT INTO bot_users(bot_id,telegram_id,first_name) VALUES ('smoke',1001,'Announcement tester');
     INSERT INTO broadcast_reviews(id,bot_id,result_ids) VALUES ('snap','smoke','["variant-a","variant-b"]');
     INSERT INTO broadcasts(id,bot_id,target_type,message_text,status,review_id,delivery_version,experiment_id,variant_label,variant_count,variant_index,split_percent,phase,created_at) VALUES
     ('variant-a','smoke','all','First QA variant','done','snap',2,'ab','A',2,0,20,'test',datetime('now')),
@@ -127,6 +129,9 @@ try {
   await page.locator('button[type=submit]').click();
   phase = 'webhook create';
   await page.getByLabel(en.webhooks.targetUrl).fill('https://example.org/receiver?private=fixture');
+  phase = 'panel routes and drafts';
+  await verifyPanel(await ctx.newPage(), origin);
+  phase = 'webhook create';
   await page.getByText(en.guide.moreSettings, { exact: true }).first().click();
   await page.getByLabel(en.webhooks.eventsLabel).fill('order_paid');
   const created = page.waitForResponse(
@@ -194,6 +199,52 @@ try {
     { data: {} },
   );
   assert.equal(repeat.status(), 409);
+  phase = 'media-only announcement scheduling and cancellation';
+  await page
+    .getByRole('button', { name: en.mediaLibrary.pickerTitle, exact: true })
+    .first()
+    .click();
+  await page
+    .locator('[role=dialog] input[type=file][multiple]')
+    .first()
+    .setInputFiles({
+      name: 'workshop.gif',
+      mimeType: 'image/gif',
+      buffer: Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64'),
+    });
+  const library = page.getByRole('dialog').last();
+  await library.getByRole('button', { name: 'workshop.gif', exact: true, pressed: true }).waitFor();
+  await library.getByRole('button', { name: en.files.attach, exact: true }).click();
+  await page.locator('main').getByText('workshop.gif', { exact: true }).waitFor();
+  const libraryRows = (await (await ctx.request.get(origin + root + '/media')).json()).data;
+  for (const name of ['support.gif', 'workshop.gif'])
+    assert.equal(
+      libraryRows.filter(
+        (f: { name: string; source: string }) => f.name === name && f.source === 'upload',
+      ).length,
+      1,
+    );
+
+  await page.getByText(en.announce.delivery, { exact: true }).click();
+  await page.getByLabel(en.support.silent, { exact: true }).check();
+  await page.locator('main input[type=datetime-local]').fill('2099-01-01T18:00');
+  await page.getByRole('button', { name: en.guide.review, exact: true }).click();
+  await dialog.getByText(en.support.kind.animation + ' · workshop.gif', { exact: true }).waitFor();
+  const creating = page.waitForResponse(
+    (r) => r.url() === origin + root + '/broadcasts' && r.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: en.announce.confirm, exact: true }).click();
+  const scheduledResponse = await creating;
+  assert.ok(
+    scheduledResponse.ok(),
+    'Scheduled announcement rejected ' + scheduledResponse.status(),
+  );
+  const announcement = (await scheduledResponse.json()).data;
+  assert.equal(announcement.status, 'scheduled');
+  assert.equal(announcement.contentKind, 'animation');
+  const delivery = page.locator('#delivery-' + announcement.id);
+  await delivery.getByRole('button', { name: en.actions.cancel, exact: true }).click();
+  await delivery.getByText(en.features.cancelled, { exact: true }).waitFor();
   phase = 'form download';
   await page.goto(origin + '/bots/smoke/mini-apps', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Survey QA', exact: true }).click();
@@ -532,6 +583,24 @@ try {
   const club = connected.find((row: { title: string }) => row.title === 'Reading Club');
   const chatPath = '/bots/smoke/chats/' + club.id;
   await page.goto(origin + chatPath);
+  phase = 'mobile Telegram tools offline preview';
+  await page.getByRole('button', { name: tr.tg.open, exact: true }).click();
+  const tools = page.getByRole('dialog');
+  await tools.getByText(tr.tg.offline, { exact: false }).waitFor();
+  await tools.getByLabel(tr.broadcast.messageText, { exact: true }).fill('Local preview');
+  assert.ok(
+    await tools.getByRole('button', { name: tr.tg.review + ' · ' + tr.tg.send }).isDisabled(),
+  );
+  await tools.getByRole('tab', { name: tr.tg.tab.members }).click();
+  assert.equal(await tools.getByRole('tab', { name: tr.tg.tab.invites }).count(), 1);
+  await tools.getByRole('button', { name: tr.actions.close, exact: true }).last().click();
+  await page
+    .getByRole('dialog')
+    .last()
+    .getByRole('button', { name: tr.actions.confirm, exact: true })
+    .click();
+  await tools.waitFor({ state: 'hidden' });
+  phase = 'chat-specific pins';
   await page.getByRole('button', { name: tr.nav.openMenu }).click();
   const chatPin = drawer.getByRole('button', {
     name: tr.nav.pin.replace('{{name}}', modulesTr['night-mode'].name),
@@ -929,7 +998,7 @@ try {
   assert.ok(bytes.length > 1000 && !bytes.includes(Buffer.from('SQLite format 3')));
   assert.equal(issues.length, 0, issues.join(', '));
   console.log(
-    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, responsive bot cards, fixed workspace links, keyboard, search, compact rail, mobile and chat pins, Turkish mobile layout, chat approval, moderation settings, usage guides, lock presets and saved exceptions, night mode, mixed, channel-only and bulk scheduling, editing, cancellation, recovery, legacy grouping, cross-module shortcuts and encrypted download.',
+    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, GIF scheduling and cancellation, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, responsive bot cards, fixed workspace links, keyboard, search, compact rail, mobile and chat pins, Turkish mobile layout, chat approval, moderation settings, usage guides, lock presets and saved exceptions, night mode, mixed, channel-only and bulk scheduling, editing, cancellation, recovery, legacy grouping, cross-module shortcuts and encrypted download.',
   );
 } catch (error) {
   // Never echo generated keys, API bodies or DOM text.

@@ -37,26 +37,28 @@ export function localizeModuleEntry(entry: ModuleEntry, t: TFunction): ModuleEnt
       help: t(`${fieldBase}.help`, { defaultValue: field.help ?? '' }),
     };
   };
-  return {
-    ...entry,
+  const display = {
     searchTerms: [entry.name, t(`${base}.searchTerms`, { defaultValue: '' })].join(' '),
     name: t(`${base}.name`, { defaultValue: entry.name }),
     description: t(`${base}.description`, { defaultValue: entry.description }),
     configFields: entry.configFields?.map(localizeField),
-    crud: entry.crud
-      ? {
-          ...entry.crud,
-          columns: entry.crud.columns.map((column) => ({
-            ...column,
-            label: t(`${base}.columns.${column.key}`, { defaultValue: column.label }),
-          })),
-          formFields: entry.crud.formFields.map(localizeField),
-        }
-      : undefined,
     docs: {
       overview: localizedList(t, `${base}.docs.overview`, entry.docs.overview),
       setup: localizedList(t, `${base}.docs.setup`, entry.docs.setup),
       troubleshooting: localizedList(t, `${base}.docs.troubleshooting`, entry.docs.troubleshooting),
+    },
+  };
+  if (entry.pageType !== 'crud') return { ...entry, ...display };
+  return {
+    ...entry,
+    ...display,
+    crud: {
+      ...entry.crud,
+      columns: entry.crud.columns.map((column) => ({
+        ...column,
+        label: t(`${base}.columns.${column.key}`, { defaultValue: column.label }),
+      })),
+      formFields: entry.crud.formFields.map(localizeField),
     },
   };
 }

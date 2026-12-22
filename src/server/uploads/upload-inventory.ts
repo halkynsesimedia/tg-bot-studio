@@ -56,6 +56,7 @@ export async function pinExport(prisma: PrismaService, bundle: unknown) {
 const sources = [
   ['scheduled_post_files', 'upload_id'],
   ['scheduled_posts', 'media_url'],
+  ['scheduled_posts', 'telegram_json'],
   ['autoresponder_album_files', 'upload_id'],
   ['autoresponders', 'media_url'],
   ['bot_modules', 'config_json'],
@@ -70,6 +71,7 @@ const sources = [
   ['flows', 'graph_json'],
   ['flow_states', 'vars_json'],
   ['broadcasts', 'media_url'],
+  ['broadcasts', 'content_json'],
   ['broadcast_reviews', 'request_json'],
   ['upload_exports', 'upload_id'],
 ] as const;

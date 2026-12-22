@@ -1,3 +1,5 @@
+import { replyPath } from '../registry/featureNavigation';
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { ScreenGuide } from '../components/ModuleGuide';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -28,12 +30,15 @@ import { alpha } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { command } from '../services/query';
 import { useBots } from '../context/BotContext';
 import { useSnackbar } from '../context/SnackbarContext';
+import { BotPortrait } from '../components/BotPortrait';
 import StatusDot, { colorFor } from '../components/StatusDot';
-import PageHeader from '../components/PageHeader';
+import PageHeader from '../components/ui/PageHeader';
 import OnboardingChecklist from '../components/OnboardingChecklist';
+
+const tokenSchema = z.object({ token: z.string(), name: z.string(), selectedPreset: z.string() });
 
 /**
  * Global studio overview: responsive cards of every registered
@@ -44,7 +49,7 @@ import OnboardingChecklist from '../components/OnboardingChecklist';
 export default function BotsOverviewPage(): React.ReactElement {
   const { t, i18n } = useTranslation();
   const numbers = new Intl.NumberFormat(i18n.language);
-  const { bots, refresh, setActiveBotId, loading, error } = useBots();
+  const { bots, refresh, loading, error } = useBots();
   const navigate = useNavigate();
   const [wizardOpen, setWizardOpen] = useState(false);
 
@@ -53,6 +58,7 @@ export default function BotsOverviewPage(): React.ReactElement {
       <PageHeader
         title={t('nav.overview')}
         subtitle={t('bots.overviewSubtitle', { n: bots.length })}
+        guide={<ScreenGuide topic="bots" name={t('nav.overview')} />}
         actions={
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setWizardOpen(true)}>
             {t('bots.addTitle')}
@@ -60,7 +66,6 @@ export default function BotsOverviewPage(): React.ReactElement {
         }
       />
 
-      <ScreenGuide topic="bots" name={t('nav.overview')} />
       {error && (
         <Alert severity="error" action={<Button onClick={refresh}>{t('actions.refresh')}</Button>}>
           {error}
@@ -96,18 +101,12 @@ export default function BotsOverviewPage(): React.ReactElement {
                 component="li"
                 variant="outlined"
                 key={bot.id}
-                sx={(theme) => ({
+                sx={{
                   minWidth: 0,
-                  borderRadius: '16px',
                   containerType: 'inline-size',
-                  background:
-                    'linear-gradient(112deg,' +
-                    alpha('#8575ff', theme.palette.mode === 'dark' ? 0.115 : 0.07) +
-                    ', transparent 54%),' +
-                    theme.palette.background.paper,
                   transition: 'border-color 150ms',
-                  '&:hover, &:focus-within': { borderColor: '#9184ed' },
-                })}
+                  '&:hover, &:focus-within': { borderColor: 'primary.main' },
+                }}
               >
                 <CardActionArea
                   component={Link}
@@ -122,29 +121,27 @@ export default function BotsOverviewPage(): React.ReactElement {
                     color: 'text.primary',
                     textDecoration: 'none',
                     '&:focus-visible': {
-                      outline: '2px solid #9184ed',
+                      outline: '2px solid var(--studio-focus)',
                       outlineOffset: '-3px',
-                      borderRadius: '16px',
+                      borderRadius: 'inherit',
                     },
                     '&:hover .bot-arrow': { color: 'text.primary', transform: 'translateX(2px)' },
                   }}
                 >
                   <Stack direction="row" sx={{ gap: 1.5, alignItems: 'center' }}>
-                    <Box
+                    <BotPortrait
+                      botId={bot.id}
+                      variant="rounded"
                       sx={{
-                        display: 'grid',
-                        placeItems: 'center',
-                        flexShrink: 0,
                         width: 48,
                         height: 48,
-                        borderRadius: '15px',
-                        background: 'linear-gradient(145deg,#9785fa,#5640cb)',
-                        boxShadow: 'inset 0 1px 1px #ffffff45',
-                        color: '#fff',
+                        borderRadius: 1.5,
+                        bgcolor: 'action.selected',
+                        color: 'primary.main',
                       }}
                     >
                       <SmartToyOutlined sx={{ fontSize: 28 }} />
-                    </Box>
+                    </BotPortrait>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography
                         component="h2"
@@ -157,7 +154,7 @@ export default function BotsOverviewPage(): React.ReactElement {
                       </Typography>
                       <Typography
                         variant="body2"
-                        color="text.secondary"
+                        sx={{ color: 'text.secondary' }}
                         noWrap
                         title={bot.username ? '@' + bot.username : bot.id}
                       >
@@ -169,7 +166,7 @@ export default function BotsOverviewPage(): React.ReactElement {
                         display: 'flex',
                         px: 1.15,
                         py: 0.45,
-                        bgcolor: alpha(colorFor(bot.status), 0.11),
+                        bgcolor: (theme) => alpha(colorFor(bot.status, theme.palette), 0.11),
                         borderRadius: 8,
                         '& .MuiTypography-root': {
                           fontWeight: 600,
@@ -219,8 +216,8 @@ export default function BotsOverviewPage(): React.ReactElement {
                         <Typography
                           component="dt"
                           variant="body2"
-                          color="text.secondary"
                           sx={{
+                            color: 'text.secondary',
                             display: 'flex',
                             alignItems: 'center',
                             gap: 0.75,
@@ -265,9 +262,8 @@ export default function BotsOverviewPage(): React.ReactElement {
           open
           onClose={() => setWizardOpen(false)}
           onCreated={(id) => {
-            setActiveBotId(id);
             refresh();
-            navigate(`/bots/${id}/reply`);
+            navigate(replyPath(id));
           }}
         />
       )}
@@ -295,8 +291,12 @@ function AddBotWizard({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showError } = useSnackbar();
-  const [token, setToken] = useState('');
-  const [name, setName] = useState('');
+  const tokenFormState = useStudioForm(
+    () => ({ token: '', name: '', selectedPreset: 'none' as string }),
+    tokenSchema,
+  );
+  const [token, setToken] = useFormField(tokenFormState, 'token');
+  const [name, setName] = useFormField(tokenFormState, 'name');
   const [error, setError] = useState<string | null>(null);
   const [validated, setValidated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -312,7 +312,7 @@ function AddBotWizard({
     setError(null);
     setValidated(null);
     try {
-      const result = await apiFetch<{
+      const result = await command<{
         ok: boolean;
         bot?: { username: string };
         description?: string;
@@ -329,7 +329,7 @@ function AddBotWizard({
     }
   }
 
-  const [selectedPreset, setSelectedPreset] = useState<string>('none');
+  const [selectedPreset, setSelectedPreset] = useFormField(tokenFormState, 'selectedPreset');
 
   /**
    * Persists the bot after a successful validation.
@@ -339,14 +339,14 @@ function AddBotWizard({
     setBusy(true);
     setError(null);
     try {
-      const created = await apiFetch<{ id: string }>('/api/bots', {
+      const created = await command<{ id: string }>('/api/bots', {
         method: 'POST',
         body: JSON.stringify({ token, name }),
       });
       if (selectedPreset !== 'none') {
         // Bot creation succeeds even when the preset fails; surface the
         // preset error instead of silently swallowing it.
-        await apiFetch(`/api/bots/${created.id}/presets/${selectedPreset}`, {
+        await command(`/api/bots/${created.id}/presets/${selectedPreset}`, {
           method: 'POST',
         }).catch((err: unknown) => {
           showError(

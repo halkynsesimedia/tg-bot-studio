@@ -1,13 +1,16 @@
+import { replyPath } from '../registry/featureNavigation';
+import { RuntimeSettings } from './dashboard/RuntimeSettings';
+import { BotMetrics } from './dashboard/BotMetrics';
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { ScreenGuide } from '../components/ModuleGuide';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Alert,
   Box,
   Button,
   Card,
   CardActionArea,
-  CardContent,
   Chip,
   Dialog,
   DialogActions,
@@ -16,7 +19,6 @@ import {
   Divider,
   Grid,
   IconButton,
-  LinearProgress,
   Link,
   ListItemIcon,
   ListItemText,
@@ -27,7 +29,6 @@ import {
   TextField,
   Tooltip,
   Typography,
-  alpha,
 } from '@mui/material';
 import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
@@ -43,9 +44,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
-import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
-import WidgetsOutlinedIcon from '@mui/icons-material/WidgetsOutlined';
+
 import RocketLaunchOutlinedIcon from '@mui/icons-material/RocketLaunchOutlined';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import CampaignIcon from '@mui/icons-material/Campaign';
@@ -55,45 +54,31 @@ import TuneIcon from '@mui/icons-material/Tune';
 import SecurityIcon from '@mui/icons-material/Security';
 import { useTranslation } from 'react-i18next';
 import { BotPortrait } from '../components/BotPortrait';
-import { apiFetch } from '../services/api';
+import { command, read } from '../services/query';
 import UploadStatus from '../components/UploadStatus';
 import { useFileImport } from '../hooks/useFileImport';
-import { useApi } from '../hooks/useApi';
+import { useResource } from '../services/query';
 import { useBots } from '../context/BotContext';
 import { useSnackbar } from '../context/SnackbarContext';
-import StatusDot from '../components/StatusDot';
-import PageHeader from '../components/PageHeader';
-import { LoadingState } from '../components/Feedback';
+
+import PageHeader from '../components/ui/PageHeader';
+import { LoadingState } from '../components/ui/Feedback';
 import BotDiagnosticsDialog from '../components/BotDiagnosticsDialog';
 import BotPresetsDialog from '../components/BotPresetsDialog';
-import ConfirmDialog from '../components/ConfirmDialog';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import AnalyticsCard from '../components/AnalyticsCard';
-import HealthAlertsCard from '../components/HealthAlertsCard';
+
 import TemplateGalleryDialog, { SaveTemplateDialog } from '../components/TemplateGalleryDialog';
 
 import { useLocalizedModules } from '../registry/localize';
 import { moduleIcon } from '../components/ModuleIcons';
 import { openSimulatorWith } from '../utils/simulatorBus';
 import { localizedErrorMessage } from '../utils/errors';
-import { formatNumber } from '../utils/format';
+
+const cloneNameSchema = z.object({ cloneName: z.string(), cloneToken: z.string() });
+const timezoneSchema = z.object({ timezone: z.string() });
 
 /** Curated IANA zones offered for bot-level scheduling. */
-const TIMEZONE_OPTIONS = [
-  'UTC',
-  'Europe/Istanbul',
-  'Europe/London',
-  'Europe/Berlin',
-  'Europe/Moscow',
-  'Asia/Dubai',
-  'Asia/Tbilisi',
-  'Asia/Singapore',
-  'Asia/Tokyo',
-  'America/New_York',
-  'America/Chicago',
-  'America/Los_Angeles',
-  'Australia/Sydney',
-];
-
 /**
  * Contextual bot dashboard: key audience and runtime metrics for the active
  * bot plus diagnostics, cloning, import/export, and starter presets.
@@ -103,14 +88,7 @@ export default function BotDashboardPage(): React.ReactElement {
   const { botId } = useParams<{ botId: string }>();
   const navigate = useNavigate();
   const localizedModules = useLocalizedModules();
-  const {
-    bots,
-    activeBot,
-    setActiveBotId,
-    refresh,
-    loading: botsLoading,
-    error: botsError,
-  } = useBots();
+  const { bots, activeBot, refresh, loading: botsLoading, error: botsError } = useBots();
   const { showSuccess, showError } = useSnackbar();
 
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
@@ -122,12 +100,17 @@ export default function BotDashboardPage(): React.ReactElement {
 
   // Clone dialog state
   const [cloneOpen, setCloneOpen] = useState(false);
-  const [cloneName, setCloneName] = useState('');
-  const [cloneToken, setCloneToken] = useState('');
+  const cloneNameFormState = useStudioForm(
+    () => ({ cloneName: '', cloneToken: '' }),
+    cloneNameSchema,
+  );
+  const [cloneName, setCloneName] = useFormField(cloneNameFormState, 'cloneName');
+  const [cloneToken, setCloneToken] = useFormField(cloneNameFormState, 'cloneToken');
   const [cloneBusy, setCloneBusy] = useState(false);
 
   // Bot operational settings (IANA timezone for scheduled jobs)
-  const [timezone, setTimezone] = useState<string>('UTC');
+  const timezoneFormState = useStudioForm(() => ({ timezone: 'UTC' as string }), timezoneSchema);
+  const [timezone, setTimezone] = useFormField(timezoneFormState, 'timezone');
 
   // File import ref
   const configImport = useFileImport();
@@ -139,28 +122,26 @@ export default function BotDashboardPage(): React.ReactElement {
     data: securityPosture,
     error: securityError,
     reload: reloadSecurity,
-  } = useApi<{
+  } = useResource<{
     isDefaultMasterKey: boolean;
     isDefaultJwtSecret: boolean;
-  }>('/api/auth/security-status', []);
+  }>('/api/auth/security-status');
 
   const botIdNumber = bot?.id;
-  const { data: botSettings } = useApi<{ timezone: string; allowedGroupId?: string }>(
+  const { data: botSettings } = useResource<{ timezone: string; allowedGroupId?: string }>(
     botIdNumber ? `/api/bots/${botIdNumber}/settings` : null,
-    [botIdNumber],
   );
 
-  const { data: moduleStates } = useApi<Array<{ key: string; name: string; isEnabled: boolean }>>(
-    botIdNumber ? `/api/bots/${botIdNumber}/modules` : null,
-    [botIdNumber],
-  );
+  const { data: moduleStates } = useResource<
+    Array<{ key: string; name: string; isEnabled: boolean }>
+  >(botIdNumber ? `/api/bots/${botIdNumber}/modules` : null);
 
-  const { data: attention, loading: loadingAttention } = useApi<{
+  const { data: attention, loading: loadingAttention } = useResource<{
     telegramId: number;
     senderName: string | null;
     awaiting: boolean;
   }>(botIdNumber ? `/api/bots/${botIdNumber}/support/attention` : null);
-  const { data: deliveries, loading: loadingDeliveries } = useApi<
+  const { data: deliveries, loading: loadingDeliveries } = useResource<
     { id: string; status: string; failed_count: number; unconfirmedCount: number }[]
   >(botIdNumber ? `/api/bots/${botIdNumber}/broadcasts` : null);
   const supportRequest = !loadingAttention && attention;
@@ -180,7 +161,7 @@ export default function BotDashboardPage(): React.ReactElement {
 
   useEffect(() => {
     if (botSettings) setTimezone(botSettings.timezone || 'UTC');
-  }, [botSettings]);
+  }, [setTimezone, botSettings]);
 
   /**
    * Persists the bot time zone used by scheduled jobs (leaderboards etc.).
@@ -190,19 +171,13 @@ export default function BotDashboardPage(): React.ReactElement {
   function handleTimezoneChange(zone: string): void {
     if (!currentBot) return;
     setTimezone(zone);
-    apiFetch(`/api/bots/${currentBot.id}/settings`, {
+    command(`/api/bots/${currentBot.id}/settings`, {
       method: 'PATCH',
       body: JSON.stringify({ timezone: zone }),
     })
       .then(() => showSuccess(t('bots.timezoneSaved')))
       .catch((err: Error) => showError(localizedErrorMessage(err)));
   }
-
-  useEffect(() => {
-    if (bot && activeBot?.id !== bot.id) {
-      setActiveBotId(bot.id);
-    }
-  }, [bot, activeBot, setActiveBotId]);
 
   if (!bot) {
     return (
@@ -262,7 +237,7 @@ export default function BotDashboardPage(): React.ReactElement {
   }>;
 
   function toggleActive(active: boolean): void {
-    void apiFetch(`/api/bots/${currentBot.id}`, {
+    void command(`/api/bots/${currentBot.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ isActive: active }),
     })
@@ -274,7 +249,7 @@ export default function BotDashboardPage(): React.ReactElement {
   }
 
   function handleDeleteBot(): void {
-    apiFetch(`/api/bots/${currentBot.id}`, { method: 'DELETE' })
+    command(`/api/bots/${currentBot.id}`, { method: 'DELETE' })
       .then(() => {
         showSuccess(t('bots.deleted', { name: currentBot.name }));
         setDeleteConfirmOpen(false);
@@ -293,7 +268,7 @@ export default function BotDashboardPage(): React.ReactElement {
   function handleCloneSubmit(): void {
     if (!cloneToken.trim()) return;
     setCloneBusy(true);
-    apiFetch(`/api/bots/${currentBot.id}/clone`, {
+    command(`/api/bots/${currentBot.id}/clone`, {
       method: 'POST',
       body: JSON.stringify({ name: cloneName, token: cloneToken.trim() }),
     })
@@ -308,7 +283,7 @@ export default function BotDashboardPage(): React.ReactElement {
   }
 
   function handleExportConfig(): void {
-    apiFetch(`/api/bots/${currentBot.id}/export`)
+    read(`/api/bots/${currentBot.id}/export`)
       .then((data: any) => {
         const jsonStr = JSON.stringify(data, null, 2);
         const blob = new Blob([jsonStr], { type: 'application/json' });
@@ -337,37 +312,6 @@ export default function BotDashboardPage(): React.ReactElement {
     event.target.value = '';
   }
 
-  const kpiStats = [
-    {
-      label: t('bots.subscribers'),
-      value: formatNumber(bot.subscribers),
-      icon: PeopleAltOutlinedIcon,
-      color: '#2563eb',
-      link: `/bots/${currentBot.id}/m/crm`,
-    },
-    {
-      label: t('bots.volume24h'),
-      value: formatNumber(bot.dailyVolume),
-      icon: ForumOutlinedIcon,
-      color: '#16a34a',
-    },
-    {
-      label: t('bots.activeModules'),
-      value: `${bot.activeModules} / ${totalModules ?? '…'}`,
-      icon: WidgetsOutlinedIcon,
-      color: '#8b5cf6',
-      progress: totalModules ? (bot.activeModules / totalModules) * 100 : 0,
-      link: `/bots/${currentBot.id}/modules`,
-    },
-    {
-      label: t('bots.miniApps'),
-      value: bot.miniApps,
-      icon: RocketLaunchOutlinedIcon,
-      color: '#d97706',
-      link: `/bots/${currentBot.id}/mini-apps`,
-    },
-  ];
-
   const firstRule = localStorage.getItem('studio-first-rule-' + currentBot.id);
   const resumeReply =
     firstRule && !localStorage.getItem('studio-first-reply-tested-' + currentBot.id);
@@ -381,7 +325,6 @@ export default function BotDashboardPage(): React.ReactElement {
         'Interactive conversations & journey automations',
       icon: AccountTreeIcon,
       path: `/bots/${currentBot.id}/m/flows`,
-      color: '#3b82f6',
     },
     {
       key: 'broadcast',
@@ -391,7 +334,6 @@ export default function BotDashboardPage(): React.ReactElement {
         'Targeted audience announcements and campaigns',
       icon: CampaignIcon,
       path: `/bots/${currentBot.id}/m/broadcast`,
-      color: '#10b981',
     },
     {
       key: 'crm',
@@ -401,7 +343,6 @@ export default function BotDashboardPage(): React.ReactElement {
         'Subscriber directory, tags, activity & notes',
       icon: GroupsIcon,
       path: `/bots/${currentBot.id}/m/crm`,
-      color: '#8b5cf6',
     },
     {
       key: 'mini-apps',
@@ -409,7 +350,6 @@ export default function BotDashboardPage(): React.ReactElement {
       description: t('modules.mini-apps.description'),
       icon: RocketLaunchOutlinedIcon,
       path: `/bots/${currentBot.id}/mini-apps`,
-      color: '#f59e0b',
     },
     {
       key: 'support',
@@ -419,7 +359,6 @@ export default function BotDashboardPage(): React.ReactElement {
         'Customer helpdesk, agent tickets and live inbox',
       icon: SupportAgentIcon,
       path: `/bots/${currentBot.id}/m/support`,
-      color: '#ec4899',
     },
     {
       key: 'modules',
@@ -427,14 +366,13 @@ export default function BotDashboardPage(): React.ReactElement {
       description: t('bots.modulesHint'),
       icon: TuneIcon,
       path: `/bots/${currentBot.id}/modules`,
-      color: '#6366f1',
     },
   ];
 
   return (
     <Box sx={{ pb: 6 }}>
       {/* Breadcrumb Navigation */}
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 2 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 0.75 }}>
         <Link
           component="button"
           type="button"
@@ -494,15 +432,14 @@ export default function BotDashboardPage(): React.ReactElement {
         sx={{
           p: { xs: 2.5, md: 3 },
           mb: 3,
-          borderRadius: 3,
         }}
       >
         <Stack
-          direction={{ xs: 'column', md: 'row' }}
+          direction={{ xs: 'column', lg: 'row' }}
           spacing={3}
           sx={{
             justifyContent: 'space-between',
-            alignItems: { xs: 'stretch', md: 'center' },
+            alignItems: { xs: 'stretch', lg: 'center' },
           }}
         >
           {/* Bot Profile */}
@@ -513,9 +450,9 @@ export default function BotDashboardPage(): React.ReactElement {
                 sx={{
                   width: { xs: 56, sm: 64 },
                   height: { xs: 56, sm: 64 },
-                  borderRadius: 2.5,
-                  bgcolor: 'primary.main',
-                  color: 'primary.contrastText',
+                  borderRadius: 1.5,
+                  bgcolor: 'action.selected',
+                  color: 'primary.main',
                 }}
               >
                 <SmartToyIcon sx={{ fontSize: { xs: 32, sm: 38 } }} />
@@ -528,7 +465,7 @@ export default function BotDashboardPage(): React.ReactElement {
                   width: 14,
                   height: 14,
                   borderRadius: '50%',
-                  bgcolor: bot.is_active === 1 ? '#16a34a' : '#94a3b8',
+                  bgcolor: bot.is_active === 1 ? 'success.main' : 'text.disabled',
                   border: '2.5px solid',
                   borderColor: 'background.paper',
                 }}
@@ -536,20 +473,8 @@ export default function BotDashboardPage(): React.ReactElement {
             </Box>
 
             <Box sx={{ minWidth: 0 }}>
-              <Stack
-                direction="row"
-                spacing={1.5}
-                sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
-              >
-                <Typography
-                  variant="h5"
-                  component="h1"
-                  sx={{
-                    fontWeight: 800,
-                    letterSpacing: '-0.02em',
-                    lineHeight: 1.2,
-                  }}
-                >
+              <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+                <Typography variant="h5" component="h1">
                   {bot.name}
                 </Typography>
 
@@ -561,20 +486,12 @@ export default function BotDashboardPage(): React.ReactElement {
                         width: 6,
                         height: 6,
                         borderRadius: '50%',
-                        bgcolor: bot.is_active === 1 ? '#16a34a' : '#94a3b8',
+                        bgcolor: bot.is_active === 1 ? 'success.main' : 'text.disabled',
                       }}
                     />
                   }
                   label={bot.is_active === 1 ? t('status.active') : t('status.paused')}
-                  sx={{
-                    fontWeight: 600,
-                    fontSize: '0.75rem',
-                    bgcolor: bot.is_active === 1 ? alpha('#16a34a', 0.12) : 'action.hover',
-                    color: bot.is_active === 1 ? '#16a34a' : 'text.secondary',
-                    border: `1px solid ${
-                      bot.is_active === 1 ? alpha('#16a34a', 0.25) : 'transparent'
-                    }`,
-                  }}
+                  color={bot.is_active === 1 ? 'success' : 'default'}
                 />
 
                 <Tooltip title={bot.is_active === 1 ? t('features.pause') : t('features.resume')}>
@@ -591,7 +508,6 @@ export default function BotDashboardPage(): React.ReactElement {
 
               <Stack
                 direction="row"
-                spacing={1.5}
                 sx={{
                   alignItems: 'center',
                   mt: 1,
@@ -634,7 +550,7 @@ export default function BotDashboardPage(): React.ReactElement {
                 <Chip
                   size="small"
                   variant="outlined"
-                  icon={<AccessTimeIcon sx={{ fontSize: '13px !important' }} />}
+                  icon={<AccessTimeIcon />}
                   label={timezone}
                   sx={{ height: 22, fontSize: '0.7rem', fontWeight: 500 }}
                 />
@@ -645,12 +561,12 @@ export default function BotDashboardPage(): React.ReactElement {
           {/* Action Toolbar */}
           <Stack
             direction="row"
-            spacing={1}
             sx={{
               alignItems: 'center',
               flexWrap: 'wrap',
               gap: 1,
-              justifyContent: { xs: 'flex-start', sm: 'flex-end' },
+              justifyContent: { xs: 'flex-start', lg: 'flex-end' },
+              maxWidth: { lg: '48%' },
               pt: { xs: 1, md: 0 },
             }}
           >
@@ -659,7 +575,6 @@ export default function BotDashboardPage(): React.ReactElement {
               size="medium"
               startIcon={<HealthAndSafetyIcon />}
               onClick={() => setDiagnosticsOpen(true)}
-              sx={{ borderRadius: 2 }}
             >
               {t('nav.diagnostics')}
             </Button>
@@ -669,11 +584,6 @@ export default function BotDashboardPage(): React.ReactElement {
               size="medium"
               startIcon={<AutoFixHighIcon />}
               onClick={() => setPresetsOpen(true)}
-              sx={{
-                borderRadius: 2,
-                boxShadow: 'none',
-                '&:hover': { boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)' },
-              }}
             >
               {t('actions.applyPreset')}
             </Button>
@@ -684,7 +594,6 @@ export default function BotDashboardPage(): React.ReactElement {
                 size="medium"
                 startIcon={<SmartToyIcon />}
                 onClick={() => openSimulatorWith('/start')}
-                sx={{ borderRadius: 2 }}
               >
                 {t('simulator.title')}
               </Button>
@@ -698,7 +607,6 @@ export default function BotDashboardPage(): React.ReactElement {
               sx={{
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 2,
                 p: 1,
               }}
             >
@@ -713,18 +621,7 @@ export default function BotDashboardPage(): React.ReactElement {
               onClose={() => setMenuAnchorEl(null)}
               anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
               transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-              slotProps={{
-                paper: {
-                  sx: {
-                    borderRadius: 2.5,
-                    minWidth: 230,
-                    boxShadow: (th) =>
-                      th.palette.mode === 'dark'
-                        ? '0 12px 28px rgba(0,0,0,0.6)'
-                        : '0 12px 28px rgba(15,23,42,0.12)',
-                  },
-                },
-              }}
+              slotProps={{ paper: { sx: { minWidth: 230 } } }}
             >
               <MenuItem
                 onClick={() => {
@@ -827,11 +724,13 @@ export default function BotDashboardPage(): React.ReactElement {
           variant="contained"
           onClick={() =>
             navigate(
-              `/bots/${currentBot.id}/reply${resumeReply ? '?rule=' + encodeURIComponent(firstRule!) : ''}`,
+              resumeReply
+                ? replyPath(currentBot.id, firstRule)
+                : `/bots/${currentBot.id}/m/autoresponder`,
             )
           }
         >
-          {t(resumeReply ? 'guide.retest' : 'guide.reply')}
+          {t(resumeReply ? 'guide.retest' : 'modules.autoresponder.name')}
         </Button>
         <Button variant="outlined" onClick={() => navigate(`/bots/${currentBot.id}/m/broadcast`)}>
           {t('guide.broadcast')}
@@ -872,105 +771,7 @@ export default function BotDashboardPage(): React.ReactElement {
         </Card>
       )}
 
-      {/* Top-Level KPI Metric Cards */}
-      <Grid container spacing={2.5} sx={{ mb: 3 }}>
-        {kpiStats.map((stat) => {
-          const Icon = stat.icon;
-          const isClickable = Boolean(stat.link);
-          return (
-            <Grid size={{ xs: 12, sm: 6, lg: 3 }} key={stat.label}>
-              <Card
-                sx={{
-                  borderRadius: 3,
-                  height: '100%',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  transition: 'all 0.2s ease',
-                  '&:hover': isClickable
-                    ? {
-                        transform: 'translateY(-2px)',
-                        boxShadow: (th) =>
-                          th.palette.mode === 'dark'
-                            ? '0 10px 20px -5px rgba(0,0,0,0.5)'
-                            : '0 10px 20px -5px rgba(15,23,42,0.08)',
-                        borderColor: stat.color,
-                        cursor: 'pointer',
-                      }
-                    : undefined,
-                }}
-                onClick={stat.link ? () => navigate(stat.link!) : undefined}
-              >
-                <CardContent sx={{ p: 2.5, pb: '20px !important' }}>
-                  <Stack
-                    direction="row"
-                    sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}
-                  >
-                    <Box>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          color: 'text.secondary',
-                          fontWeight: 600,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.05em',
-                          display: 'block',
-                        }}
-                      >
-                        {stat.label}
-                      </Typography>
-                      <Typography
-                        variant="h4"
-                        sx={{
-                          fontWeight: 800,
-                          letterSpacing: '-0.02em',
-                          mt: 0.5,
-                        }}
-                      >
-                        {stat.value}
-                      </Typography>
-                    </Box>
-
-                    <Box
-                      sx={{
-                        p: 1.25,
-                        borderRadius: 2.5,
-                        bgcolor: alpha(stat.color, 0.1),
-                        color: stat.color,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Icon fontSize="medium" />
-                    </Box>
-                  </Stack>
-
-                  {stat.progress !== undefined ? (
-                    <Box sx={{ mt: 1 }}>
-                      <LinearProgress
-                        aria-label={stat.label}
-                        variant="determinate"
-                        value={stat.progress}
-                        sx={{
-                          height: 6,
-                          borderRadius: 3,
-                          bgcolor: alpha(stat.color, 0.15),
-                          '& .MuiLinearProgress-bar': {
-                            bgcolor: stat.color,
-                            borderRadius: 3,
-                          },
-                        }}
-                      />
-                    </Box>
-                  ) : null}
-                </CardContent>
-              </Card>
-            </Grid>
-          );
-        })}
-      </Grid>
-
+      <BotMetrics bot={bot} totalModules={totalModules} />
       {/* Main Workspace (Left 8 cols, Right 4 cols) */}
       <Grid container spacing={3}>
         {/* Left Column: Analytics & Quick Feature Hub */}
@@ -982,7 +783,7 @@ export default function BotDashboardPage(): React.ReactElement {
             )}
 
             {/* Quick Access & Feature Hub */}
-            <Card sx={{ p: 3, borderRadius: 3 }}>
+            <Card sx={{ p: 3 }}>
               <Stack spacing={3}>
                 <Stack
                   direction={{ xs: 'column', sm: 'row' }}
@@ -1020,14 +821,8 @@ export default function BotDashboardPage(): React.ReactElement {
                         <Card
                           variant="outlined"
                           sx={{
-                            borderRadius: 2.5,
-                            transition: 'all 0.2s ease',
-                            '&:hover': {
-                              borderColor: shortcut.color,
-                              bgcolor: (th) =>
-                                alpha(shortcut.color, th.palette.mode === 'dark' ? 0.06 : 0.03),
-                              transform: 'translateY(-2px)',
-                            },
+                            transition: 'border-color 150ms',
+                            '&:hover': { borderColor: 'primary.main' },
                           }}
                         >
                           <CardActionArea onClick={() => navigate(shortcut.path)} sx={{ p: 2 }}>
@@ -1036,8 +831,8 @@ export default function BotDashboardPage(): React.ReactElement {
                                 sx={{
                                   p: 1.25,
                                   borderRadius: 2,
-                                  bgcolor: alpha(shortcut.color, 0.12),
-                                  color: shortcut.color,
+                                  bgcolor: 'action.selected',
+                                  color: 'primary.main',
                                   display: 'flex',
                                   alignItems: 'center',
                                   justifyContent: 'center',
@@ -1085,6 +880,8 @@ export default function BotDashboardPage(): React.ReactElement {
                     sx={{
                       justifyContent: 'space-between',
                       alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 0.5,
                       mb: 1.5,
                     }}
                   >
@@ -1112,24 +909,27 @@ export default function BotDashboardPage(): React.ReactElement {
                         return (
                           <Chip
                             key={m.key}
-                            icon={<Icon sx={{ fontSize: '15px !important' }} />}
+                            icon={<Icon />}
                             label={displayName}
                             onClick={() => navigate(`/bots/${bot.id}/m/${m.key}`)}
                             clickable
                             variant="outlined"
                             size="small"
                             sx={{
-                              borderRadius: 2,
-                              py: 1.75,
+                              minHeight: 30,
+                              height: 'auto',
                               fontSize: '0.8rem',
                               fontWeight: 500,
-                              bgcolor: (th) =>
-                                th.palette.mode === 'dark'
-                                  ? 'rgba(255,255,255,0.02)'
-                                  : 'rgba(15,23,42,0.02)',
-                              '&:hover': {
+                              bgcolor: 'action.hover',
+                              '& > .MuiChip-label': {
+                                whiteSpace: 'normal',
+                                overflowWrap: 'anywhere',
+                                py: 0.5,
+                              },
+                              '&:hover, &.Mui-focusVisible': {
+                                color: 'primary.main',
                                 borderColor: 'primary.main',
-                                bgcolor: (th) => alpha(th.palette.primary.main, 0.08),
+                                bgcolor: 'action.selected',
                               },
                             }}
                           />
@@ -1143,203 +943,11 @@ export default function BotDashboardPage(): React.ReactElement {
           </Box>
         </Grid>
 
-        {/* Right Column: Health Alerts & Settings */}
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {/* Health & Alerts Card */}
-            <HealthAlertsCard botId={currentBot.id} />
-
-            {/* Operational Settings Card */}
-            <Card sx={{ p: 2.5, borderRadius: 3 }}>
-              <Stack spacing={2.5}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-                  <Box
-                    sx={{
-                      p: 0.75,
-                      borderRadius: 1.5,
-                      bgcolor: (th) => alpha(th.palette.primary.main, 0.1),
-                      color: 'primary.main',
-                      display: 'flex',
-                    }}
-                  >
-                    <AccessTimeIcon fontSize="small" />
-                  </Box>
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                      {t('bots.timezoneLabel')}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      {timezone}
-                    </Typography>
-                  </Box>
-                </Box>
-
-                <Typography variant="caption" sx={{ color: 'text.secondary', lineHeight: 1.4 }}>
-                  {t('bots.timezoneDesc')}
-                </Typography>
-
-                <TextField
-                  select
-                  size="small"
-                  fullWidth
-                  value={timezone}
-                  onChange={(event) => handleTimezoneChange(event.target.value)}
-                  label={t('bots.timezoneLabel')}
-                  slotProps={{
-                    input: { sx: { borderRadius: 2 } },
-                  }}
-                >
-                  {TIMEZONE_OPTIONS.map((zone) => (
-                    <MenuItem key={zone} value={zone}>
-                      {zone}
-                    </MenuItem>
-                  ))}
-                </TextField>
-
-                <Button
-                  component={RouterLink}
-                  to={`/bots/${currentBot.id}/m/connections`}
-                  size="small"
-                >
-                  {t('nav.chatConnections')}
-                </Button>
-                <Divider />
-
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  {t('bots.runtimeInfo')}
-                </Typography>
-
-                <Stack spacing={1.25}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      Bot ID
-                    </Typography>
-                    <Typography variant="caption" sx={{ fontWeight: 700, fontFamily: 'monospace' }}>
-                      #{bot.id}
-                    </Typography>
-                  </Box>
-
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      Telegram
-                    </Typography>
-                    <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                      {bot.username ? `@${bot.username}` : '-'}
-                    </Typography>
-                  </Box>
-
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      {t('common.status')}
-                    </Typography>
-                    <StatusDot status={bot.status} />
-                  </Box>
-
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      {t('status.active')}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        fontWeight: 700,
-                        color: bot.is_active === 1 ? 'success.main' : 'text.disabled',
-                      }}
-                    >
-                      {bot.is_active === 1 ? t('status.active') : t('status.inactive')}
-                    </Typography>
-                  </Box>
-                </Stack>
-
-                {bot.username && (
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    fullWidth
-                    startIcon={<OpenInNewIcon />}
-                    href={`https://t.me/${bot.username}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    sx={{ borderRadius: 2 }}
-                  >
-                    {t('bots.openTelegram')}
-                  </Button>
-                )}
-              </Stack>
-            </Card>
-
-            {/* Sandbox Simulator Card */}
-            <Card
-              sx={{
-                p: 2.5,
-                borderRadius: 3,
-              }}
-            >
-              <Stack spacing={2}>
-                <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                  <Box
-                    sx={{
-                      p: 1,
-                      borderRadius: 2,
-                      bgcolor: 'primary.main',
-                      color: 'primary.contrastText',
-                      display: 'flex',
-                    }}
-                  >
-                    <SmartToyIcon fontSize="small" />
-                  </Box>
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                      {t('bots.launchSimulator')}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                      {t('simulator.title')}
-                    </Typography>
-                  </Box>
-                </Stack>
-
-                <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
-                  {t('bots.launchSimulatorDesc')}
-                </Typography>
-
-                <Button
-                  variant="contained"
-                  size="small"
-                  fullWidth
-                  startIcon={<SmartToyIcon />}
-                  onClick={() => openSimulatorWith('/start')}
-                  sx={{ borderRadius: 2 }}
-                >
-                  {t('simulator.title')}
-                </Button>
-              </Stack>
-            </Card>
-          </Box>
-        </Grid>
+        <RuntimeSettings
+          bot={bot}
+          timezone={timezone}
+          handleTimezoneChange={handleTimezoneChange}
+        />
       </Grid>
 
       {/* Clone Bot Dialog */}

@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { TargetShortcuts } from './TargetShortcuts';
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -20,7 +21,9 @@ import { useTranslation } from 'react-i18next';
 import { useBots } from '../context/BotContext';
 import { useConnections, connectionsRoute } from '../context/ConnectionsContext';
 import { useSnackbar } from '../context/SnackbarContext';
-import { apiFetch } from '../services/api';
+import { command } from '../services/query';
+
+const manualSchema = z.object({ manual: z.boolean() });
 
 /** Sentinel menu value switching the picker into free-form id entry. */
 const MANUAL_VALUE = '__manual__';
@@ -211,7 +214,8 @@ export function ConnectionSelect({
   );
   const { activeBot } = useBots();
   const targetBotId = botId || activeBot?.id;
-  const [manual, setManual] = useState(false);
+  const manualFormState = useStudioForm(() => ({ manual: false }), manualSchema);
+  const [manual, setManual] = useFormField(manualFormState, 'manual');
   const [syncing, setSyncing] = useState(false);
 
   const rawStr = value === undefined || value === null ? '' : String(value).trim();
@@ -228,10 +232,13 @@ export function ConnectionSelect({
     if (!targetBotId || syncing) return;
     setSyncing(true);
     try {
-      const res = await apiFetch<{ synced: number }>(`/api/bots/${targetBotId}/connections/sync`, {
+      const res = await command<{ synced: number }>(`/api/bots/${targetBotId}/connections/sync`, {
         method: 'POST',
       });
-      await refresh(targetBotId);
+      if (!(await refresh(targetBotId))) {
+        showError(t('studio.savedRefreshFailed'));
+        return;
+      }
       showSuccess(
         t('connections.syncedCount', { count: res.synced }) || `Synced ${res.synced} chats`,
       );
@@ -410,10 +417,13 @@ export function ConnectionMultiSelect({
     if (!targetBotId || syncing) return;
     setSyncing(true);
     try {
-      const res = await apiFetch<{ synced: number }>(`/api/bots/${targetBotId}/connections/sync`, {
+      const res = await command<{ synced: number }>(`/api/bots/${targetBotId}/connections/sync`, {
         method: 'POST',
       });
-      await refresh(targetBotId);
+      if (!(await refresh(targetBotId))) {
+        showError(t('studio.savedRefreshFailed'));
+        return;
+      }
       showSuccess(
         t('connections.syncedCount', { count: res.synced }) || `Synced ${res.synced} chats`,
       );

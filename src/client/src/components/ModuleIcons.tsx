@@ -44,7 +44,6 @@ import FindInPageIcon from '@mui/icons-material/FindInPage';
 
 /** Module keys mapped to their icon components. */
 const MODULE_ICON_COMPONENTS: Record<string, React.ElementType> = {
-  'quick-reply': ForumIcon,
   'mini-app-list': PhoneIphoneIcon,
   connections: CableIcon,
   'start-menu': MenuBookIcon,

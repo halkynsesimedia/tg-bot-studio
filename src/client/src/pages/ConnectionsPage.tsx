@@ -1,3 +1,8 @@
+import { TelegramTools } from './telegram/TelegramTools';
+import ModuleGuide from '../components/ModuleGuide';
+import { ChatApprovals, typeLabel } from './connections/ChatApprovals';
+
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -37,17 +42,20 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useBots } from '../context/BotContext';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
-import { apiFetch } from '../services/api';
-import PageHeader from '../components/PageHeader';
-import ConfirmDialog from '../components/ConfirmDialog';
+
+import { useResource, command } from '../services/query';
+import PageHeader from '../components/ui/PageHeader';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import { LiveTelegramProfile } from '../components/TelegramProfileSummary';
 import ScanAccountsSection from '../components/ScanAccountsSection';
-import { LoadingState } from '../components/Feedback';
+import { LoadingState } from '../components/ui/Feedback';
 import { useConnections } from '../context/ConnectionsContext';
 import type { ChatConnection } from '../context/ConnectionsContext';
 import type { ModuleEntry } from '../registry/modules';
 import { localizedErrorMessage } from '../utils/errors';
+
+const groupRestrictionSchema = z.object({ groupRestriction: z.string() });
+const editorFormSchema = z.object({ form: z.record(z.string(), z.unknown()).nullable() });
 
 /** Blank dialog form for a new connection. */
 const BLANK_FORM = { title: '', type: 'channel', chatId: '', username: '' };
@@ -69,195 +77,6 @@ function chipColor(type: string): 'primary' | 'success' | 'secondary' {
  * @param {TFunction} t - i18next translator.
  * @returns {string} Translated type label.
  */
-function typeLabel(type: string, t: TFunction): string {
-  if (type === 'channel') return t('connections.typeChannel');
-  if (type === 'supergroup') return t('connections.typeSupergroup');
-  return t('connections.typeGroup');
-}
-
-interface Discovery {
-  chatId: string;
-  title: string;
-  type: string;
-  rejected: boolean;
-}
-
-function ChatApprovals({ botId }: { botId: string }) {
-  const { t } = useTranslation();
-  const { connections, refresh } = useConnections();
-  const [preference, setPreference] = useState<{ isEnabled: boolean; autoApprove: boolean } | null>(
-    null,
-  );
-  const [rows, setRows] = useState<Discovery[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const abort = new AbortController();
-    apiFetch<Array<{ key: string; isEnabled: boolean; config: Record<string, unknown> }>>(
-      `/api/bots/${botId}/modules`,
-      { signal: abort.signal },
-    )
-      .then((modules) => {
-        const found = modules.find((entry) => entry.key === 'connections');
-        if (!abort.signal.aborted)
-          setPreference({
-            isEnabled: found?.isEnabled ?? false,
-            autoApprove: found?.config.autoApprove === true,
-          });
-      })
-      .catch((err: Error) => {
-        if (!abort.signal.aborted) setError(localizedErrorMessage(err));
-      });
-    return () => abort.abort();
-  }, [botId]);
-
-  useEffect(() => {
-    const abort = new AbortController();
-    async function load() {
-      try {
-        const result = await apiFetch<Discovery[]>(`/api/bots/${botId}/connections/discoveries`, {
-          signal: abort.signal,
-        });
-        if (!abort.signal.aborted) {
-          setRows(result);
-          setFailed(false);
-        }
-      } catch {
-        if (!abort.signal.aborted) setFailed(true);
-      }
-    }
-    void load();
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void load();
-    }, 30000);
-    return () => {
-      abort.abort();
-      window.clearInterval(timer);
-    };
-  }, [botId, connections]);
-
-  async function toggle(autoApprove: boolean) {
-    if (!preference || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await apiFetch(`/api/bots/${botId}/modules/connections`, {
-        method: 'PUT',
-        body: JSON.stringify({ isEnabled: preference.isEnabled, config: { autoApprove } }),
-      });
-      setPreference({ ...preference, autoApprove });
-    } catch (err) {
-      setError(localizedErrorMessage(err as Error));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function review(chatId: string, approve: boolean) {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await apiFetch(`/api/bots/${botId}/connections/discoveries/${chatId}`, {
-        method: 'POST',
-        body: JSON.stringify({ approve }),
-      });
-      setRows((current) =>
-        approve
-          ? current.filter((row) => row.chatId !== chatId)
-          : current.map((row) => (row.chatId === chatId ? { ...row, rejected: true } : row)),
-      );
-    } catch (err) {
-      setError(localizedErrorMessage(err as Error));
-    } finally {
-      await refresh(botId);
-      setBusy(false);
-    }
-  }
-
-  const pending = rows.filter((row) => !row.rejected);
-  const rejected = rows.filter((row) => row.rejected);
-  function renderRow(row: Discovery) {
-    return (
-      <Stack
-        key={row.chatId}
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1}
-        sx={{ py: 1.5, borderTop: 1, borderColor: 'divider', alignItems: { sm: 'center' } }}
-      >
-        <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-          <Typography variant="subtitle2" dir="auto">
-            {row.title}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {typeLabel(row.type, t)} · {row.chatId}
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1}>
-          {!row.rejected && (
-            <Button
-              size="small"
-              color="error"
-              disabled={busy}
-              onClick={() => void review(row.chatId, false)}
-            >
-              {t('connections.reject')}
-            </Button>
-          )}
-          <Button
-            size="small"
-            variant={row.rejected ? 'outlined' : 'contained'}
-            disabled={busy}
-            onClick={() => void review(row.chatId, true)}
-          >
-            {t('connections.approve')}
-          </Button>
-        </Stack>
-      </Stack>
-    );
-  }
-
-  return (
-    <Card sx={{ p: 2, mb: 2 }}>
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 1 }}>
-        <Box sx={{ flex: 1 }}>
-          <Typography variant="subtitle1">{t('connections.autoApprove')}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {t('connections.approvalHint')}
-          </Typography>
-        </Box>
-        <Switch
-          checked={preference?.autoApprove ?? false}
-          disabled={!preference || busy}
-          onChange={(event) => void toggle(event.target.checked)}
-          slotProps={{ input: { 'aria-label': t('connections.autoApprove') } }}
-        />
-      </Stack>
-      {error && <Alert severity="error">{error}</Alert>}
-      {failed && <Alert severity="error">{t('ux.groupsFailed')}</Alert>}
-      {pending.length > 0 && (
-        <Typography variant="subtitle2" color="warning.main" sx={{ py: 1 }}>
-          {t('connections.pending')} ({pending.length})
-        </Typography>
-      )}
-      {pending.map(renderRow)}
-      {rejected.length > 0 && (
-        <Box
-          component="details"
-          sx={{ mt: 1, '& summary': { cursor: 'pointer', color: 'text.secondary' } }}
-        >
-          <summary>
-            {t('connections.rejected')} ({rejected.length})
-          </summary>
-          {rejected.map(renderRow)}
-        </Box>
-      )}
-    </Card>
-  );
-}
-
 /**
  * Chat Connections page: approved targets and discoveries awaiting review.
  * @param {object} props - Component props.
@@ -276,29 +95,40 @@ export default function ConnectionsPage({
   const navigate = useNavigate();
   const { bots } = useBots();
   const username = bots.find((bot) => bot.id === botId)?.username;
-  const [groupRestriction, setGroupRestriction] = useState('');
+  const groupRestrictionFormState = useStudioForm(
+    () => ({ groupRestriction: '' }),
+    groupRestrictionSchema,
+  );
+  const [groupRestriction, setGroupRestriction] = useFormField(
+    groupRestrictionFormState,
+    'groupRestriction',
+  );
+  const restriction = useResource<{ allowedGroupId: string | null }>(`/api/bots/${botId}/settings`);
+  const [changingRestriction, setChangingRestriction] = useState(false);
   useEffect(() => {
-    const abort = new AbortController();
-    apiFetch<{ allowedGroupId?: string }>(`/api/bots/${botId}/settings`, { signal: abort.signal })
-      .then((settings) => {
-        if (!abort.signal.aborted) setGroupRestriction(settings.allowedGroupId ?? '');
-      })
-      .catch(() => undefined);
-    return () => abort.abort();
-  }, [botId]);
-
+    if (restriction.data) setGroupRestriction(restriction.data.allowedGroupId ?? '');
+  }, [restriction.data, setGroupRestriction]);
   async function updateGroupRestriction(groupId: string) {
-    const settings = await apiFetch<{ allowedGroupId?: string }>(`/api/bots/${botId}/settings`, {
-      method: 'PATCH',
-      body: JSON.stringify({ allowedGroupId: groupId || null }),
-    });
-    setGroupRestriction(settings.allowedGroupId ?? '');
+    setChangingRestriction(true);
+    try {
+      const settings = await command<{ allowedGroupId?: string }>(`/api/bots/${botId}/settings`, {
+        method: 'PATCH',
+        body: JSON.stringify({ allowedGroupId: groupId || null }),
+      });
+      setGroupRestriction(settings.allowedGroupId ?? '');
+    } finally {
+      setChangingRestriction(false);
+    }
   }
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'scan-accounts' ? 'scan-accounts' : 'chats';
   const { connections, loading, refresh, loadError } = useConnections();
-  const [form, setForm] = useState<Record<string, string> | null>(null);
+  const editorForm = useStudioForm(
+    () => ({ form: null as Record<string, string> | null }),
+    editorFormSchema,
+  );
+  const [form, setForm] = useFormField(editorForm, 'form');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ChatConnection | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -309,10 +139,6 @@ export default function ConnectionsPage({
     row: ChatConnection;
   } | null>(null);
   const compactDialogs = useMediaQuery(theme.breakpoints.down('sm'));
-
-  useEffect(() => {
-    void refresh(botId);
-  }, [botId, refresh]);
 
   /**
    * Opens the create dialog.
@@ -354,7 +180,7 @@ export default function ConnectionsPage({
     const url = editingId
       ? `/api/bots/${botId}/connections/${editingId}`
       : `/api/bots/${botId}/connections`;
-    apiFetch(url, { method: editingId ? 'PATCH' : 'POST', body: JSON.stringify(payload) })
+    command(url, { method: editingId ? 'PATCH' : 'POST', body: JSON.stringify(payload) })
       .then(() => {
         setForm(null);
         refresh(botId);
@@ -368,7 +194,7 @@ export default function ConnectionsPage({
    */
   function confirmDelete(): void {
     if (!deleting) return;
-    apiFetch(`/api/bots/${botId}/connections/${deleting.id}`, { method: 'DELETE' })
+    command(`/api/bots/${botId}/connections/${deleting.id}`, { method: 'DELETE' })
       .then(() => {
         setDeleting(null);
         refresh(botId);
@@ -383,7 +209,7 @@ export default function ConnectionsPage({
   function sync(): void {
     setError(null);
     setStatus(null);
-    apiFetch<{ synced: number }>(`/api/bots/${botId}/connections/sync`, { method: 'POST' })
+    command<{ synced: number }>(`/api/bots/${botId}/connections/sync`, { method: 'POST' })
       .then((result) => {
         setStatus(
           result.synced > 0
@@ -402,7 +228,7 @@ export default function ConnectionsPage({
    */
   function toggleActive(row: ChatConnection): void {
     const currentActive = row.is_active ?? row.isActive ?? 0;
-    apiFetch(`/api/bots/${botId}/connections/${row.id}`, {
+    command(`/api/bots/${botId}/connections/${row.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ isActive: !currentActive }),
     })
@@ -424,7 +250,7 @@ export default function ConnectionsPage({
       <PageHeader
         title={module.name}
         subtitle={module.description}
-        guide={module}
+        guide={module && <ModuleGuide entry={module} key={module.key} />}
         actions={
           tab === 'chats' ? (
             <Button variant="contained" startIcon={<SyncIcon />} onClick={sync}>
@@ -501,11 +327,20 @@ export default function ConnectionsPage({
             </Alert>
           ) : (
             <>
+              {restriction.error && (
+                <Alert
+                  severity="error"
+                  action={<Button onClick={restriction.reload}>{t('actions.refresh')}</Button>}
+                >
+                  {restriction.error}
+                </Alert>
+              )}
               <TextField
                 select
                 size="small"
                 label={t('connections.groupRestriction')}
                 value={groupRestriction}
+                disabled={changingRestriction || restriction.loading || !!restriction.error}
                 onChange={(event) =>
                   void updateGroupRestriction(event.target.value).catch((error) => {
                     setError(localizedErrorMessage(error));
@@ -597,6 +432,15 @@ export default function ConnectionsPage({
                             </Button>
                           ) : (
                             <>
+                              {Boolean(row.is_active ?? row.isActive) && (
+                                <TelegramTools
+                                  compact
+                                  botId={botId}
+                                  target={String(row.chat_id ?? row.chatId)}
+                                  title={row.title}
+                                  type={row.type}
+                                />
+                              )}
                               <Tooltip title={t('nav.chatOverview')}>
                                 <IconButton
                                   size="small"

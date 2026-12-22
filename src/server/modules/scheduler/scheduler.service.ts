@@ -1,3 +1,5 @@
+import { SupportModel } from '../support/support.model';
+import { envelope, prepareSend } from '../connections/telegram-send';
 import {
   BadRequestException,
   ConflictException,
@@ -44,12 +46,16 @@ function encodeButtons(buttons: unknown) {
   return buttons.length ? JSON.stringify(buttons) : null;
 }
 
-async function attachmentChanges(data: Record<string, unknown>, uploads: UploadsService) {
-  const album = await uploads.resolveAlbum(data.albumFiles);
+async function attachmentChanges(
+  data: Record<string, unknown>,
+  uploads: UploadsService,
+  botId: string,
+) {
+  const album = await uploads.resolveAlbum(data.albumFiles, undefined, botId);
   if (album?.length) return { mediaUrl: null, files: album };
 
   if (typeof data.mediaUploadId === 'string') {
-    const file = await uploads.claimAttachment(data.mediaUploadId);
+    const file = await uploads.claimAttachment(data.mediaUploadId, undefined, botId);
     return {
       mediaUrl: null,
       files: [
@@ -98,6 +104,7 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
     private readonly pool: BotPoolService,
     private readonly settings: SystemSettingsService,
     private readonly uploads: UploadsService,
+    private readonly support?: SupportModel,
   ) {
     this.ticker = setInterval(() => {
       void this.dispatchDue().catch((error: Error) =>
@@ -188,7 +195,7 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
       messageText: String(data.messageText ?? ''),
       buttonsJson: encodeButtons(data.buttons),
       scheduledAt,
-      ...(await attachmentChanges(data, this.uploads)),
+      ...(await attachmentChanges(data, this.uploads, botId)),
     });
     return created.map(toScheduledPostRow);
   }
@@ -208,7 +215,7 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
         : await this.toUtcInstant(botId, String(data.scheduledAt));
     if (!(Date.parse(scheduledAt ?? source.scheduledAt) > Date.now()))
       throw new StudioException('SCHEDULE_FUTURE', 'Choose a future time');
-    const media = await attachmentChanges(data, this.uploads);
+    const media = await attachmentChanges(data, this.uploads, botId);
     return this.schedulerModel.batch(botId, id, expected, 'edit', {
       targets,
       content: {
@@ -232,6 +239,8 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
     data: Record<string, unknown>,
   ): Promise<ScheduledPostRow> {
     const existing = await this.findOne(botId, id);
+    if (existing.telegram)
+      throw new ConflictException('Cancel the chat message and create another');
     if (existing.status !== 'pending')
       throw new ConflictException('Only pending posts can be edited');
     const scheduledAt =
@@ -255,7 +264,7 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
         buttonsJson:
           data.buttons === undefined ? existing.buttons_json : encodeButtons(data.buttons),
         scheduledAt,
-        ...(await attachmentChanges(data, this.uploads)),
+        ...(await attachmentChanges(data, this.uploads, botId)),
       },
     );
     return toScheduledPostRow(updated);
@@ -374,6 +383,18 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
           let accepted = false;
           let followUp = post.followUpText !== null;
           try {
+            if (post.telegramJson) {
+              const payload = envelope.parse(JSON.parse(post.telegramJson));
+              const id = Number(post.targetChatId);
+              if (!(await this.schedulerModel.knownTarget(botId, id)))
+                throw new ChatNotApprovedError();
+              const send = await prepareSend(bot, botId, id, payload, this.uploads, this.support);
+              sending = true;
+              await send();
+              accepted = true;
+              await this.schedulerModel.updateStatus(post.id, 'done');
+              continue;
+            }
             const config = configs.get(botId) ?? (await this.configFor(post.botId));
             configs.set(botId, config);
             const offsetMs = config.timezoneOffsetMinutes * 60_000;

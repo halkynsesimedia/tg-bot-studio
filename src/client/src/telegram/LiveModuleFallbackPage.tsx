@@ -17,7 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
 import { useBots } from '../context/BotContext';
 
 interface CoreModuleDescriptor {
@@ -54,7 +54,7 @@ export default function LiveModuleFallbackPage({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    apiFetch<CoreModuleDescriptor[]>(`/api/bots/${encodeURIComponent(botId)}/modules`)
+    read<CoreModuleDescriptor[]>(`/api/bots/${encodeURIComponent(botId)}/modules`)
       .then((modules) => {
         if (!cancelled) setModule(modules.find((item) => item.key === moduleKey) ?? null);
       })
@@ -90,7 +90,7 @@ export default function LiveModuleFallbackPage({
     setBusy(true);
     setError(null);
     try {
-      await apiFetch(
+      await command(
         `/api/bots/${encodeURIComponent(botId)}/modules/${encodeURIComponent(moduleKey)}`,
         {
           method: 'PUT',

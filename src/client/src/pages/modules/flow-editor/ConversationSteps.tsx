@@ -1,7 +1,10 @@
+import { useStudioForm, useFormField, z } from '../../../hooks/useStudioForm';
 import React, { useState } from 'react';
 import { Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import type { FlowNode } from './flowEditorModel';
+
+const answersSchema = z.object({ answers: z.record(z.string(), z.unknown()) });
 
 interface Props {
   steps: FlowNode[];
@@ -11,7 +14,11 @@ interface Props {
 
 export default function ConversationSteps({ steps, trigger, onEdit }: Props) {
   const { t } = useTranslation();
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const answersFormState = useStudioForm(
+    () => ({ answers: {} as Record<string, string> }),
+    answersSchema,
+  );
+  const [answers, setAnswers] = useFormField(answersFormState, 'answers');
   const [preview, setPreview] = useState(false);
   return (
     <Stack spacing={2} sx={{ width: '100%', maxWidth: 680, mx: 'auto', p: { xs: 2, sm: 3 } }}>

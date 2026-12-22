@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { Link as RouterLink } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -26,15 +27,17 @@ import CheckIcon from '@mui/icons-material/CheckCircle';
 import DeleteIcon from '@mui/icons-material/Delete';
 import GroupIcon from '@mui/icons-material/Group';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
 import { useConnections, type ChatConnection } from '../context/ConnectionsContext';
 import { useSnackbar } from '../context/SnackbarContext';
 import ModuleGuide from './ModuleGuide';
 import { lockSelection } from '../registry/locks';
-import { ConfigFieldInput } from './ConfigFieldInput';
-import ConfirmDialog from './ConfirmDialog';
+import { ConfigFieldInput, ConfigSwitchGroup } from './ConfigFieldInput';
+import ConfirmDialog from './ui/ConfirmDialog';
 import { localizedErrorMessage } from '../utils/errors';
 import type { ModuleEntry } from '../registry/modules';
+
+const draftSchema = z.object({ draft: z.record(z.string(), z.unknown()).nullable() });
 
 /** Per-chat configuration entry returned by the module's chat-config list endpoint. */
 interface ChatConfigRow {
@@ -66,7 +69,7 @@ function sameConfig(a: Record<string, unknown>, b: Record<string, unknown>): boo
  * Per-chat configuration editor for one chat-scoped module — the module's
  * ONLY configuration surface, laid out as a master-detail panel: the left
  * column lists configured chats (plus the add-chat picker), the right
- * column edits the selected chat. Switch fields render as a compact
+ * column edits the selected chat. Switch fields render as a shared
  * settings list, editor widgets below, and a sticky-feeling action bar
  * tracks unsaved changes with explicit save/discard. Adding a chat
  * activates the module there; removing the entry deactivates it. The
@@ -99,12 +102,12 @@ export function ChatModuleConfigsSection({
 
   const reloadEntries = useCallback((): void => {
     const request = fixedChatId
-      ? apiFetch<ChatSettingsSnapshot>(
+      ? read<ChatSettingsSnapshot>(
           `/api/bots/${botId}/chat-settings/${fixedChatId}/${module.key}`,
         ).then((snapshot) => ({
           [fixedChatId]: snapshot.override ?? {},
         }))
-      : apiFetch<ChatConfigRow[]>(`/api/bots/${botId}/modules/${module.key}/chat-overrides`).then(
+      : read<ChatConfigRow[]>(`/api/bots/${botId}/modules/${module.key}/chat-overrides`).then(
           (rows) => {
             const map: Record<string, Record<string, unknown>> = {};
             for (const row of rows) map[row.chatId] = row.override ?? {};
@@ -174,9 +177,9 @@ export function ChatModuleConfigsSection({
       sessionStorage.removeItem(['studio-group-draft', botId, chatId, module.key].join('/'));
     const path = `/api/bots/${botId}/chat-settings/${chatId}/${module.key}`;
     if (onRemoved) {
-      apiFetch<ChatSettingsSnapshot>(path)
+      read<ChatSettingsSnapshot>(path)
         .then(({ override }) =>
-          apiFetch(path, {
+          command(path, {
             method: 'PUT',
             body: JSON.stringify(
               module.key === 'locks' ? { enabled: false } : { ...override, enabled: false },
@@ -191,7 +194,7 @@ export function ChatModuleConfigsSection({
       return;
     }
     setError(null);
-    apiFetch(path, { method: 'DELETE' })
+    command(path, { method: 'DELETE' })
       .then(() => {
         clearStoredDraft();
         setEntries((prev) => {
@@ -457,7 +460,7 @@ export function ChatModuleConfigsSection({
 
 /**
  * Field editor for one chat: seeds the form from the chat's saved entry on
- * top of the registry defaults, groups switch fields into a compact
+ * top of the registry defaults, groups switch fields into a shared
  * settings list, tracks unsaved changes with an explicit save/discard bar,
  * and stores the complete configuration as this chat's entry.
  */
@@ -486,9 +489,11 @@ function ChatConfigEditor({
     Object.keys(existing).length === 0 ||
     (module.configFields ?? []).some((field) => !(field.key in existing));
   const [baseline, setBaseline] = useState<Record<string, unknown>>(isNew ? {} : { ...existing });
-  const [draft, setDraft] = useState<Record<string, unknown> | null>(
-    isNew ? null : { ...existing },
+  const draftFormState = useStudioForm(
+    () => ({ draft: (isNew ? null : { ...existing }) as Record<string, unknown> | null }),
+    draftSchema,
   );
+  const [draft, setDraft] = useFormField(draftFormState, 'draft');
   const draftKey = ['studio-group-draft', botId, chatId, module.key].join('/');
   const readDraft = useCallback(() => {
     try {
@@ -512,7 +517,7 @@ function ChatConfigEditor({
     }
     // New entry: seed the form with the effective defaults for this chat.
     let cancelled = false;
-    apiFetch<ChatSettingsSnapshot>(`/api/bots/${botId}/chat-settings/${chatId}/${module.key}`)
+    read<ChatSettingsSnapshot>(`/api/bots/${botId}/chat-settings/${chatId}/${module.key}`)
       .then((snapshot) => {
         if (!cancelled) {
           setDraft({ ...snapshot.effective, ...readDraft() });
@@ -525,7 +530,7 @@ function ChatConfigEditor({
     return () => {
       cancelled = true;
     };
-  }, [botId, chatId, module.key, isNew, readDraft]);
+  }, [setDraft, botId, chatId, module.key, isNew, readDraft]);
 
   const fields = module.configFields ?? [];
   const welcome = module.key === 'welcome';
@@ -582,7 +587,7 @@ function ChatConfigEditor({
         .map((line) => line.trim())
         .filter(Boolean);
     }
-    apiFetch(`/api/bots/${botId}/chat-settings/${chatId}/${module.key}`, {
+    command(`/api/bots/${botId}/chat-settings/${chatId}/${module.key}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     })
@@ -655,21 +660,7 @@ function ChatConfigEditor({
         )}
 
         {welcome && <Typography>{t('guide.groupScope', { name: chatLabel })}</Typography>}
-        {switchFields.length > 0 && (
-          <Paper variant="outlined" sx={{ px: 2, py: 0.5 }}>
-            {switchFields.map((field, index) => (
-              <React.Fragment key={field.key}>
-                {index > 0 && <Divider />}
-                <ConfigFieldInput
-                  botId={botId}
-                  field={field}
-                  value={draft[field.key]}
-                  onChange={(value) => setField(field.key, value)}
-                />
-              </React.Fragment>
-            ))}
-          </Paper>
-        )}
+        <ConfigSwitchGroup botId={botId} fields={switchFields} values={draft} onChange={setField} />
         {contentFields.map((field) => (
           <React.Fragment key={field.key}>
             <ConfigFieldInput

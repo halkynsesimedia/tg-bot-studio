@@ -16,6 +16,9 @@ For group features that need ordinary messages, check BotFather privacy settings
 3. For a channel, grant posting rights. In [Channel Post Scheduler](#modules/scheduler), use **Approve and select** for a pending channel or connect by public username or numeric ID. Manual lookup requires a running bot. Closing the draft leaves the approved connection in place.
 4. If you use the single-supergroup restriction, verify the selected chat before testing group workflows. The Studio connection list and Telegram membership are separate.
 
+5. In [Telegram tools](#screen/telegram-tools), verify the chat name, numeric ID and bot role. Use a dedicated test chat for real delivery. Recent previews clear on bot restart. Telegram can reject operations due to privacy, time limits, rights or message ownership.
+6. Apply migrations before starting the updated scheduler. Advanced posts use the same queue and retained uploads. Cancel unwanted pending deliveries before restarting. A due post waits for its bot to run. Verify uncertain deliveries in Telegram before creating another copy.
+
 ## Publish a Mini App
 
 1. Confirm the public HTTPS URL loads a trusted certificate and `/api/health` responds from outside your network.

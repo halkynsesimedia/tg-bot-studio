@@ -1,3 +1,4 @@
+import { useCredentials } from '../hooks/useCredentials';
 import React, { useState } from 'react';
 import { Alert, Box, Button, Card, CardContent, Stack, TextField, Typography } from '@mui/material';
 import HubIcon from '@mui/icons-material/Hub';
@@ -12,21 +13,22 @@ import { useAuth } from '../context/AuthContext';
 export default function LoginPage({ returnTo = '/' }: { returnTo?: string }): React.ReactElement {
   const { t } = useTranslation();
   const { login } = useAuth();
-  const [masterKey, setMasterKey] = useState('');
+  const { register, handleSubmit } = useCredentials();
+  const { ref, ...keyInput } = register('masterKey');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const warming = React.useRef(false);
   function preload() {
-    void Promise.all([loadDashboard(), loadLandingPage(returnTo)]).catch(() => undefined);
+    if (warming.current) return;
+    warming.current = true;
+    void Promise.all([loadDashboard(), loadLandingPage(returnTo)]).catch(() => {
+      warming.current = false;
+    });
   }
 
-  /**
-   * Submits the master key and redirects on success.
-   * @param {React.FormEvent} event - Form submit event.
-   * @returns {Promise<void>} Resolves after the attempt.
-   */
-  async function submit(event: React.FormEvent): Promise<void> {
-    event.preventDefault();
+  async function submit({ masterKey }: { masterKey: string }): Promise<void> {
+    if (busy) return;
     setBusy(true);
     preload();
     setError(null);
@@ -70,16 +72,17 @@ export default function LoginPage({ returnTo = '/' }: { returnTo?: string }): Re
               {t('login.title')}
             </Typography>
           </Stack>
-          <form onSubmit={(event) => void submit(event)}>
+          <form onSubmit={(event) => void handleSubmit(submit)(event)}>
             <Stack spacing={2}>
               <TextField
                 label={t('login.masterKey')}
                 helperText={t('guide.signInHint')}
                 type="password"
-                value={masterKey}
+                {...keyInput}
+                inputRef={ref}
                 onChange={(event) => {
-                  if (!masterKey && event.target.value) preload();
-                  setMasterKey(event.target.value);
+                  void keyInput.onChange(event);
+                  if (event.target.value) preload();
                 }}
                 autoComplete="current-password"
                 autoFocus

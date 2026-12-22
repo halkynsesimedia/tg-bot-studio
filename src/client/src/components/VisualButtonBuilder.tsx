@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -24,6 +25,12 @@ import TouchAppIcon from '@mui/icons-material/TouchApp';
 import LanguageIcon from '@mui/icons-material/Language';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { useTranslation } from 'react-i18next';
+
+const buttonsSchema = z.object({
+  buttons: z.array(z.unknown()),
+  rowSizes: z.array(z.number().int()).nullable(),
+  jsonText: z.string(),
+});
 
 /** Telegram hard limit for inline keyboard buttons per message. */
 const MAX_TOTAL_BUTTONS = 100;
@@ -276,9 +283,17 @@ export default function VisualButtonBuilder({
 }: VisualButtonBuilderProps): React.ReactElement {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'visual' | 'json'>('visual');
-  const [buttons, setButtons] = useState<TelegramButtonCard[]>([]);
-  const [rowSizes, setRowSizes] = useState<number[] | null>(null);
-  const [jsonText, setJsonText] = useState(value || '');
+  const buttonsFormState = useStudioForm(
+    () => ({
+      buttons: [] as TelegramButtonCard[],
+      rowSizes: null as number[] | null,
+      jsonText: value || '',
+    }),
+    buttonsSchema,
+  );
+  const [buttons, setButtons] = useFormField(buttonsFormState, 'buttons');
+  const [rowSizes, setRowSizes] = useFormField(buttonsFormState, 'rowSizes');
+  const [jsonText, setJsonText] = useFormField(buttonsFormState, 'jsonText');
   const [jsonError, setJsonError] = useState<string | null>(null);
   // Echo guard: skip re-parsing values this component emitted itself so
   // in-progress edits (e.g. invalid extra JSON) are never clobbered.
@@ -301,7 +316,7 @@ export default function VisualButtonBuilder({
     setButtons(result.cards);
     setRowSizes(result.rowSizes);
     setJsonError(null);
-  }, [value, t]);
+  }, [setButtons, setJsonText, setRowSizes, value, t]);
 
   const updateButtons = (next: TelegramButtonCard[]) => {
     setButtons(next);

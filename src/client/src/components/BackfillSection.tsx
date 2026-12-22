@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -16,9 +17,15 @@ import HistoryIcon from '@mui/icons-material/History';
 import StopIcon from '@mui/icons-material/Stop';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
 import { ConnectionSelect } from './ConnectionSelect';
 import { localizedErrorMessage } from '../utils/errors';
+
+const accountIdSchema = z.object({
+  accountId: z.string(),
+  chatId: z.string(),
+  depth: z.number().int().positive(),
+});
 
 /** Scan account row (API-safe). */
 interface ScanAccountRow {
@@ -60,9 +67,13 @@ export default function BackfillSection({ botId }: { botId: string }): React.Rea
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [accounts, setAccounts] = useState<ScanAccountRow[]>([]);
-  const [accountId, setAccountId] = useState('');
-  const [chatId, setChatId] = useState('');
-  const [depth, setDepth] = useState(5_000);
+  const accountIdFormState = useStudioForm(
+    () => ({ accountId: '', chatId: '', depth: 5_000 }),
+    accountIdSchema,
+  );
+  const [accountId, setAccountId] = useFormField(accountIdFormState, 'accountId');
+  const [chatId, setChatId] = useFormField(accountIdFormState, 'chatId');
+  const [depth, setDepth] = useFormField(accountIdFormState, 'depth');
   const [state, setState] = useState<BackfillState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -73,7 +84,7 @@ export default function BackfillSection({ botId }: { botId: string }): React.Rea
    * Loads accounts and the current job snapshot.
    */
   const refresh = useCallback((): void => {
-    apiFetch<ScanAccountRow[]>(`/api/bots/${botId}/scan-accounts`)
+    read<ScanAccountRow[]>(`/api/bots/${botId}/scan-accounts`)
       .then((rows) => {
         setAccounts(rows);
         setAccountId((current) => {
@@ -84,10 +95,10 @@ export default function BackfillSection({ botId }: { botId: string }): React.Rea
         });
       })
       .catch(() => undefined);
-    apiFetch<BackfillState>(`/api/bots/${botId}/file-index/backfill/status`)
+    read<BackfillState>(`/api/bots/${botId}/file-index/backfill/status`)
       .then(setState)
       .catch(() => undefined);
-  }, [botId]);
+  }, [setAccountId, botId]);
 
   useEffect(() => {
     refresh();
@@ -103,7 +114,7 @@ export default function BackfillSection({ botId }: { botId: string }): React.Rea
       return;
     }
     pollRef.current = setInterval(() => {
-      apiFetch<BackfillState>(`/api/bots/${botId}/file-index/backfill/status`)
+      read<BackfillState>(`/api/bots/${botId}/file-index/backfill/status`)
         .then(setState)
         .catch(() => undefined);
     }, 1_500);
@@ -118,7 +129,7 @@ export default function BackfillSection({ botId }: { botId: string }): React.Rea
    */
   function start(): void {
     setError(null);
-    apiFetch<BackfillState>(`/api/bots/${botId}/file-index/backfill`, {
+    command<BackfillState>(`/api/bots/${botId}/file-index/backfill`, {
       method: 'POST',
       body: JSON.stringify({ chatId, accountId, limit: depth }),
     })
@@ -130,7 +141,7 @@ export default function BackfillSection({ botId }: { botId: string }): React.Rea
    * Requests job cancellation.
    */
   function cancel(): void {
-    apiFetch(`/api/bots/${botId}/file-index/backfill/cancel`, { method: 'POST' }).catch(
+    command(`/api/bots/${botId}/file-index/backfill/cancel`, { method: 'POST' }).catch(
       (err: Error) => setError(localizedErrorMessage(err)),
     );
   }

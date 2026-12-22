@@ -14,7 +14,7 @@ import {
 import SystemUpdateAltIcon from '@mui/icons-material/SystemUpdateAltOutlined';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../services/api';
+import { read } from '../../services/query';
 import { NavItem } from './ModuleNav';
 
 interface UpdateStatus {
@@ -36,7 +36,7 @@ export function StudioUpdates({ collapsed }: { collapsed: boolean }) {
   const dialogTitle = useId();
 
   const check = useCallback((signal?: AbortSignal, refresh = false) => {
-    void apiFetch<UpdateStatus>(refresh ? '/api/updates?refresh=true' : '/api/updates', { signal })
+    void read<UpdateStatus>(refresh ? '/api/updates?refresh=true' : '/api/updates', { signal })
       .then((updates) => {
         if (!signal?.aborted) {
           setResult(updates);

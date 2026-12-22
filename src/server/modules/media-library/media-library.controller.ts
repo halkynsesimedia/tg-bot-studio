@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Patch } from '@nestjs/common';
 import { MediaLibraryService } from './media-library.service';
 import { CreateMediaAssetDto } from './dto/media-asset.dto';
 
@@ -39,6 +39,10 @@ export class MediaLibraryController {
    * @param {number} id - Asset id.
    * @returns {Promise<{success: boolean}>} Confirmation payload.
    */
+  @Patch()
+  modify(@Param('botId') botId: string, @Body() body: unknown) {
+    return this.service.modify(botId, body);
+  }
   @Delete(':id')
   remove(@Param('botId') botId: string, @Param('id') id: string) {
     return this.service.remove(botId, id);

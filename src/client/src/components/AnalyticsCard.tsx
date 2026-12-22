@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
+import React, { useMemo } from 'react';
 import {
   Alert,
   Box,
@@ -12,9 +13,11 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useApi } from '../hooks/useApi';
-import { LoadingState } from './Feedback';
+import { useResource } from '../services/query';
+import { LoadingState } from './ui/Feedback';
 import { formatNumber } from '../utils/format';
+
+const daysSchema = z.object({ days: z.number().finite() });
 
 /** One day of aggregated activity from the analytics endpoint. */
 interface ActivityDay {
@@ -40,16 +43,16 @@ interface BotAnalytics {
  */
 export default function AnalyticsCard({ botId }: { botId: string }): React.ReactElement {
   const { t } = useTranslation();
-  const [days, setDays] = useState<7 | 30>(7);
-  const { data, error, loading, reload } = useApi<BotAnalytics>(
+  const daysFormState = useStudioForm(() => ({ days: 7 as 7 | 30 }), daysSchema);
+  const [days, setDays] = useFormField(daysFormState, 'days');
+  const { data, error, loading, reload } = useResource<BotAnalytics>(
     `/api/bots/${botId}/analytics?days=${days}`,
-    [botId, days],
   );
 
   const chart = useMemo(() => {
     if (!data) return null;
     const width = 640;
-    const height = 140;
+    const height = 118; // Reserve the bottom 22px of the viewBox for date labels.
     const max = Math.max(1, ...data.daily.map((entry) => entry.messages));
     const slot = width / Math.max(1, data.daily.length);
     return data.daily.map((entry, index) => {
@@ -67,7 +70,7 @@ export default function AnalyticsCard({ botId }: { botId: string }): React.React
   }, [data]);
 
   return (
-    <Card sx={{ mb: 3, borderRadius: 3 }}>
+    <Card sx={{ mb: 3 }}>
       <CardContent>
         <Stack
           direction="row"
@@ -85,9 +88,8 @@ export default function AnalyticsCard({ botId }: { botId: string }): React.React
           <Stack
             direction="row"
             spacing={1}
-            sx={{
-              alignItems: 'center',
-            }}
+            useFlexGap
+            sx={{ flexWrap: 'wrap', alignItems: 'center' }}
           >
             <Chip
               size="small"
@@ -141,6 +143,7 @@ export default function AnalyticsCard({ botId }: { botId: string }): React.React
           <Box sx={{ overflowX: 'auto' }} role="img" aria-label={t('analytics.title')}>
             <svg
               viewBox="0 0 640 140"
+              style={{ minWidth: 500 }}
               width="100%"
               height={140}
               preserveAspectRatio="none"
@@ -162,7 +165,7 @@ export default function AnalyticsCard({ botId }: { botId: string }): React.React
                       x={bar.x + bar.w / 2}
                       y={bar.y - 4}
                       textAnchor="middle"
-                      fontSize="9"
+                      fontSize="11"
                       fill="var(--mui-palette-text-secondary, #64748b)"
                     >
                       {formatNumber(bar.value)}
@@ -177,7 +180,7 @@ export default function AnalyticsCard({ botId }: { botId: string }): React.React
                     x={bar.x + bar.w / 2}
                     y={136}
                     textAnchor="middle"
-                    fontSize="9"
+                    fontSize="11"
                     fill="var(--mui-palette-text-secondary, #64748b)"
                   >
                     {bar.label}

@@ -11,6 +11,7 @@ export interface FlowNode {
   type: 'message' | 'input' | 'condition' | 'delay' | 'settag' | 'end';
   text?: string;
   mediaUrl?: string;
+  mediaKind?: string;
   buttons?: Array<{ text: string; url?: string; next?: string }>;
   variable?: string;
   op?: 'equals' | 'contains' | 'exists';

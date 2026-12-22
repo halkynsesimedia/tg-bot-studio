@@ -1,3 +1,4 @@
+import { TelegramController } from './telegram.controller';
 import { Module } from '@nestjs/common';
 import { ConnectionProfileService } from './connection-profile.service';
 import { ConnectionsController } from './connections.controller';
@@ -9,7 +10,7 @@ import { ConnectionsService } from './connections.service';
  * bots module (keyed by Telegram chat id, not connection id).
  */
 @Module({
-  controllers: [ConnectionsController],
+  controllers: [ConnectionsController, TelegramController],
   providers: [ConnectionsService, ConnectionProfileService],
   exports: [ConnectionsService],
 })

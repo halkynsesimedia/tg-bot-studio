@@ -1,3 +1,4 @@
+import { recordRuntimeNotice } from '../notifications/runtime';
 import { NightModeService } from '../modules/night-mode/night-mode.service';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
@@ -322,6 +323,7 @@ export class BotsService {
       await this.botModel.delete(id);
     });
     this.audit.log('bot.delete', { botId: id });
+    await recordRuntimeNotice(this.prisma, 'botDeleted', null, id);
   }
 
   /**
@@ -404,7 +406,7 @@ export class BotsService {
       merged[key] = value;
     }
 
-    if (moduleKey === 'welcome') await this.uploads.claimConfigUploads(merged);
+    if (moduleKey === 'welcome') await this.uploads.claimConfigUploads(merged, undefined, botId);
 
     await this.botModel.upsertModule(
       botId,

@@ -14,8 +14,8 @@ Build the image on the Docker engine managed by Portainer. This recipe uses a lo
 ```bash
 git clone https://github.com/sametcn99/tg-bot-studio.git
 cd tg-bot-studio
-git switch --detach v1.0.13
-docker build -t tg-bot-studio:v1.0.13 .
+git switch --detach v1.0.14
+docker build -t tg-bot-studio:v1.0.14 .
 ```
 
 1. In Portainer, select the **Docker Standalone** environment that has the image. Open **Stacks**, add a stack and use the web editor.
@@ -26,7 +26,7 @@ docker build -t tg-bot-studio:v1.0.13 .
 ```yaml
 services:
   studio:
-    image: tg-bot-studio:v1.0.13
+    image: tg-bot-studio:v1.0.14
     restart: unless-stopped
     stop_grace_period: 45s
     ports:

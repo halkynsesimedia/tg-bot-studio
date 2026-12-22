@@ -70,25 +70,50 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     },
   });
 
+  init?.signal?.throwIfAborted();
   if (response.status === 401) {
     if (!path.startsWith('/api/auth/')) window.dispatchEvent(new Event('studio-session-expired'));
     throw new ApiError('Session expired', 401, 'SESSION_EXPIRED');
   }
 
-  const payload = (await response.json().catch(() => ({}))) as {
+  if (
+    response.ok &&
+    (response.status === 204 ||
+      response.status === 205 ||
+      response.headers.get('content-length') === '0')
+  )
+    return null as T;
+  const payload = (await response.json().catch(() => {
+    throw new ApiError(
+      'Invalid server response',
+      response.status,
+      response.status === 403
+        ? 'FORBIDDEN'
+        : response.status === 413
+          ? 'PAYLOAD_TOO_LARGE'
+          : 'INVALID_RESPONSE',
+    );
+  })) as {
     success?: boolean;
     data?: T;
     message?: string | string[];
     code?: string;
   };
+  if (response.ok && (payload === null || typeof payload !== 'object')) return payload as T;
   if (!response.ok || payload.success === false) {
-    const message = Array.isArray(payload.message)
+    const message = Array.isArray(payload?.message)
       ? payload.message.join(', ')
-      : (payload.message ?? `Request failed (${response.status})`);
-    const code = payload.code ?? (response.status === 413 ? 'PAYLOAD_TOO_LARGE' : undefined);
+      : (payload?.message ?? `Request failed (${response.status})`);
+    const code =
+      payload?.code ??
+      (response.status === 403
+        ? 'FORBIDDEN'
+        : response.status === 413
+          ? 'PAYLOAD_TOO_LARGE'
+          : undefined);
     throw new ApiError(message, response.status, code);
   }
-  return (payload.data ?? (payload as T)) as T;
+  return (Object.hasOwn(payload, 'data') ? payload.data : payload) as T;
 }
 
 /**
@@ -98,17 +123,29 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
  * @returns {Promise<void>} Resolves once the browser download started.
  * @throws {ApiError} When the request fails.
  */
-export async function apiDownload(path: string, filename: string): Promise<void> {
-  const token = getToken();
-  const response = await fetch(path, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!response.ok) throw new ApiError(`Download failed (${response.status})`, response.status);
-  const blob = await response.blob();
+export async function apiDownload(
+  path: string,
+  filename: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const blob = await apiBlob(path, signal);
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+export async function apiBlob(path: string, signal?: AbortSignal) {
+  const token = getToken();
+  const response = await fetch(path, {
+    signal,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (response.status === 401) window.dispatchEvent(new Event('studio-session-expired'));
+  if (!response.ok) throw new ApiError(`Download failed (${response.status})`, response.status);
+  const blob = await response.blob();
+  signal?.throwIfAborted();
+  return blob;
 }

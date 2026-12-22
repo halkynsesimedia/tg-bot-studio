@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
+
 import { Alert, Box, Button, Checkbox, Chip, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { lockKeys, lockSelection, lockPresets } from '../registry/locks';
+
+const querySchema = z.object({ query: z.string() });
 
 export default function LockPicker({
   value,
@@ -15,7 +18,8 @@ export default function LockPicker({
   help?: string;
 }) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState('');
+  const queryFormState = useStudioForm(() => ({ query: '' }), querySchema);
+  const [query, setQuery] = useFormField(queryFormState, 'query');
   const selected = lockSelection(value);
   const name = (key: string) => t('modules.locks.types.' + key, { defaultValue: key });
   const remove = (key: string) => onChange(selected.filter((item) => item !== key));

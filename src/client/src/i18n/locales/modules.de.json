@@ -13,7 +13,8 @@
         "Füge den Bot der Zielgruppe oder dem Zielkanal als Administrator hinzu (Für Kanäle genügen Veröffentlichungsrechte).",
         "Füge den Bot in Telegram einer Gruppe oder einem Kanal hinzu. Wähle „Meine Gruppen finden“, prüfe die Chat-ID und genehmige die Verbindung.",
         "Dieselbe Liste nutzen der Scheduler, Support-Desk, Verlosungen, VIP-Abonnements, Bezahlmedien und Webhooks.",
-        "Forum-fähige Supergruppen schalten zusätzlich den Support-Desk und das Topics-Modul frei."
+        "Forum-fähige Supergruppen schalten zusätzlich den Support-Desk und das Topics-Modul frei.",
+        "Telegram-Werkzeuge in einem aktiven Chat mit numerischer ID öffnen. Nachricht auswählen oder ID eingeben, um zu antworten, zu bearbeiten, anzuheften oder zu löschen. Vor Mitglieder-, Einladungs- und Themenverwaltung Ziel und Rechte prüfen."
       ],
       "troubleshooting": [
         "Für private Chats ist eine numerische Chat-ID erforderlich; @Benutzernamen funktionieren nur bei öffentlichen Kanälen und Gruppen.",
@@ -141,7 +142,8 @@
         "Für alle Ziele gilt dieselbe geplante Uhrzeit. Der Bot prüft alle 30 Sekunden und sendet nacheinander. Die Zustellzeiten können abweichen.",
         "Neue Beiträge mit Sofort senden einreihen. Nur ausstehende Beiträge lassen sich bearbeiten.",
         "Unter Zustelldetails änderst du einen Chat. Alle bearbeiten gilt für ausstehende Ziele. Füge Chats hinzu, entferne sie oder ändere Dateien, Schaltflächen und Zeit. Alle abbrechen stoppt auch geplante Folgenachrichten.",
-        "Wiederholt werden nur abgelehnte Sendungen. Nach erfolgreichem Upload wird nur die abgelehnte Folgenachricht wiederholt. Prüfe unklare Zustellungen in Telegram. Gruppiere ältere Beiträge mit je einem ausstehenden Beitrag pro Chat."
+        "Wiederholt werden nur abgelehnte Sendungen. Nach erfolgreichem Upload wird nur die abgelehnte Folgenachricht wiederholt. Prüfe unklare Zustellungen in Telegram. Gruppiere ältere Beiträge mit je einem ausstehenden Beitrag pro Chat.",
+        "Beiträge aus Telegram-Werkzeugen werden wie geprüft ohne Planer-Wasserzeichen gesendet. Zum Ändern abbrechen und neu erstellen. Vor erneutem Versand in Telegram prüfen."
       ],
       "troubleshooting": [
         "Bei Fehlern die Senderechte am Ziel und den Anhang prüfen.",
@@ -203,12 +205,16 @@
         "Bei Gruppenantworten eine verbundene private Gruppe wählen und direkt auf zugeordnete Nachrichten antworten. Themen werden nicht erstellt. Standardmäßig werden Forenthemen verwendet. Für normale Gruppen die Gruppenantworten aktivieren.",
         "Kopiere die Superguppen-ID in die Konfiguration und speichere.",
         "Support nutzt ein Forum oder eine private Teamgruppe mit aktivierten Gruppenantworten.",
-        "KI-Eskalationen landen automatisch hier — lass das Modul (auch ohne KI) aktiviert, um Übergabe-Tickets zu erhalten."
+        "KI-Eskalationen landen automatisch hier — lass das Modul (auch ohne KI) aktiviert, um Übergabe-Tickets zu erhalten.",
+        "Offene Chats stehen oben. Zum Filtern auf die Anzahl klicken. Erst eine Teamantwort setzt den Zähler zurück.",
+        "Mit dem Antwortpfeil zitieren. Dateien oder GIFs anhängen und den Typ wählen. Bis zu 10 passende Anhänge gruppieren. Unter Optionen stehen lautloser Versand, Spoiler, Links, Standorte und Umfragen bereit. Alternativ ein Medium aus der Bibliothek des Bots auswählen.",
+        "Telegram-Werkzeuge neben dem Empfänger für weitere Formate und Planung öffnen. Zugestellte Antworten erscheinen hier. Für Kopien im Teamthema den normalen Antworteditor verwenden."
       ],
       "troubleshooting": [
         "Das Erstellen von Themen erfordert, dass der Bot Administrator mit can_manage_topics ist.",
         "Die automatische Antwort wird pro Benutzer gedrosselt, um Empfangsbestätigungs-Spam zu vermeiden.",
-        "Themen erscheinen nur in der konfigurierten Forum-Superguppe; normale Gruppen können keine Themen hosten."
+        "Themen erscheinen nur in der konfigurierten Forum-Superguppe; normale Gruppen können keine Themen hosten.",
+        "Panelantworten im privaten Chat über das Menü bearbeiten oder löschen, soweit Telegram es erlaubt. Teamkopien bleiben unverändert. Bei alten Anhängen kann die Vorschau fehlen. Abgelaufene Uploads erneut anhängen."
       ],
       "example": "Sende privat ein Foto. Antworte im Gruppenmodus auf das Foto und prüfe, ob der Absender genau eine Antwort erhält. Eine separate Teamnachricht bleibt in der Gruppe."
     },
@@ -316,7 +322,7 @@
   },
   "broadcast": {
     "name": "Mitteilung senden",
-    "description": "Sende eine Nachricht an alle Abonnenten oder eine ausgewählte Zielgruppe.",
+    "description": "Text, Medien und Umfragen für alle oder eine Zielgruppe senden oder planen.",
     "docs": {
       "overview": [
         "Sende Ankündigungen an alle, ein Sprachsegment oder kürzlich aktive Nutzer.",
@@ -325,17 +331,17 @@
         "Zielfilter lesen die Abonnentenprofile, die die Engine anlegt — Sprache und letzte Aktivität kommen direkt aus den CRM-Daten."
       ],
       "setup": [
-        "Wachse zuerst die Zielgruppe: Jeder Nutzer, der dem Bot schreibt, wird erfasst.",
-        "Stelle die Broadcast zusammen, wähle einen Zielfilter und reihe sie ein.",
-        "Überwache den Fortschritt in der Verlaufstabelle.",
-        "Tagge Nutzer zuerst im CRM, wenn du Segmente manuell per CSV-Export auswählen willst."
+        "Bot starten. Abonnenten müssen bereits privat mit dem Bot interagiert haben.",
+        "Typ wählen und Dateien per Auswahl, Ziehen oder Einfügen anhängen. Alternativ Bibliothek, URL oder Telegram-Datei-ID verwenden. Beschriftung optional. Für Live-Fotos zuerst das Video und dann das Foto hinzufügen.",
+        "Buttons für Links, Callbacks, Mini-Apps, Kopieren und Antworten einrichten. Unter Versandoptionen Ton, Weiterleitung, Effekt und Vorschau wählen. Quizantworten ab 1 nummerieren. Ein Stars-Preis sperrt Fotos und Videos pro Person.",
+        "Alle, Sprache oder letzte Aktivität wählen. Die Prüfung fixiert die Zielgruppe. Für sofortigen Versand Zeit leer lassen, sonst Ortszeit wählen. A/B-Versionen prüfen und bestätigen. Geplante Sendungen im Verlauf abbrechen."
       ],
       "troubleshooting": [
-        "Telegram begrenzt Broadcasts auf ~30 Nachrichten pro Sekunde; die Engine punktet darunter.",
-        "Nutzer, die den Bot blockiert haben, zählen als Fehler und werden künftig nicht mehr angeschrieben.",
+        "Alben mit 2–10 Fotos und Videos, nur Dateien oder nur Audio ohne Tastatur senden. Maximal 1024 Zeichen pro Beschriftung. Sticker und Videonachrichten ohne Text. HTTPS für Mini-Apps verwenden.",
+        "Studio und Bot laufen lassen. Überfällige Aufträge werden nach Neustart geprüft. Bei inaktivem Bot diesen starten und unterbrochenen Versand fortsetzen. Unklare Zustellungen vor einem erneuten Versuch prüfen.",
         "Broadcasts zielen auf Private-Chat-Abonnenten; in Gruppen zu posten ist Sache des Schedulers."
       ],
-      "example": "Filtere nach den letzten 7 Tagen und vergleiche die Vorschau mit dem CRM. Schließe den Test ohne Bestätigung. Prüfe bei einem Verbindungsabbruch zuerst den Versandbeleg."
+      "example": "Zum Test ein GIF anhängen, in den letzten sieben Tagen aktive Personen wählen, Anzahl prüfen und abbrechen."
     },
     "searchTerms": "Mitteilung senden Rundnachricht an alle senden"
   },
@@ -352,7 +358,8 @@
       "setup": [
         "Keine Einrichtung nötig; Profile entstehen, während der Bot läuft.",
         "Nutze Tags als Broadcast-Filter und Segmentierungshaken.",
-        "Tags sind aktuell organisatorisch — Broadcast-Zielung nutzt Sprache und Aktivität, nicht Tags."
+        "Tags sind aktuell organisatorisch — Broadcast-Zielung nutzt Sprache und Aktivität, nicht Tags.",
+        "Telegram-Werkzeuge beim Abonnenten für private oder geplante Nachrichten öffnen. Der Nutzer muss den Bot gestartet haben. Tickets im Support beantworten."
       ],
       "troubleshooting": [
         "Die Suche durchsucht Benutzername, Name und Telegram-ID.",
@@ -962,9 +969,9 @@
         "Regeln können auch in Gruppen laufen — scope jede Regel auf privat, Gruppe oder beides und pinne sie bei Bedarf an einen Chat."
       ],
       "setup": [
-        "Erstelle Regeln; Befehle müssen mit / beginnen, Schlüsselwörter nicht. Mehrere Auslöser durch Kommas trennen (/preis, /preise, price) — eine Regel beantwortet alle.",
-        "Foto-URLs und Inline-Buttons sind optionale Erweiterungen.",
-        "Schlüsselwort-Treffer pausieren den KI-Assistenten für diese Nachricht, um Doppelantworten zu vermeiden."
+        "Wähle Schnellantwort und gib die vollständige Nachricht und die Antwort des Bots ein.",
+        "Speichern und hier testen speichert eine echte Regel und aktiviert bei Bedarf das Modul. Nur der Test läuft im Simulator.",
+        "Wähle Regel hinzufügen für mehrere Auslöser, bestimmte Chats, Medien oder Schaltflächen. Trenne Auslöser durch Kommas, zum Beispiel /preis, /preise."
       ],
       "troubleshooting": [
         "Wenn das Startmenü-Modul /start besitzt, hat dessen Menü Vorrang.",
@@ -1025,7 +1032,7 @@
       "is_active": "Aktiv",
       "delete_previous_response": "Vorherige löschen"
     },
-    "searchTerms": "Befehle & Autoresponder automatische Antwort auf eine Frage"
+    "searchTerms": "Befehle & Autoresponder automatische Antwort auf eine Frage Schnellantwort Automatische Antwort erstellen"
   },
   "paid-media": {
     "name": "Bezahlmedien-Paywall",
@@ -1624,22 +1631,22 @@
   },
   "media-library": {
     "name": "Gemeinsame Medienbibliothek",
-    "description": "Wiederverwendbare URL- und Telegram-file_id-Assets mit Ein-Klick-Auswahl in jedem Medien-Editor.",
+    "description": "Dateien für diesen Bot organisieren und im gesamten Panel wiederverwenden.",
     "docs": {
       "overview": [
-        "Wiederverwendbare Medien einmal speichern (URL oder Telegram file_id) und überall aus der Bibliothek wählen.",
-        "Die Auswahl ist mit Broadcast-, Welcome-, Drip-, Flow- und Autoresponder-Editoren verknüpft.",
-        "Assets gehören zum Bot; Tags halten wachsende Bibliotheken auffindbar."
+        "Fertig hochgeladene Anhänge bleiben auch nach dem Verwerfen eines Entwurfs in der Bibliothek.",
+        "Jeder Bot hat eine eigene Bibliothek für beliebige Dateien, öffentliche URLs und Telegram-Datei-IDs.",
+        "Nach Name, Ordner oder Tag suchen und nach Typ, Quelle und Favoriten filtern."
       ],
       "setup": [
-        "Modul aktivieren und dann die Gemeinsame Medienbibliothek in der Seitenleiste öffnen.",
-        "Asset hinzufügen: benennen, URL oder file_id wählen, Medienart festlegen.",
-        "Im Studio neben jedem Medienfeld auf „Bibliothek“ klicken, um es auszuwählen."
+        "Öffne die Mediathek über ein Medienfeld. Lade Dateien per Auswahl, Drag-and-drop oder Einfügen hoch.",
+        "Wähle je nach Feld eine oder mehrere Dateien aus. Prüfe die Reihenfolge und bestätige die Auswahl.",
+        "Die Details zeigen die Vorschau und erlauben das Umbenennen. Mehrere Dateien lassen sich gemeinsam verschieben oder neu verschlagworten."
       ],
       "troubleshooting": [
-        "Telegram-file_id-Werte gelten nur für den Bot, der die Datei gesendet/empfangen hat.",
-        "URL-Assets müssen für Telegram-Server erreichbar sein (öffentliches HTTPS).",
-        "Abgelaufene file_ids schlagen still fehl — Asset mit neuer ID neu hinzufügen."
+        "Prüfe bei gesperrten Dateien den Bot, den erlaubten Dateityp und das Auswahllimit.",
+        "Telegram muss URLs erreichen können. Datei-IDs gelten für einen Bot. Das Sendelimit kann unter dem Uploadlimit von 512 MB liegen.",
+        "Beim Entfernen aus der Bibliothek bleiben die Anhänge gespeicherter Nachrichten erhalten. Prüfe vorher offene Entwürfe."
       ],
       "example": "Speichere eine Beispiel-PDF. Suche sie in der Medienauswahl eines Entwurfs und prüfe vor dem Versand Name und Typ."
     },

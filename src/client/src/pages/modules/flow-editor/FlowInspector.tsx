@@ -1,3 +1,4 @@
+import { ReferenceField } from '../../../components/media/ReferenceField';
 import React from 'react';
 import {
   Box,
@@ -57,6 +58,7 @@ export interface FlowSettings {
  * @returns {React.ReactElement} The inspector panel.
  */
 export default function FlowInspector({
+  botId,
   graph,
   selectedIds,
   settings,
@@ -66,6 +68,7 @@ export default function FlowInspector({
   onDuplicate,
   onDeleteNodes,
 }: {
+  botId: string;
   graph: FlowGraph;
   selectedIds: string[];
   settings: FlowSettings;
@@ -457,12 +460,11 @@ export default function FlowInspector({
               onChange={(event) => onPatchNode(node.id, { text: event.target.value })}
               helperText={t('flows.placeholdersHelp')}
             />
-            <TextField
-              size="small"
-              fullWidth
+            <ReferenceField
+              botId={botId}
               label={t('flows.mediaUrl')}
               value={node.mediaUrl ?? ''}
-              onChange={(event) => onPatchNode(node.id, { mediaUrl: event.target.value })}
+              onChange={(mediaUrl, mediaKind) => onPatchNode(node.id, { mediaUrl, mediaKind })}
             />
             {renderButtonsEditor(node)}
           </>

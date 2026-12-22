@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { apiFetch, getToken } from '../services/api';
+import { command, getToken, useSessionVersion } from '../services/query';
 
 /**
  * Subscribes to a bot-scoped Server-Sent Events stream and invokes the
@@ -22,6 +22,7 @@ export function useLiveStream(
   botId: string | undefined,
   onData: (id?: string) => void,
 ): void {
+  const version = useSessionVersion();
   const dataRef = useRef(onData);
   useEffect(() => {
     dataRef.current = onData;
@@ -32,9 +33,11 @@ export function useLiveStream(
     let source: EventSource | null = null;
     let reconnectTimer: number | null = null;
     let disposed = false;
+    let connecting = false;
+    let generation = 0;
 
     const scheduleReconnect = (): void => {
-      if (reconnectTimer !== null) return;
+      if (disposed || document.hidden || reconnectTimer !== null) return;
       reconnectTimer = window.setTimeout(() => {
         reconnectTimer = null;
         connect();
@@ -64,17 +67,29 @@ export function useLiveStream(
     };
 
     const connect = (): void => {
-      if (document.visibilityState !== 'visible') return;
+      if (disposed || connecting || source || document.visibilityState !== 'visible') return;
+      const request = ++generation;
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
       const token = getToken();
       const base = `/api/bots/${botId}/${topic}/stream`;
       if (token) {
         // Bearer session: mint a 30s single-use ticket for the EventSource
         // URL since streams cannot carry an Authorization header.
-        void apiFetch<{ ticket: string }>('/api/auth/sse-ticket', { method: 'POST' })
+        connecting = true;
+        void command<{ ticket: string }>('/api/auth/sse-ticket', { method: 'POST' })
           .then((result) => {
+            if (request !== generation || document.hidden) return;
             openSource(`${base}?sse_ticket=${encodeURIComponent(result.ticket)}`);
           })
-          .catch(() => scheduleReconnect());
+          .catch(() => {
+            if (request === generation) scheduleReconnect();
+          })
+          .finally(() => {
+            if (request === generation) connecting = false;
+          });
       } else {
         // Cookie-authenticated: the HttpOnly session cookie is sent with the
         // same-origin EventSource request automatically.
@@ -86,6 +101,10 @@ export function useLiveStream(
       if (document.visibilityState === 'visible') {
         connect();
       } else {
+        generation++;
+        connecting = false;
+        if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
         source?.close();
         source = null;
       }
@@ -94,10 +113,11 @@ export function useLiveStream(
     connect();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      generation++;
       disposed = true;
       source?.close();
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [topic, botId]);
+  }, [topic, botId, version]);
 }

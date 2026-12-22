@@ -18,6 +18,7 @@ model DeliveryReceipt {
 }
 
 model Bot {
+  notifications StudioNotification[]
   deliveryReceipts DeliveryReceipt[]
   starsPayments StarsPayment[]
   starsRefunds StarsRefund[]
@@ -460,6 +461,8 @@ model Broadcast {
   messageText     String  @map("message_text")
   mediaUrl        String? @map("media_url")
   buttonsJson     String? @map("buttons_json")
+  contentJson     String? @map("content_json")
+  scheduledAt     String? @map("scheduled_at")
   /// Persisted target filters ({language, recentDays}) so interrupted
   /// broadcasts can resume with identical targeting.
   targetFilterJson String? @map("target_filter_json")
@@ -493,6 +496,7 @@ model Broadcast {
 
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
 
+  @@index([status, scheduledAt])
   @@index([botId, experimentId])
   @@index([botId, createdAt, id])
   @@index([reviewId])
@@ -503,12 +507,15 @@ model Broadcast {
 /// Shared media library asset: a reusable URL or Telegram file_id that the
 /// welcome/broadcast/drip/autoresponder composers pick instead of retyping.
 model MediaAsset {
+  folder String?
+  favorite Boolean @default(false)
+  @@index([botId, createdAt])
   id           String     @id @default(uuid())
   botId        String     @map("bot_id")
   name         String
-  /// `url` (http(s) media link) or `file_id` (Telegram-uploaded file id).
+  /// URL, Telegram file_id or a Studio upload reference.
   source       String  @default("url")
-  /// The value modules consume — either the URL or the raw file_id.
+  /// The value modules consume — URL, raw file_id or upload:<uuid>.
   value        String
   kind         String  @default("photo")
   mimeType     String? @map("mime_type")
@@ -686,6 +693,7 @@ model SupportMessage {
   senderName    String? @map("sender_name")
   messageText   String? @map("message_text")
   mediaType     String? @map("media_type")
+  telegramJson  String?    @map("telegram_json")
   createdAt     String? @map("created_at")
 
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
@@ -820,6 +828,7 @@ model Giveaway {
 }
 
 model ScheduledPost {
+  telegramJson String? @map("telegram_json")
   batchId      String?    @map("batch_id")
   revision     Int        @default(0)
   id           String     @id @default(uuid())
@@ -946,6 +955,7 @@ model AutoresponderAlbumFile {
 }
 
 model StoredUpload {
+  libraryBotId String? @map("library_bot_id")
   id        String              @id @default(uuid())
   fileName  String              @map("file_name")
   mime      String
@@ -1006,6 +1016,7 @@ model VipSubscription {
 }
 
 model Session {
+  notificationCursor Int @default(0) @map("notification_cursor")
   id                       String  @id
   ip                       String
   userAgent                String? @map("user_agent")
@@ -1329,4 +1340,17 @@ model SupportReply {
   @@id([botId, adminChatId, adminMessageId])
   @@index([messageId])
   @@map("support_replies")
+}
+
+model StudioNotification {
+  id        Int      @id @default(autoincrement())
+  kind      String
+  botId     String?  @map("bot_id")
+  ref       String?
+  detail    String?
+  createdAt DateTime @default(now()) @map("created_at")
+  bot       Bot?     @relation(fields: [botId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@index([botId,kind,ref])
+  @@index([createdAt])
+  @@map("studio_notifications")
 }

@@ -1,15 +1,5 @@
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  Button,
-  Alert,
-} from '@mui/material';
-import { useTranslation } from 'react-i18next';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { apiFetch, getToken, setToken } from '../services/api';
+import { endSession, command, read, getToken, setToken } from '../services/query';
 import { getOperatorWebApp } from '../telegram/operator-webapp';
 
 /**
@@ -20,6 +10,8 @@ import { getOperatorWebApp } from '../telegram/operator-webapp';
  * @property {(masterKey: string) => Promise<void>} login - Exchanges the master key for a session.
  * @property {() => void} logout - Revokes the session locally and remotely.
  */
+const Reauthenticate = React.lazy(() => import('../components/Reauthenticate'));
+let restoring: Promise<unknown> | undefined;
 interface AuthContextValue {
   authenticated: boolean;
   checking: boolean;
@@ -45,11 +37,8 @@ const AuthContext = createContext<AuthContextValue>({
  */
 export function AuthProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const [authenticated, setAuthenticated] = useState<boolean>(Boolean(getToken()));
-  const { t } = useTranslation();
+
   const [expired, setExpired] = useState(false);
-  const [key, setKey] = useState('');
-  const [rejected, setRejected] = useState(false);
-  const [pending, setPending] = useState(false);
   useEffect(() => {
     if (!authenticated) return;
     const expire = () => setExpired(true);
@@ -75,17 +64,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
           // A Telegram launch MUST authenticate the currently signed user,
           // even if a cookie for another Studio session already exists.
           if (!telegram?.initData) throw new Error('Missing signed Telegram launch');
-          await apiFetch<{ authenticated: boolean }>('/api/auth/telegram-login', {
+          await (restoring ??= command<{ authenticated: boolean }>('/api/auth/telegram-login', {
             method: 'POST',
             headers: { 'X-Telegram-Init-Data': telegram.initData },
-          });
+          }).finally(() => {
+            restoring = undefined;
+          }));
           if (!cancelled) {
             setToken(null);
             setAuthenticated(true);
           }
           return;
         }
-        await apiFetch('/api/auth/me');
+        await read('/api/auth/me');
         if (!cancelled) setAuthenticated(true);
       } catch {
         if (!cancelled) {
@@ -103,26 +94,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
   }, []);
 
   const login = useCallback(async (masterKey: string) => {
-    const result = await apiFetch<{ token: string }>('/api/auth/login', {
+    const result = await command<{ token: string }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ masterKey }),
     });
     setToken(result.token);
+    endSession();
     setAuthenticated(true);
   }, []);
 
   const logout = useCallback(() => {
-    void apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+    endSession();
+    void command('/api/auth/logout', { method: 'POST', keepalive: true }).catch(() => undefined);
     setToken(null);
     setAuthenticated(false);
     for (const key of Object.keys(sessionStorage))
       if (
         key.startsWith('studio-delivery/') ||
+        key.startsWith('studio-broadcast-review-') ||
         key.startsWith('studio-support-drafts/') ||
         key.startsWith('studio-group-draft/')
       )
         sessionStorage.removeItem(key);
-    window.location.href = '/login';
+    window.setTimeout(() => window.location.replace('/login'), 0);
   }, []);
 
   const value = useMemo(
@@ -133,42 +127,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }): React
   return (
     <AuthContext.Provider value={value}>
       {children}
-      <Dialog open={authenticated && expired} aria-labelledby="reauth-title">
-        <form
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (pending) return;
-            setPending(true);
-            try {
-              await login(key);
-              setExpired(false);
-              setKey('');
-              setRejected(false);
-            } catch {
-              setRejected(true);
-            } finally {
-              setPending(false);
-            }
-          }}
-        >
-          <DialogTitle id="reauth-title">{t('errors.SESSION_EXPIRED')}</DialogTitle>
-          <DialogContent>
-            <TextField
-              autoFocus
-              type="password"
-              label={t('ux.adminKey')}
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-            />
-            {rejected && <Alert severity="error">{t('ux.tryKey')}</Alert>}
-          </DialogContent>
-          <DialogActions>
-            <Button type="submit" disabled={!key || pending}>
-              {t('ux.reauth')}
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      {authenticated && expired && (
+        <React.Suspense fallback={null}>
+          <Reauthenticate login={login} done={() => setExpired(false)} />
+        </React.Suspense>
+      )}
     </AuthContext.Provider>
   );
 }

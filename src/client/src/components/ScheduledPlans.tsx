@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useState } from 'react';
 import {
   Box,
@@ -15,10 +16,12 @@ import {
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import { useTranslation } from 'react-i18next';
 import { useConnections } from '../context/ConnectionsContext';
-import { apiFetch } from '../services/api';
+import { command } from '../services/query';
 import { useSnackbar } from '../context/SnackbarContext';
 import { localizedErrorMessage } from '../utils/errors';
-import ConfirmDialog from './ConfirmDialog';
+import ConfirmDialog from './ui/ConfirmDialog';
+
+const querySchema = z.object({ query: z.string() });
 
 type Row = Record<string, unknown>;
 type Action = 'cancel' | 'merge' | 'retry';
@@ -63,7 +66,8 @@ export function ScheduledPlans({
   const { showSuccess, showError } = useSnackbar();
   const { connections } = useConnections();
   const chats = new Map(connections.map((c) => [String(c.chat_id ?? c.chatId), c]));
-  const [query, setQuery] = useState('');
+  const queryFormState = useStudioForm(() => ({ query: '' }), querySchema);
+  const [query, setQuery] = useFormField(queryFormState, 'query');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
   const [confirm, setConfirm] = useState<{ action: Action; rows: Row[] } | null>(null);
@@ -76,7 +80,7 @@ export function ScheduledPlans({
   }
   const title = (row: Row) =>
     chats.get(String(row.target_chat_id))?.title ?? String(row.target_chat_id);
-  const legacy = rows.filter((r) => !r.batchId && r.status === 'pending');
+  const legacy = rows.filter((r) => !r.telegram && !r.batchId && r.status === 'pending');
   const checked = legacy.filter((r) => selected.includes(String(r.id)));
   const filtered = [...groups.values()].filter((group) =>
     group.some((r) =>
@@ -91,7 +95,7 @@ export function ScheduledPlans({
     if (busy) return;
     setBusy(true);
     try {
-      await apiFetch('/api' + endpoint + '/' + group[0].id + '/batch', {
+      await command('/api' + endpoint + '/' + group[0].id + '/batch', {
         method: 'POST',
         body: JSON.stringify({ action, expected: snapshot(group) }),
       });
@@ -161,6 +165,7 @@ export function ScheduledPlans({
                     : t('plans.summary', { total: group.length, groups: groupCount, channels })}
                 </Typography>
               </Stack>
+              {Boolean(first.telegram) && <Typography variant="caption">{t('tg.plan')}</Typography>}
               {Boolean(first.message_text) && (
                 <Typography
                   variant="body1"
@@ -198,26 +203,29 @@ export function ScheduledPlans({
                     ),
                 )}
               </Stack>
-              {legacy.length > 1 && !first.batchId && first.status === 'pending' && (
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      size="small"
-                      checked={selected.includes(key)}
-                      onChange={(e) =>
-                        setSelected(
-                          e.target.checked
-                            ? [...selected, key]
-                            : selected.filter((id) => id !== key),
-                        )
-                      }
-                    />
-                  }
-                  label={t('plans.pick')}
-                />
-              )}
+              {legacy.length > 1 &&
+                !first.telegram &&
+                !first.batchId &&
+                first.status === 'pending' && (
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        size="small"
+                        checked={selected.includes(key)}
+                        onChange={(e) =>
+                          setSelected(
+                            e.target.checked
+                              ? [...selected, key]
+                              : selected.filter((id) => id !== key),
+                          )
+                        }
+                      />
+                    }
+                    label={t('plans.pick')}
+                  />
+                )}
               <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>
-                {pending.length > 0 && (
+                {!first.telegram && pending.length > 0 && (
                   <Button
                     size="small"
                     variant="outlined"
@@ -280,7 +288,7 @@ export function ScheduledPlans({
                       </Typography>
                     )}
                     <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
-                      {!single && r.status === 'pending' && (
+                      {!r.telegram && !single && r.status === 'pending' && (
                         <Button size="small" disabled={busy} onClick={() => edit(r)}>
                           {t('plans.editOne')}
                         </Button>

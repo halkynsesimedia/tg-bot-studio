@@ -1,3 +1,5 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { studioClient } from './services/query';
 import React, { Suspense, lazy } from 'react';
 import {
   createBrowserRouter,
@@ -84,7 +86,11 @@ const router = createBrowserRouter([
     element: (
       <Suspense fallback={<RouteFallback />}>
         <ScrollToTop />
-        <AppRoutes />
+        <BotProvider>
+          <ConnectionsProvider>
+            <AppRoutes />
+          </ConnectionsProvider>
+        </BotProvider>
       </Suspense>
     ),
   },
@@ -96,18 +102,16 @@ const router = createBrowserRouter([
  */
 export default function App(): React.ReactElement {
   return (
-    <ErrorBoundary>
-      <StudioThemeProvider>
-        <AuthProvider>
-          <SnackbarProvider>
-            <BotProvider>
-              <ConnectionsProvider>
-                <RouterProvider router={router} />
-              </ConnectionsProvider>
-            </BotProvider>
-          </SnackbarProvider>
-        </AuthProvider>
-      </StudioThemeProvider>
-    </ErrorBoundary>
+    <QueryClientProvider client={studioClient}>
+      <ErrorBoundary>
+        <StudioThemeProvider>
+          <AuthProvider>
+            <SnackbarProvider>
+              <RouterProvider router={router} />
+            </SnackbarProvider>
+          </AuthProvider>
+        </StudioThemeProvider>
+      </ErrorBoundary>
+    </QueryClientProvider>
   );
 }

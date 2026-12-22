@@ -3,7 +3,7 @@ import { Avatar, Box, Stack, Typography } from '@mui/material';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined';
-import { useApi } from '../hooks/useApi';
+import { useResource } from '../services/query';
 
 export interface TelegramProfile {
   title: string;
@@ -82,7 +82,7 @@ export function TelegramProfileSummary({
 export function LiveTelegramProfile({ endpoint, ...summary }: SummaryProps & { endpoint: string }) {
   const anchor = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const { data, error, reload } = useApi<{ profile: TelegramProfile | null }>(
+  const { data, error, reload } = useResource<{ profile: TelegramProfile | null }>(
     visible ? endpoint : null,
   );
 

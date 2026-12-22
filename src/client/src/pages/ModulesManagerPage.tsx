@@ -1,3 +1,7 @@
+import { useForm, useWatch } from 'react-hook-form';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ModuleAvatar, EnabledDot, ToggleControl } from './modules/ModuleControls';
 import { ScreenGuide } from '../components/ModuleGuide';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams, useNavigationType } from 'react-router-dom';
@@ -9,7 +13,6 @@ import {
   Card,
   CardContent,
   Chip,
-  CircularProgress,
   Collapse,
   Divider,
   Grid,
@@ -19,7 +22,6 @@ import {
   Paper,
   Skeleton,
   Stack,
-  Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -28,6 +30,11 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
+import ChatBubbleOutlineRounded from '@mui/icons-material/ChatBubbleOutlineRounded';
+import PeopleOutlineRounded from '@mui/icons-material/PeopleOutlineRounded';
+import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
+import ShieldOutlined from '@mui/icons-material/ShieldOutlined';
+import TuneRounded from '@mui/icons-material/TuneRounded';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CloseIcon from '@mui/icons-material/Close';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -35,9 +42,9 @@ import GridViewIcon from '@mui/icons-material/GridView';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import ViewListIcon from '@mui/icons-material/ViewList';
-import { apiFetch } from '../services/api';
-import PageHeader from '../components/PageHeader';
-import { EmptyState, LoadingState } from '../components/Feedback';
+import { useResource, command } from '../services/query';
+import PageHeader from '../components/ui/PageHeader';
+import { EmptyState, LoadingState } from '../components/ui/Feedback';
 import { moduleIcon } from '../components/ModuleIcons';
 import {
   matchesFeature,
@@ -48,8 +55,7 @@ import {
 } from '../registry/featureNavigation';
 import { useRegistrationFeature, useLocalizedModules } from '../registry/localize';
 import type { ModuleEntry } from '../registry/modules';
-import { localizedErrorMessage } from '../utils/errors';
-import { useBots } from '../context/BotContext';
+
 import { useModuleDocs } from '../context/ModuleDocsContext';
 
 /**
@@ -74,120 +80,20 @@ interface CatalogRow {
   entry: ModuleEntry | undefined;
 }
 
+const sectionIcons: Record<string, typeof TuneRounded> = {
+  messages: ChatBubbleOutlineRounded,
+  people: PeopleOutlineRounded,
+  shop: StorefrontOutlined,
+  safety: ShieldOutlined,
+  settings: TuneRounded,
+};
+
 /** Status segment shown in the toolbar toggle group. */
 type StatusFilter = 'all' | 'enabled' | 'disabled';
 /** Card grid vs compact row presentation. */
 type ViewMode = 'grid' | 'list';
 /** Registry order vs localized alphabetical order. */
 type SortOrder = 'registry' | 'name';
-
-/**
- * Switch with an inline spinner while the toggle request is in flight, kept
- * at a fixed footprint so pending swaps never shift the card layout.
- * @param {object} props - Component props.
- * @param {boolean} props.checked - Current (optimistic) toggle state.
- * @param {boolean} props.pending - True while the PUT request is in flight.
- * @param {string} props.ariaLabel - Accessible name for the switch.
- * @param {(checked: boolean) => void} props.onChange - Requests the new state.
- * @returns {React.ReactElement} The toggle control.
- */
-function ToggleControl({
-  checked,
-  pending,
-  ariaLabel,
-  onChange,
-}: {
-  checked: boolean;
-  pending: boolean;
-  ariaLabel: string;
-  onChange: (checked: boolean) => void;
-}): React.ReactElement {
-  const { t } = useTranslation();
-  return (
-    <Box
-      sx={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 46,
-        height: 34,
-        flexShrink: 0,
-      }}
-    >
-      {pending ? (
-        <CircularProgress size={18} aria-label={t('common.saving')} />
-      ) : (
-        <Switch
-          size="small"
-          checked={checked}
-          onChange={(event) => onChange(event.target.checked)}
-          slotProps={{ input: { 'aria-label': ariaLabel } }}
-        />
-      )}
-    </Box>
-  );
-}
-
-/**
- * Module icon inside a rounded, tinted tile whose color reflects the module's
- * enabled state. The icon component is resolved by the caller (outside this
- * component's render) and passed in.
- * @param {object} props - Component props.
- * @param {React.ElementType} props.icon - Icon component to render.
- * @param {boolean} props.enabled - Tints the tile with the accent color.
- * @param {number} [props.size=40] - Tile edge length in pixels.
- * @returns {React.ReactElement} The icon tile.
- */
-function ModuleAvatar({
-  icon: Icon,
-  enabled,
-  size = 40,
-}: {
-  icon: React.ElementType;
-  enabled: boolean;
-  size?: number;
-}): React.ReactElement {
-  return (
-    <Box
-      aria-hidden="true"
-      sx={(theme) => ({
-        width: size,
-        height: size,
-        borderRadius: 2,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-        color: enabled ? 'primary.main' : 'text.secondary',
-        bgcolor: enabled
-          ? alpha(theme.palette.primary.main, 0.12)
-          : alpha(theme.palette.text.primary, 0.06),
-        transition: theme.transitions.create(['color', 'background-color'], {
-          duration: theme.transitions.duration.shortest,
-        }),
-      })}
-    >
-      <Icon fontSize={size >= 40 ? 'small' : 'inherit'} sx={{ fontSize: size >= 40 ? 22 : 18 }} />
-    </Box>
-  );
-}
-
-/** Small glowing status dot marking an enabled module. */
-function EnabledDot(): React.ReactElement {
-  return (
-    <Box
-      aria-hidden="true"
-      sx={(theme) => ({
-        width: 7,
-        height: 7,
-        borderRadius: '50%',
-        flexShrink: 0,
-        bgcolor: 'success.main',
-        boxShadow: `0 0 0 3px ${alpha(theme.palette.success.main, 0.18)}`,
-      })}
-    />
-  );
-}
 
 /**
  * Feature Toggles Center: searchable, filterable catalog of every bot module
@@ -201,21 +107,48 @@ export default function ModulesManagerPage(): React.ReactElement {
   const navigate = useNavigate();
   const localizedModules = useLocalizedModules();
   const formFeature = useRegistrationFeature();
-  const { refresh: refreshBotCounts } = useBots();
+
   const { openDocs } = useModuleDocs();
-  const [states, setStates] = useState<ModuleState[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: states,
+    error: loadError,
+    reload,
+  } = useResource<ModuleState[]>(`/api/bots/${botId}/modules`);
+  const [failure, setError] = useState<string | null>(null);
+  const error = failure ?? loadError;
   const [pendingKeys, setPendingKeys] = useState<ReadonlySet<string>>(() => new Set());
 
   // Toolbar state: live search, status segment, category chip, sort, view.
   const [params, setParams] = useSearchParams();
-  const search = params.get('q') ?? '';
-  const rawStatus = params.get('status');
+  const schema = z.object({
+    q: z.string(),
+    status: z.enum(['enabled', 'disabled', 'all']).catch('all'),
+    category: z.string().nullable(),
+    sort: z.enum(['registry', 'name']).catch('registry'),
+  });
+  const filters = useForm({
+    values: schema.parse({
+      q: params.get('q') ?? '',
+      status: params.get('status') ?? 'all',
+      category: params.get('category'),
+      sort: params.get('sort') ?? 'registry',
+    }),
+    resolver: zodResolver(schema),
+    mode: 'onChange',
+  });
+  const search = useWatch({ control: filters.control, name: 'q' });
+  const rawStatus = useWatch({ control: filters.control, name: 'status' });
   const statusFilter: StatusFilter =
     rawStatus === 'enabled' || rawStatus === 'disabled' ? rawStatus : 'all';
-  const categoryFilter = params.get('category');
-  const sortOrder: SortOrder = params.get('sort') === 'name' ? 'name' : 'registry';
-  function changeFilter(key: string, value: string | null) {
+  const categoryFilter = useWatch({ control: filters.control, name: 'category' });
+  const sortOrder: SortOrder =
+    useWatch({ control: filters.control, name: 'sort' }) === 'name' ? 'name' : 'registry';
+  function changeFilter(key: 'q' | 'status' | 'sort' | 'category', value: string | null) {
+    filters.setValue(
+      key,
+      value ?? { q: '', status: 'all', sort: 'registry', category: null }[key],
+      { shouldValidate: true },
+    );
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -244,21 +177,6 @@ export default function ModulesManagerPage(): React.ReactElement {
   const [closedSections, setClosedSections] = useState<ReadonlySet<string>>(
     () => new Set(featureSections),
   );
-
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setStates(null);
-    setError(null);
-    apiFetch<ModuleState[]>(`/api/bots/${botId}/modules`, { signal: controller.signal })
-      .then((rows) => {
-        if (!controller.signal.aborted) setStates(rows);
-      })
-      .catch((err: Error) => {
-        if (!controller.signal.aborted) setError(localizedErrorMessage(err));
-      });
-    return () => controller.abort();
-  }, [botId, attempt]);
 
   // "/" anywhere outside a text field focuses module search.
   useEffect(() => {
@@ -350,22 +268,12 @@ export default function ModulesManagerPage(): React.ReactElement {
   function toggle(row: CatalogRow, enabled: boolean): void {
     const key = row.state.key;
     setPendingKeys((current) => new Set(current).add(key));
-    setStates((current) =>
-      (current ?? []).map((entry) =>
-        entry.key === key ? { ...entry, isEnabled: enabled } : entry,
-      ),
-    );
-    apiFetch(`/api/bots/${botId}/modules/${key}`, {
+    setError(null);
+    command(`/api/bots/${botId}/modules/${key}`, {
       method: 'PUT',
       body: JSON.stringify({ isEnabled: enabled }),
     })
-      .then(() => refreshBotCounts())
       .catch(() => {
-        setStates((current) =>
-          (current ?? []).map((entry) =>
-            entry.key === key ? { ...entry, isEnabled: !enabled } : entry,
-          ),
-        );
         setError(t('modules.toggleFailed'));
       })
       .finally(() => {
@@ -417,15 +325,18 @@ export default function ModulesManagerPage(): React.ReactElement {
   );
   return (
     <Box>
-      <PageHeader title={t('modules.managerTitle')} subtitle={subtitle} />
-      <ScreenGuide topic="features" name={t('modules.managerTitle')} />
+      <PageHeader
+        title={t('modules.managerTitle')}
+        subtitle={subtitle}
+        guide={<ScreenGuide topic="features" name={t('modules.managerTitle')} />}
+      />
       {error && (
         <Alert
           severity="error"
           sx={{ mb: 2 }}
           action={
             states === null ? (
-              <Button onClick={() => setAttempt((n) => n + 1)}>{t('nav.chatRetry')}</Button>
+              <Button onClick={() => reload()}>{t('nav.chatRetry')}</Button>
             ) : undefined
           }
           onClose={states === null ? undefined : () => setError(null)}
@@ -462,8 +373,18 @@ export default function ModulesManagerPage(): React.ReactElement {
         )
       ) : (
         <>
-          <Paper sx={{ p: 2, mb: 2 }}>
-            <Box>
+          <Paper
+            variant="outlined"
+            sx={{
+              p: 2,
+              mb: 2,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 1.5,
+              alignItems: 'flex-start',
+            }}
+          >
+            <Box sx={{ minWidth: 0, flex: '1 1 340px' }}>
               <TextField
                 fullWidth
                 size="small"
@@ -518,8 +439,26 @@ export default function ModulesManagerPage(): React.ReactElement {
                 }}
               />
             </Box>
-            <Box component="details" sx={{ mt: 1.5, '& summary': { cursor: 'pointer' } }}>
+            <Box
+              component="details"
+              sx={{
+                minWidth: 0,
+                maxWidth: '100%',
+                flexBasis: { xs: '100%', sm: 'auto' },
+                '&[open]': { flexBasis: '100%' },
+                '& summary': {
+                  boxSizing: 'border-box',
+                  color: 'text.secondary',
+                  minHeight: 40,
+                  py: 0.75,
+                  justifyContent: 'flex-start',
+                },
+                '& summary::after': { ml: 'auto' },
+                '&[open] summary': { color: 'primary.main' },
+              }}
+            >
               <summary>
+                <TuneRounded fontSize="small" />
                 {t('features.filters')}
                 {statusFilter !== 'all' || categoryFilter ? ' · ' + t('features.filtered') : ''}
               </summary>
@@ -540,7 +479,6 @@ export default function ModulesManagerPage(): React.ReactElement {
                       minHeight: 40,
                       px: { xs: 0.75, sm: 1.25 },
                     },
-                    '& .Mui-selected': { bgcolor: 'action.selected', color: 'text.primary' },
                   }}
                 >
                   <ToggleButton value="all">{t('modules.filterAll')}</ToggleButton>
@@ -649,6 +587,7 @@ export default function ModulesManagerPage(): React.ReactElement {
             />
           ) : (
             groups.map(([category, categoryRows]) => {
+              const SectionIcon = sectionIcons[category] ?? TuneRounded;
               const label = t('features.groups.' + category);
               const enabledInSection = categoryRows.filter((row) => row.state.isEnabled).length;
               const open = filtersActive || !closedSections.has(category);
@@ -662,24 +601,47 @@ export default function ModulesManagerPage(): React.ReactElement {
                     aria-expanded={open}
                     sx={{
                       width: '100%',
-                      display: 'flex',
+                      display: 'grid',
+                      gridTemplateColumns: {
+                        xs: 'auto minmax(0, 1fr) auto',
+                        sm: 'auto minmax(0, 1fr) auto auto',
+                      },
                       alignItems: 'center',
-                      gap: 1,
-                      px: 1.5,
-                      py: 1.25,
+                      columnGap: { xs: 1.25, sm: 2 },
+                      rowGap: 0.5,
+                      px: { xs: 1.5, sm: 2.25 },
+                      py: 1.75,
                       border: '1px solid',
-                      borderColor: open ? 'text.secondary' : 'divider',
-                      bgcolor: open ? 'action.hover' : 'background.paper',
-                      borderRadius: 1.5,
-                      '&.Mui-disabled': { cursor: 'default' },
+                      borderColor: open ? 'primary.main' : 'divider',
+                      bgcolor: 'background.paper',
+                      borderRadius: '14px',
+                      '&:hover:not(:disabled)': {
+                        borderColor: 'primary.main',
+                        bgcolor: 'background.paper',
+                      },
+                      '&.Mui-disabled': { cursor: 'default', color: 'text.primary' },
                     }}
                   >
-                    <Box sx={{ textAlign: 'left', minWidth: 0, flex: 1 }}>
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        placeItems: 'center',
+                        width: 40,
+                        height: 40,
+                        borderRadius: 1.5,
+                        bgcolor: 'action.selected',
+                        color: 'primary.main',
+                        alignSelf: { xs: 'start', sm: 'center' },
+                      }}
+                    >
+                      <SectionIcon sx={{ fontSize: 21 }} />
+                    </Box>
+                    <Box sx={{ textAlign: 'left', minWidth: 0 }}>
                       <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 650 }}>
                         {label}
                       </Typography>
                       {!open && (
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
                           {[
                             ...(category === 'shop' ? [formFeature.name] : []),
                             ...categoryRows.map((row) => row.entry?.name ?? row.state.name),
@@ -689,7 +651,16 @@ export default function ModulesManagerPage(): React.ReactElement {
                         </Typography>
                       )}
                     </Box>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        gridColumn: { xs: 2, sm: 3 },
+                        justifySelf: 'start',
+                        color: 'text.secondary',
+                        fontVariantNumeric: 'tabular-nums',
+                        fontWeight: 550,
+                      }}
+                    >
                       {t('features.sectionCount', {
                         count: enabledInSection,
                         total: categoryRows.length,
@@ -699,8 +670,9 @@ export default function ModulesManagerPage(): React.ReactElement {
                       <ExpandMoreIcon
                         aria-hidden="true"
                         sx={(theme) => ({
-                          ml: 'auto',
-                          fontSize: 18,
+                          gridRow: 1,
+                          gridColumn: -2,
+                          fontSize: 20,
                           color: 'text.secondary',
                           transform: open ? 'rotate(0deg)' : 'rotate(-90deg)',
                           transition: theme.transitions.create('transform', {
@@ -732,14 +704,7 @@ export default function ModulesManagerPage(): React.ReactElement {
                                   position: 'relative',
                                   overflow: 'hidden',
                                   ...(state.isEnabled && {
-                                    borderColor: alpha(theme.palette.primary.main, 0.5),
-                                    '&::before': {
-                                      content: '""',
-                                      position: 'absolute',
-                                      inset: '0 0 auto 0',
-                                      height: 3,
-                                      background: `linear-gradient(90deg, ${theme.palette.primary.main}, ${alpha(theme.palette.primary.main, 0)})`,
-                                    },
+                                    borderColor: alpha(theme.palette.primary.main, 0.32),
                                   }),
                                 })}
                               >

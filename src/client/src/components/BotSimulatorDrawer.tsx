@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Box,
@@ -24,9 +25,11 @@ import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useTranslation } from 'react-i18next';
 import { BotPortrait } from './BotPortrait';
-import { apiFetch } from '../services/api';
+import { command } from '../services/query';
 import { useBots } from '../context/BotContext';
 import { onSimulatorRequest } from '../utils/simulatorBus';
+
+const inputSchema = z.object({ input: z.string(), surface: z.string() });
 
 interface SimMessage {
   id: string;
@@ -76,9 +79,13 @@ function SimulatorSession({
       [key]: typeof update === 'function' ? update(previous[key] ?? welcome) : update,
     }));
   };
-  const [input, setInput] = useState('');
+  const inputFormState = useStudioForm(
+    () => ({ input: '', surface: 'private' as 'private' | 'supergroup' }),
+    inputSchema,
+  );
+  const [input, setInput] = useFormField(inputFormState, 'input');
   /** Simulated surface: private chat or the sandbox supergroup. */
-  const [surface, setSurface] = useState<'private' | 'supergroup'>('private');
+  const [surface, setSurface] = useFormField(inputFormState, 'surface');
   const [loading, setLoading] = useState(false);
   const streamRef = useRef<HTMLDivElement | null>(null);
 
@@ -117,7 +124,7 @@ function SimulatorSession({
     setLoading(true);
 
     try {
-      const res = await apiFetch<{
+      const res = await command<{
         text: string;
         unmatched?: boolean;
         mediaUrl?: string | null;
@@ -163,7 +170,7 @@ function SimulatorSession({
     if (!activeBot || loading) return;
     setLoading(true);
     try {
-      const res = await apiFetch<{ text: string; unmatched?: boolean }>(
+      const res = await command<{ text: string; unmatched?: boolean }>(
         `/api/bots/${activeBot.id}/simulator/send`,
         {
           method: 'POST',
@@ -219,7 +226,7 @@ function SimulatorSession({
         },
       ]);
       try {
-        const res = await apiFetch<{
+        const res = await command<{
           text: string;
           unmatched?: boolean;
           mediaUrl?: string | null;
@@ -257,7 +264,7 @@ function SimulatorSession({
       return;
     }
     if (btn.url?.startsWith('http')) {
-      window.open(btn.url, '_blank');
+      window.open(btn.url, '_blank', 'noopener,noreferrer');
       return;
     }
     void sendMessage(btn.text);
@@ -364,7 +371,7 @@ function SimulatorSession({
           {surface === 'supergroup' && (
             <Chip
               size="small"
-              icon={<PersonAddAlt1Icon sx={{ fontSize: 14 }} />}
+              icon={<PersonAddAlt1Icon />}
               label={t('simulator.simulateJoin')}
               onClick={() => void sendEvent('join')}
             />
@@ -372,7 +379,7 @@ function SimulatorSession({
           {surface === 'supergroup' && (
             <Chip
               size="small"
-              icon={<PersonAddAlt1Icon sx={{ fontSize: 14 }} />}
+              icon={<PersonAddAlt1Icon />}
               label={t('simulator.simulateJoinRequest')}
               onClick={() => void sendEvent('join_request')}
             />

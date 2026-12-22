@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { copyFileSync, cpSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { migrateAtStartup, prepareUpgrade } from '../database/startup-migrations';
 import { restoreSnapshot } from '../database/backup-archive';
 import { HealthController } from '../health.controller';
@@ -10,7 +10,7 @@ import { studioDb } from './helpers/studio-db';
 import { StudioKeys } from '../database/studio-keys';
 
 const repo = resolve(__dirname, '../../..');
-const release = '20261221000200_schedule_batches';
+const release = '20261223000500_notifications';
 
 async function legacy(check: (path: string, dir: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'studio-legacy-'));
@@ -26,10 +26,9 @@ async function legacy(check: (path: string, dir: string) => Promise<void>) {
     Object.assign(process.env, env);
     cpSync(join(repo, 'prisma'), join(dir, 'prisma'), {
       recursive: true,
+      // Reproduce an actual historical schema, without later migrations that depend on missing tables.
       filter: (from) =>
-        !from.includes(release) &&
-        !from.includes('20261220000100_scheduler_followup') &&
-        !from.includes('20261219000100_reliable_delivery'),
+        !/^\d{14}_/.test(basename(from)) || basename(from) < '20261219000100_reliable_delivery',
     });
     copyFileSync(join(repo, 'prisma.config.ts'), join(dir, 'prisma.config.ts'));
     symlinkSync(join(repo, 'node_modules'), join(dir, 'node_modules'), 'junction');
@@ -76,6 +75,10 @@ test('rehearses on an encrypted recovery copy, preserves WAL data and skips an a
          VALUES ('old-post','old','-42','Legacy','2030-01-01T12:00:00Z','pending');
          INSERT INTO scheduled_post_files(post_id,position,file_name,data) VALUES ('old-post',0,'old.pdf',X'010203');
          INSERT INTO score_schedules(id,bot_id,name,chat_ids_json,run_at) VALUES ('old-score','old','Weekly','["-42"]','2030-01-01T12:00:00Z');`);
+      db.exec(`INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('old',-202,'Club','group');
+        INSERT INTO support_messages(id,bot_id,telegram_id,direction,created_at) VALUES
+          ('first','old',11,'in','2026-01-01'),('latest','old',11,'in','2026-01-02'),
+          ('answered','old',22,'in','2026-01-01'),('reply','old',22,'out','2026-01-02');`);
       const prepared = await prepareUpgrade(path);
       expect(prepared?.targetMigration).toBe(release);
       expect(prepared?.before.counts.bots).toBe(2);
@@ -94,6 +97,12 @@ test('rehearses on an encrypted recovery copy, preserves WAL data and skips an a
     expect(await prepareUpgrade(path)).toBeNull();
     const migrated = new Database(path, { readonly: true });
     try {
+      expect(
+        migrated.query('SELECT kind,ref FROM studio_notifications ORDER BY kind').values(),
+      ).toEqual([
+        ['discovery', '-202'],
+        ['support', 'latest'],
+      ]);
       expect(migrated.query('SELECT count(*) FROM bots').values()).toEqual([[2]]);
       expect(
         migrated

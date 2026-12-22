@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { MODULES, MINI_APPS_DOCS_ENTRY } from '../modules';
 import { lockKeys, lockPresets } from '../locks';
 import english from '../../i18n/locales/modules.en.json';
@@ -35,13 +35,21 @@ test('Pages has a complete guide for each Studio module and reachable related co
   }
 });
 
-test('Every screen has a preview, full image and gallery category', () => {
+test('The gallery, README and site icon use WebP assets', () => {
+  const readme = readFileSync(new URL('../README.md', website), 'utf8');
+  function checkWebp(file: string) {
+    const bytes = readFileSync(new URL('public/' + file, website));
+    expect(bytes.toString('ascii', 0, 4), file).toBe('RIFF');
+    expect(bytes.toString('ascii', 8, 12), file).toBe('WEBP');
+  }
+  checkWebp('studio.webp');
+  expect(readFileSync(new URL('index.html', website), 'utf8')).toContain('href="./studio.webp"');
   expect(new Set(ids).size).toBe(ids.length);
   for (const { id, group } of screens) {
     expect(groups).toHaveProperty(group);
-    for (const file of [id + '.jpg', 'preview/' + id + '.webp']) {
-      expect(existsSync(new URL('public/screens/' + file, website)), file).toBe(true);
-    }
+    checkWebp('screens/' + id + '.webp');
+    checkWebp('screens/preview/' + id + '.webp');
+    expect(readme).toContain('](website/public/screens/' + id + '.webp)');
   }
 });
 

@@ -2,7 +2,6 @@ import { useId, useState } from 'react';
 import { Box, Button, Dialog, DialogContent, DialogTitle, IconButton } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
-import OpenInNewRoundedIcon from '@mui/icons-material/OpenInNewRounded';
 import { useTranslation } from 'react-i18next';
 import { useModuleDocs } from '../context/ModuleDocsContext';
 import type { ModuleEntry } from '../registry/modules';
@@ -11,25 +10,17 @@ function GuideButton({ title, onClick }: { title: string; onClick: () => void })
   return (
     <Button
       type="button"
-      variant="outlined"
-      fullWidth
+      variant="text"
+      size="small"
       aria-haspopup="dialog"
       onClick={onClick}
       startIcon={<MenuBookOutlinedIcon />}
-      endIcon={<OpenInNewRoundedIcon />}
       sx={{
         mb: 2,
-        px: 2,
-        py: 1.25,
+        ml: -1,
+        px: 1,
         textAlign: 'left',
-        justifyContent: 'flex-start',
-        color: 'text.primary',
-        bgcolor: 'action.hover',
-        borderColor: 'divider',
         overflowWrap: 'anywhere',
-        textTransform: 'none',
-        '& .MuiButton-endIcon': { ml: 'auto', pl: 1, color: 'text.secondary' },
-        '&:focus-visible': { outline: '2px solid currentColor', outlineOffset: 2 },
       }}
     >
       {title}

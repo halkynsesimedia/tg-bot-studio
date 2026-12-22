@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { useBots } from '../context/BotContext';
 import React, { useEffect, useState } from 'react';
 import {
@@ -27,7 +28,9 @@ import { useTranslation } from 'react-i18next';
 import { useFileImport } from '../hooks/useFileImport';
 import { localizedErrorMessage } from '../utils/errors';
 import UploadStatus from './UploadStatus';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
+
+const banFormMethodsSchema = z.object({ banForm: z.record(z.string(), z.unknown()) });
 
 /** Federation summary row from GET /bots/:id/federation. */
 interface FedSummary {
@@ -64,13 +67,17 @@ export default function FederationManager({ botId }: { botId: string }): React.R
   const [banDialogFed, setBanDialogFed] = useState<FedSummary | null>(null);
   const [bansFor, setBansFor] = useState<FedSummary | null>(null);
   const [bans, setBans] = useState<FedBanRow[]>([]);
-  const [banForm, setBanForm] = useState({ telegramId: '', reason: '' });
+  const banFormMethods = useStudioForm(
+    () => ({ banForm: { telegramId: '', reason: '' } }),
+    banFormMethodsSchema,
+  );
+  const [banForm, setBanForm] = useFormField(banFormMethods, 'banForm');
 
   /**
    * Reloads the federation summaries.
    */
   const refresh = React.useCallback((): void => {
-    apiFetch<FedSummary[]>(`/api/bots/${botId}/federation`)
+    read<FedSummary[]>(`/api/bots/${botId}/federation`)
       .then(setFeds)
       .catch((err: Error) => setError(err.message));
   }, [botId]);
@@ -84,7 +91,7 @@ export default function FederationManager({ botId }: { botId: string }): React.R
    */
   function openBans(fed: FedSummary): void {
     setBansFor(fed);
-    apiFetch<FedBanRow[]>(`/api/bots/${botId}/federation/${fed.id}/bans`)
+    read<FedBanRow[]>(`/api/bots/${botId}/federation/${fed.id}/bans`)
       .then(setBans)
       .catch((err: Error) => setError(err.message));
   }
@@ -94,7 +101,7 @@ export default function FederationManager({ botId }: { botId: string }): React.R
    */
   function submitBan(): void {
     if (!banDialogFed || !banForm.telegramId.trim()) return;
-    apiFetch(`/api/bots/${botId}/federation/${banDialogFed.id}/bans`, {
+    command(`/api/bots/${botId}/federation/${banDialogFed.id}/bans`, {
       method: 'POST',
       body: JSON.stringify({
         telegramId: Number(banForm.telegramId.trim()),

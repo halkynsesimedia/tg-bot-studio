@@ -1,4 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import { useBotModules, useChangeModule } from '../../services/modules';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import ModuleGuide from '../../components/ModuleGuide';
+import { useStudioForm, useFormField, z } from '../../hooks/useStudioForm';
+import React, { useEffect } from 'react';
 import {
   Alert,
   Box,
@@ -16,23 +20,26 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../services/api';
-import PageHeader from '../../components/PageHeader';
+
+import PageHeader from '../../components/ui/PageHeader';
 import { useSnackbar } from '../../context/SnackbarContext';
 import type { ModuleEntry } from '../../registry/modules';
 import { localizedErrorMessage } from '../../utils/errors';
+
+const suggestionsSchema = z.object({
+  suggestions: z.array(
+    z.object({ title: z.string(), description: z.string().optional(), content: z.string() }),
+  ),
+  isEnabled: z.boolean(),
+  enableAi: z.boolean(),
+  cacheSeconds: z.number().finite(),
+});
 
 /** One inline quick-answer suggestion. */
 interface InlineSuggestion {
   title: string;
   description?: string;
   content: string;
-}
-
-/** Effective module state from the modules API. */
-interface ModuleState {
-  isEnabled: boolean;
-  config: Record<string, unknown>;
 }
 
 /**
@@ -52,37 +59,42 @@ export default function InlineModePage({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const [state, setState] = useState<ModuleState | null>(null);
-  const [suggestions, setSuggestions] = useState<InlineSuggestion[]>([]);
-  const [enableAi, setEnableAi] = useState(false);
-  const [cacheSeconds, setCacheSeconds] = useState(30);
-  const [error, setError] = useState<string | null>(null);
-
+  const modules = useBotModules(botId);
+  const state = modules.data?.find((m) => m.key === module.key);
+  const change = useChangeModule(botId, module.key);
+  const suggestionsFormState = useStudioForm(
+    () => ({
+      suggestions: [] as InlineSuggestion[],
+      enableAi: false,
+      isEnabled: false,
+      cacheSeconds: 30,
+    }),
+    suggestionsSchema,
+  );
+  const [suggestions, setSuggestions] = useFormField(suggestionsFormState, 'suggestions');
+  const [enableAi, setEnableAi] = useFormField(suggestionsFormState, 'enableAi');
+  const [cacheSeconds, setCacheSeconds] = useFormField(suggestionsFormState, 'cacheSeconds');
+  const [isEnabled, setEnabled] = useFormField(suggestionsFormState, 'isEnabled');
+  const {
+    reset,
+    formState: { isDirty },
+  } = suggestionsFormState;
+  useUnsavedGuard(isDirty);
+  const error = modules.error;
   useEffect(() => {
-    apiFetch<Array<{ key: string; isEnabled: boolean; config: Record<string, unknown> }>>(
-      `/api/bots/${botId}/modules`,
-    )
-      .then((modules) => {
-        const found = modules.find((entry) => entry.key === module.key);
-        if (!found) return;
-        setState({ isEnabled: found.isEnabled, config: found.config });
-        const raw = Array.isArray(found.config.suggestions) ? found.config.suggestions : [];
-        setSuggestions(
-          raw.map((entry) => {
-            const item = entry as Record<string, unknown>;
-            return {
-              title: String(item.title ?? ''),
-              description: item.description ? String(item.description) : undefined,
-              content: String(item.content ?? ''),
-            };
-          }),
-        );
-        setEnableAi(found.config.enableAi === true);
-        setCacheSeconds(Number(found.config.cacheSeconds ?? 30) || 30);
-      })
-      .catch((err: Error) => setError(localizedErrorMessage(err)));
-  }, [botId, module.key]);
-
+    if (!state || isDirty) return;
+    const raw = Array.isArray(state.config.suggestions) ? state.config.suggestions : [];
+    reset({
+      isEnabled: state.isEnabled,
+      enableAi: state.config.enableAi === true,
+      cacheSeconds: Number(state.config.cacheSeconds) || 30,
+      suggestions: raw.map((entry) => ({
+        title: String(entry?.title ?? ''),
+        description: entry?.description ? String(entry.description) : undefined,
+        content: String(entry?.content ?? ''),
+      })),
+    });
+  }, [state, isDirty, reset]);
   /**
    * Updates one suggestion field locally.
    */
@@ -96,30 +108,38 @@ export default function InlineModePage({
    * Persists the module config and hot-reloads the bot.
    * @returns {void}
    */
-  function save(): void {
-    const cleaned = suggestions
+  const save = suggestionsFormState.handleSubmit(async (values) => {
+    if (change.isPending) return;
+    const cleaned = values.suggestions
       .map((item) => ({
         title: item.title.trim(),
         description: item.description?.trim() || undefined,
         content: item.content.trim(),
       }))
       .filter((item) => item.title && item.content);
-    const payload = {
-      isEnabled: state?.isEnabled ?? false,
-      config: { suggestions: cleaned, enableAi, cacheSeconds },
-    };
-    apiFetch(`/api/bots/${botId}/modules/${module.key}`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    })
-      .then(() => showSuccess(t('modules.configSaved')))
-      .catch((err: Error) => showError(localizedErrorMessage(err)));
-  }
-
+    try {
+      await change.mutateAsync({
+        isEnabled: values.isEnabled,
+        config: {
+          suggestions: cleaned,
+          enableAi: values.enableAi,
+          cacheSeconds: values.cacheSeconds,
+        },
+      });
+      if (JSON.stringify(values) === JSON.stringify(suggestionsFormState.getValues()))
+        reset({ ...values, suggestions: cleaned });
+      showSuccess(t('modules.configSaved'));
+    } catch (err) {
+      showError(localizedErrorMessage(err));
+    }
+  });
   if (!state) {
     return (
       <Box>
-        <PageHeader title={module.name} guide={module} />
+        <PageHeader
+          title={module.name}
+          guide={module && <ModuleGuide entry={module} key={module.key} />}
+        />
         {error && <Alert severity="error">{error}</Alert>}
       </Box>
     );
@@ -130,7 +150,7 @@ export default function InlineModePage({
       <PageHeader
         title={module.name}
         subtitle={module.description}
-        guide={module}
+        guide={module && <ModuleGuide entry={module} key={module.key} />}
         actions={
           <Stack
             direction="row"
@@ -145,15 +165,11 @@ export default function InlineModePage({
                 color: 'text.secondary',
               }}
             >
-              {state.isEnabled ? t('status.enabled') : t('status.disabled')}
+              {isEnabled ? t('status.enabled') : t('status.disabled')}
             </Typography>
             <Switch
-              checked={state.isEnabled}
-              onChange={(event) =>
-                setState((current) =>
-                  current ? { ...current, isEnabled: event.target.checked } : current,
-                )
-              }
+              checked={isEnabled}
+              onChange={(event) => setEnabled(event.target.checked)}
               slotProps={{
                 input: { 'aria-label': `${module.name} ${t('status.enabled')}` },
               }}
@@ -301,7 +317,7 @@ export default function InlineModePage({
               </TextField>
             </details>
             <Box>
-              <Button variant="contained" onClick={save}>
+              <Button variant="contained" onClick={save} disabled={change.isPending || !isDirty}>
                 {t('actions.save')}
               </Button>
             </Box>

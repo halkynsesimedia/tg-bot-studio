@@ -3,6 +3,8 @@ export interface BroadcastRow {
   bot_id: string;
   target_type: string;
   message_text: string;
+  scheduledAt?: string | null;
+  contentKind?: string;
   media_url: string | null;
   buttons_json: string | null;
   total_recipients: number;

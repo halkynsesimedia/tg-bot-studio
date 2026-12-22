@@ -13,7 +13,8 @@
         "Add the bot to the target group or channel as an administrator (posting rights are enough for channels).",
         "Add the bot to a group or channel in Telegram. Select Find my groups, check the chat ID and approve the connection.",
         "Reference the same list from the Scheduler, Support Desk, Giveaways, VIP Subscriptions, Paid Media, and Webhooks modules.",
-        "Forum-enabled supergroups additionally unlock the Support Desk and Topics modules."
+        "Forum-enabled supergroups additionally unlock the Support Desk and Topics modules.",
+        "Open Telegram tools in an active numeric chat. Choose a recent message or enter its ID to reply, edit, pin or delete. Review the target and rights before managing members, invites and topics."
       ],
       "troubleshooting": [
         "A numeric chat id is required for private chats; @usernames only work for public channels and groups.",
@@ -141,7 +142,8 @@
         "All destinations share one scheduled time. The bot checks every 30 seconds and sends in sequence, so delivery times may differ.",
         "For a new post, confirm Send now to queue it immediately. Only pending posts can be edited.",
         "Open Delivery details to change one chat. Edit all updates pending destinations only. You can add or remove chats, replace files and buttons, or change the time. Cancel all stops queued deliveries, including queued follow-up messages.",
-        "Retry failed skips sent and uncertain deliveries. If files arrived, only the rejected follow-up is retried. Check uncertain deliveries in Telegram. To group older pending posts, select one per chat and choose Group selected."
+        "Retry failed skips sent and uncertain deliveries. If files arrived, only the rejected follow-up is retried. Check uncertain deliveries in Telegram. To group older pending posts, select one per chat and choose Group selected.",
+        "Posts from Telegram tools use the reviewed content without the scheduler watermark. Cancel and recreate a pending post to change it. Check delivery in Telegram before retrying."
       ],
       "troubleshooting": [
         "Check the failed destination’s posting rights and whether its attachment can be sent.",
@@ -203,12 +205,16 @@
         "With group replies on, select a connected private group. Reply to a mapped message. No topics are created. Forum topics are the default. Switch on group replies for a regular group.",
         "Copy the supergroup id into the configuration and save.",
         "Support accepts a staff forum or a private staff group with group replies enabled.",
-        "AI escalations land here automatically — keep the module enabled (even without AI) to receive human-handoff tickets."
+        "AI escalations land here automatically — keep the module enabled (even without AI) to receive human-handoff tickets.",
+        "Awaiting reply lists chats with new messages since the last staff reply. Click the count to filter. Reading or reacting keeps them open.",
+        "Use the reply arrow to quote a message. Attach a file or GIF, choose the type or group up to 10 compatible items. Options includes silent delivery, spoilers, link buttons, location and polls. Or choose an asset from the bot’s media library.",
+        "Open Telegram tools beside the recipient for more formats and scheduling. A delivered reply updates this thread. Only the regular reply editor mirrors to the staff topic."
       ],
       "troubleshooting": [
         "Topic creation requires the bot to be an administrator with can_manage_topics.",
         "The auto-reply is throttled per user to avoid spamming receipts.",
-        "Topics only appear in the configured forum supergroup; regular groups cannot host topics."
+        "Topics only appear in the configured forum supergroup; regular groups cannot host topics.",
+        "The message menu can edit or delete panel replies in the private chat, subject to Telegram limits. Staff copies stay unchanged. Older attachments may lack previews. Reattach expired uploads."
       ],
       "example": "Send a photo privately. In group reply mode, reply to the photo and confirm the sender receives one answer. A separate staff message should stay in the group."
     },
@@ -316,7 +322,7 @@
   },
   "broadcast": {
     "name": "Send an announcement",
-    "description": "Send a broadcast message to all subscribers or a selected audience.",
+    "description": "Send or schedule text, media and polls for all subscribers or a filtered audience.",
     "docs": {
       "overview": [
         "Send announcements to everyone, a language segment, or recently active users.",
@@ -325,17 +331,17 @@
         "Audience filters read the subscriber profiles the engine records — language and recent activity come straight from CRM data."
       ],
       "setup": [
-        "Grow the audience first: every user who messages the bot is recorded.",
-        "Compose the broadcast, choose a target filter, and queue it.",
-        "Monitor progress in the history table.",
-        "Tag users in the CRM first if you plan to hand-pick segments manually via CSV export."
+        "Start the bot and check that members have already interacted with it in private chat.",
+        "Select a message type. Attach, drop or paste a file, choose a library asset or enter a URL or Telegram file ID. A caption is optional. For live photos add the video first and the still photo second.",
+        "Use Buttons and keyboard for links, callbacks, Mini Apps, copy buttons and replies. Delivery options control sound, forwarding, effects and link previews. For quizzes number correct answers from 1. A Stars price locks photos and videos for each recipient.",
+        "Choose all subscribers, language or recent activity. Review freezes the audience. Leave time blank for immediate delivery or set a local time. Check each A/B version and confirm. You can cancel a pending delivery in History."
       ],
       "troubleshooting": [
-        "Telegram limits broadcasts to ~30 messages per second; the engine paces below that.",
-        "Users who blocked the bot count as failures and are skipped in spirit by future targeting.",
+        "Albums accept 2–10 photos and videos, files only or audio only, without keyboards. Captions allow 1,024 characters. Send stickers and video notes without text. Use HTTPS for Mini Apps.",
+        "Keep Studio and the bot running. Overdue scheduled jobs are checked after restart. If the bot is offline at delivery, start it and resume the interrupted job. Check uncertain deliveries before retrying.",
         "Broadcasts target private-chat subscribers; posting into groups is the Scheduler’s job."
       ],
-      "example": "Filter for the last 7 days and compare the review count with CRM. Close without confirming for a dry run. If disconnected during a real send, check the receipt before retrying."
+      "example": "For a dry run attach a GIF, choose members active in the last seven days, review the count and cancel."
     },
     "searchTerms": "Send an announcement bulk message notify everyone"
   },
@@ -352,7 +358,8 @@
       "setup": [
         "No setup required; profiles accumulate as the bot runs.",
         "Use tags as broadcast filters and segmentation hooks.",
-        "Tags are organizational today — broadcast targeting uses language and activity, not tags."
+        "Tags are organizational today — broadcast targeting uses language and activity, not tags.",
+        "Open Telegram tools on a subscriber to compose a private message or schedule one. The user must have started the bot. Use Support for ticket replies."
       ],
       "troubleshooting": [
         "Search matches username, name, and Telegram id.",
@@ -962,9 +969,9 @@
         "Rules can run in groups too — scope each rule to private, group, or both, and pin it to one chat if needed."
       ],
       "setup": [
-        "Create rules; commands must start with /, keywords must not. Comma-separate several triggers (/price, /pricing, fiyat) so one rule answers them all.",
-        "Photo URLs and inline buttons are optional enhancements.",
-        "Keyword matches temporarily pause the AI Assistant for that message to prevent double answers."
+        "Choose Quick reply. Enter the entire message to match and the text the bot should send.",
+        "Save and test here creates a real rule and enables the module if needed. Only the test runs in the simulator.",
+        "Choose Add rule for multiple triggers, chat scope, media or buttons. Separate triggers with commas, for example /price, /pricing."
       ],
       "troubleshooting": [
         "When the Start Menu module owns /start, its menu takes precedence.",
@@ -1025,7 +1032,7 @@
       "is_active": "Active",
       "delete_previous_response": "Clean Prev"
     },
-    "searchTerms": "Commands & Auto-Responder automatic reply answer a question"
+    "searchTerms": "Commands & Auto-Responder automatic reply answer a question Quick reply Create an automatic reply"
   },
   "paid-media": {
     "name": "Paid Media Paywall",
@@ -1624,22 +1631,22 @@
   },
   "media-library": {
     "name": "Shared Media Library",
-    "description": "Reusable URL and Telegram file_id assets with a one-click picker in every media composer.",
+    "description": "Organize files for this bot and reuse them across the panel.",
     "docs": {
       "overview": [
-        "Save reusable media once (URL or Telegram file_id) and pick it from a library everywhere.",
-        "The picker is wired into broadcast, welcome, drip, flow, and autoresponder composers.",
-        "Assets are per bot; tags keep growing libraries searchable."
+        "Completed attachment uploads stay in the library even when you discard a draft.",
+        "Store any file type, a public URL or a Telegram file ID. Each bot has a separate library.",
+        "Search by name, folder or tag and filter by type, source and favorites."
       ],
       "setup": [
-        "Enable the module, then open Shared Media Library from the sidebar.",
-        "Add an asset: name it, choose URL or file_id, set the media kind.",
-        "Press \"Library\" next to any media field in the studio to pick it."
+        "Open the media library from a media field. Choose files, drop them or paste them to upload.",
+        "Select one file or several where supported. Check their order and confirm with Use selection.",
+        "Open details to preview or rename a file. Select multiple items to set their folder or replace their tags."
       ],
       "troubleshooting": [
-        "Telegram file_id values are only valid for the bot that sent/received the file.",
-        "URL assets must be reachable by Telegram servers (public https).",
-        "Expired file_ids fail silently — re-add the asset with a fresh id."
+        "If an item is unavailable, check the current bot, field type and selection limit.",
+        "Telegram must be able to fetch URLs. File IDs belong to one bot. Delivery limits can be lower than the 512 MB upload limit.",
+        "Removing a library entry preserves uploaded files used by saved messages. Check unsaved drafts before removing files."
       ],
       "example": "Register a sample PDF. Find it in the media picker of a draft announcement and check its name and type before sending."
     },

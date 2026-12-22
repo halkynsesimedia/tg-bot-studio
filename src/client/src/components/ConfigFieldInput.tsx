@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { Box, Button, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material';
+import {
+  Box,
+  Button,
+  Divider,
+  MenuItem,
+  Paper,
+  Stack,
+  Switch,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import LockPicker from './LockPicker';
 import { ConnectionSelect, ConnectionMultiSelect } from './ConnectionSelect';
@@ -8,6 +18,38 @@ import MediaUploadField from './MediaUploadField';
 import AiTranslateDialog from './AiTranslateDialog';
 import VisualButtonBuilder from './VisualButtonBuilder';
 import type { ConfigField } from '../registry/modules';
+
+export function ConfigSwitchGroup({
+  botId,
+  fields,
+  values,
+  onChange,
+}: {
+  botId: string;
+  fields: ConfigField[];
+  values: Record<string, unknown>;
+  onChange: (key: string, value: unknown) => void;
+}) {
+  if (!fields.length) return null;
+  return (
+    <Stack
+      component={Paper}
+      variant="outlined"
+      divider={<Divider />}
+      sx={{ px: { xs: 1.75, sm: 2.5 }, py: 1.5, gap: 1.5 }}
+    >
+      {fields.map((field) => (
+        <ConfigFieldInput
+          key={field.key}
+          botId={botId}
+          field={field}
+          value={values[field.key]}
+          onChange={(value) => onChange(field.key, value)}
+        />
+      ))}
+    </Stack>
+  );
+}
 
 /**
  * Renders a single registry-declared configuration field widget (text,
@@ -40,6 +82,7 @@ export function ConfigFieldInput({
   onUploadBusyChange?: (busy: boolean) => void;
 }): React.ReactElement {
   const { t } = useTranslation();
+  const inputId = React.useId();
   // Chat picks stay numeric when the id is numeric so numeric config keys
   // (support admin chat, VIP channel) keep their stored type.
   const onChatChange = (next: string): void => {
@@ -213,46 +256,34 @@ export function ConfigFieldInput({
       return (
         <Stack
           direction="row"
-          spacing={1}
-          sx={{
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
+          sx={{ alignItems: 'center', justifyContent: 'space-between', gap: { xs: 1.5, sm: 2.5 } }}
         >
-          <Stack
-            direction="row"
-            spacing={0.5}
-            sx={{
-              alignItems: 'center',
-            }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" id={`${field.key}-label`}>
-                {field.label}
+          <Stack sx={{ minWidth: 0, gap: 0.5, overflowWrap: 'anywhere' }}>
+            <Typography
+              component="label"
+              htmlFor={inputId}
+              variant="body2"
+              sx={{ fontWeight: 550, lineHeight: 1.45, cursor: 'pointer' }}
+            >
+              {field.label}
+            </Typography>
+            {field.help && (
+              <Typography
+                id={inputId + '-help'}
+                variant="caption"
+                sx={{ color: 'text.secondary', lineHeight: 1.5 }}
+              >
+                {field.help}
               </Typography>
-              {field.help && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: 'block', overflowWrap: 'anywhere' }}
-                >
-                  {field.help}
-                </Typography>
-              )}
-            </Box>
+            )}
           </Stack>
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{
-              alignItems: 'center',
-            }}
-          >
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0 }}>
             <Switch
+              id={inputId}
               checked={Boolean(value)}
               onChange={(event) => onChange(event.target.checked)}
               slotProps={{
-                input: { 'aria-labelledby': `${field.key}-label` },
+                input: { 'aria-describedby': field.help ? inputId + '-help' : undefined },
               }}
             />
             {action}

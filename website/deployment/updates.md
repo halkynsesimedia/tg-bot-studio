@@ -5,11 +5,23 @@
 3. Check available disk and memory. A failed backup, image build or migration can leave temporary files. Keep the upgrade window free of large uploads and check any active broadcasts before stopping.
 4. If validating on staging, use a separate volume, separate bot tokens and isolated outgoing integrations. A copy of production data can contain active bot tokens, scheduled jobs, payment-related settings and webhook destinations.
 
+## Enabling dashboard notifications
+
+Apply the bundled database migrations before running the updated server. SQLite triggers write events to `studio_notifications` as the source transaction commits. The first upgrade includes pending group and channel approvals, the most recent unanswered message per support conversation and Stars receipts awaiting review. Historical sign-ins and completed deliveries are skipped.
+
+Sign in, open **Notifications** and verify that the bell clears for that session. Existing sessions keep their own reading position. All dashboard operators can review the same workspace activity. The panel checks for new events every ten seconds while visible. No browser push permission or new Telegram destination is required.
+
+Routine cleanup removes events older than 30 days. Pending chat discoveries stay until reviewed or removed. Deleting a bot or deleting a support message also removes its associated notifications. Opening the inbox only updates the session’s read position. Review the original record before taking action.
+
 ## Before the first delivery and storage migration
 
 On a disposable copy, run `bun run storage preflight` with the new CLI and the old database. Follow the [key migration and backup drill](#guide/deploy/backups). Keep existing keys and the original volume intact. Review unsigned webhooks, interrupted legacy broadcasts and historical exports. Legacy campaigns without a reproducible recipient plan cannot resume automatically. Recheck outstanding charges before retrying fulfillment.
 
-## Upgrading from v1.0.12
+## Upgrading from v1.0.13
+
+The file library migration indexes complete retained uploads referenced by bot and chat welcome settings, scheduled posts, automatic replies, announcements and reviews. It reuses stored files without copying their contents. Unattributed files, embedded legacy data and administrative imports stay outside the library. After upgrading, check an existing attachment and its bot in Shared Media Library.
+
+## Upgrading from v1.0.12 or earlier
 
 The v1.0.13 SQLite migration adds a plan identifier and revision to scheduled posts and delivery results and a revision to leaderboard schedules. Keep the pre-upgrade backup. Verify old pending posts, file previews and the next leaderboard run after startup. Existing posts remain independent until you explicitly [group pending posts](#modules/scheduler). Previous leaderboard runs have no per-chat retry history.
 
@@ -32,7 +44,7 @@ The example uses the Compose files from the VPS guide. Omit the override file if
 ```bash
 git status --short
 git fetch --tags origin
-git switch --detach v1.0.13
+git switch --detach v1.0.14
 
 compose=(docker compose -f docker-compose.yml -f compose.override.yml)
 "${compose[@]}" config --quiet
@@ -71,6 +83,7 @@ If startup is blocked, collect the migration error first. Check that the intende
 - Sign in and confirm the expected bots and records are present. Verify the installed version in the sidebar.
 - Send a test command in Telegram and launch an existing Mini App from Telegram. Check a real operation used by that app.
 - Review health alerts and metric scraping. Try an upload or outbound webhook if it is part of your deployment.
+- Review upcoming subscriber announcements before a maintenance window. Overdue scheduled announcements become eligible when the server restarts. Cancel unwanted deliveries in History before stopping.
 - Check interrupted broadcasts before resuming any delivery. Background jobs and outgoing operations may have already performed actions in Telegram before the restart.
 
 ## Roll back safely

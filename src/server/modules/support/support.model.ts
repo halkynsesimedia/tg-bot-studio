@@ -1,8 +1,15 @@
+import {
+  publicDetails,
+  privateMessageId,
+  readDetails,
+  type TelegramDetails,
+} from './support-content';
+import { StudioException } from '../../common/errors/studio-error';
 import type { Bot } from 'grammy';
 import { safeJsonObjectParse } from '../../common/utils/json.util';
 import { withDbRetry } from '../../database/db-retry';
 import { Injectable } from '@nestjs/common';
-import type { Prisma, SupportMessage } from '@prisma/client';
+import { Prisma, type SupportMessage } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { LiveEventsService } from '../../common/live/live-events.service';
 import type { SupportMessageEntity, SupportThreadEntity } from './support.entity';
@@ -22,7 +29,8 @@ export class SupportModel {
       id: r.id,
       bot_id: r.botId,
       telegram_id: Number(r.telegramId),
-      user_message_id: r.userMessageId,
+      user_message_id: privateMessageId(r),
+      telegram: publicDetails(r),
       admin_chat_id: r.adminChatId ? Number(r.adminChatId) : null,
       forum_topic_id: r.forumTopicId,
       direction: r.direction,
@@ -41,11 +49,14 @@ export class SupportModel {
     limit = 500,
     telegramId?: number,
   ): Promise<SupportMessageEntity[]> {
-    const rows = await this.prisma.supportMessage.findMany({
-      where: { botId, telegramId: telegramId === undefined ? undefined : BigInt(telegramId) },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-    });
+    const member =
+      telegramId === undefined ? Prisma.empty : Prisma.sql`AND telegram_id=${BigInt(telegramId)}`;
+    const rows = await this.prisma.$queryRaw<SupportMessage[]>`
+      SELECT id,bot_id AS botId,telegram_id AS telegramId,user_message_id AS userMessageId,
+        admin_chat_id AS adminChatId,forum_topic_id AS forumTopicId,direction,sender_name AS senderName,
+        message_text AS messageText,media_type AS mediaType,telegram_json AS telegramJson,created_at AS createdAt
+      FROM support_messages WHERE bot_id=${botId} ${member}
+      ORDER BY created_at DESC,rowid DESC LIMIT ${limit}`;
     return rows.map((r) => this.toEntity(r));
   }
 
@@ -56,30 +67,36 @@ export class SupportModel {
   async listThreads(botId: string): Promise<SupportThreadEntity[]> {
     const threads = await this.prisma.$queryRaw<
       Array<
-        Omit<SupportThreadEntity, 'telegram_id' | 'message_count'> & {
+        Omit<SupportThreadEntity, 'telegram_id' | 'message_count' | 'unanswered_count'> & {
           telegram_id: bigint;
           message_count: bigint;
+          unanswered_count: bigint;
         }
       >
     >`
-      WITH totals AS (
-        SELECT telegram_id,count(*) AS message_count
-        FROM support_messages WHERE bot_id=${botId} GROUP BY telegram_id
+      WITH ranked AS (
+        SELECT rowid AS seq, telegram_id,direction, row_number() OVER recent AS pos,
+          sum(CASE WHEN direction='out' AND coalesce(media_type,'')!='deleted' THEN 1 ELSE 0 END)
+            OVER recent AS newer_replies
+        FROM support_messages WHERE bot_id=${botId}
+        WINDOW recent AS (PARTITION BY telegram_id ORDER BY created_at DESC,rowid DESC)
+      ), totals AS (
+        SELECT telegram_id, max(CASE WHEN pos=1 THEN seq END) AS latest,count(*) AS message_count,
+          sum(CASE WHEN direction='in' AND newer_replies=0 THEN 1 ELSE 0 END) AS unanswered_count
+        FROM ranked GROUP BY telegram_id
       )
-      SELECT t.telegram_id,t.message_count,m.created_at AS last_activity,m.message_text AS last_message,
+      SELECT t.telegram_id,t.message_count,t.unanswered_count,m.created_at AS last_activity,m.message_text AS last_message,m.media_type AS last_media_type,
         (SELECT n.sender_name FROM support_messages n
           WHERE n.bot_id=${botId} AND n.telegram_id=t.telegram_id AND n.direction='in'
             AND n.sender_name IS NOT NULL AND trim(n.sender_name)<>''
           ORDER BY n.created_at DESC,n.rowid DESC LIMIT 1) AS sender_name
-      FROM totals t JOIN support_messages m ON m.rowid=(
-        SELECT r.rowid FROM support_messages r
-        WHERE r.bot_id=${botId} AND r.telegram_id=t.telegram_id
-        ORDER BY r.created_at DESC,r.rowid DESC LIMIT 1
-      ) ORDER BY m.created_at DESC,m.rowid DESC`;
+      FROM totals t JOIN support_messages m ON m.rowid=t.latest
+      ORDER BY (t.unanswered_count > 0) DESC,m.created_at DESC,m.rowid DESC`;
     return threads.map((row) => ({
       ...row,
       telegram_id: Number(row.telegram_id),
       message_count: Number(row.message_count),
+      unanswered_count: Number(row.unanswered_count),
     }));
   }
 
@@ -97,6 +114,7 @@ export class SupportModel {
       senderName?: string | null;
       messageText?: string | null;
       mediaType?: string | null;
+      telegram?: TelegramDetails;
     },
     enqueue?: (tx: Prisma.TransactionClient, id: string) => Promise<void>,
   ): Promise<SupportMessageEntity> {
@@ -112,6 +130,7 @@ export class SupportModel {
           senderName: data.senderName ?? null,
           messageText: data.messageText ?? null,
           mediaType: data.mediaType ?? null,
+          telegramJson: data.telegram ? JSON.stringify(data.telegram) : null,
           createdAt: new Date().toISOString(),
         },
       });
@@ -124,6 +143,47 @@ export class SupportModel {
       : await insert(this.prisma);
     this.live.emit('support', data.botId);
     return this.toEntity(created);
+  }
+
+  async getAsset(botId: string, id: string, kind: string) {
+    const asset = await this.prisma.mediaAsset.findFirst({ where: { botId, id, kind } });
+    if (!asset) throw new StudioException('SUPPORT_FILE', 'Missing library asset', 404);
+    return asset.value;
+  }
+
+  async getMessage(botId: string, id: string, telegramId?: number) {
+    const row = await this.prisma.supportMessage.findFirst({
+      where: { botId, id, telegramId: telegramId === undefined ? undefined : BigInt(telegramId) },
+    });
+    if (!row || readDetails(row).deleted)
+      throw new StudioException('SUPPORT_TARGET', 'Message unavailable', 404);
+    return row;
+  }
+
+  async updateMessage(row: SupportMessage, telegram: TelegramDetails, text?: string | null) {
+    await this.prisma.supportMessage.update({
+      where: { id: row.id, botId: row.botId },
+      data: {
+        telegramJson: JSON.stringify(telegram),
+        messageText: text,
+        ...(telegram.deleted ? { mediaType: 'deleted' } : {}),
+      },
+    });
+    this.live.emit('support', row.botId);
+  }
+
+  async staffReplyId(botId: string, admin: number, mid: number, uid: number) {
+    const entry = await this.prisma.supportReply.findFirst({
+      where: {
+        botId,
+        adminChatId: BigInt(admin),
+        adminMessageId: mid,
+        message: { botId, telegramId: BigInt(uid) },
+      },
+      include: { message: true },
+    });
+    if (!entry || readDetails(entry.message).deleted) return undefined;
+    return privateMessageId(entry.message) ?? undefined;
   }
 
   async hasIncoming(botId: string, uid: number, mid: number) {

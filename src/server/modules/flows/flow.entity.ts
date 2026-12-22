@@ -6,6 +6,7 @@ export interface FlowNode {
   text?: string;
   /** Optional media URL or Telegram file_id attached to a message node. */
   mediaUrl?: string;
+  mediaKind?: string;
   /** Inline buttons: `{text, url?}` or `{text, next}` for flow navigation. */
   buttons?: Array<{ text: string; url?: string; next?: string }>;
   /** Variable captured by an input node, or read by a condition node. */

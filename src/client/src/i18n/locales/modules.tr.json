@@ -13,7 +13,8 @@
         "Telegram’da botu grubuna ekle. Kanala gönderi yayınlayacaksa kanalda yönetici yap ve yayınlama izni ver.",
         "Botu Telegram’da gruba veya kanala ekle. Gruplarımı bul’a basıp sohbet kimliğini kontrol et ve bağlantıyı onayla.",
         "Grubun kaydını açarak o grupta çalışacak özellikleri seçebilirsin.",
-        "Sohbeti kimliğiyle eklemen gerekiyorsa “Grup ve kanal izinleri”ni aç."
+        "Sohbeti kimliğiyle eklemen gerekiyorsa “Grup ve kanal izinleri”ni aç.",
+        "Etkin sayısal bağlantıda Telegram işlemlerini aç. Yanıtlamak, düzenlemek, sabitlemek veya silmek için son mesajlardan seç ya da kimliği gir. Üye, davet ve konu işlemlerinden önce hedefi ve yetkileri kontrol et."
       ],
       "troubleshooting": [
         "Özel sohbetler için sayısal sohbet kimliği gerekir; @kullanıcı adları yalnızca herkese açık kanal ve gruplarda çalışır.",
@@ -178,7 +179,8 @@
         "Tüm hedefler için aynı saat kaydedilir. Bot 30 saniyede bir kontrol edip sırayla gönderir. Teslim zamanları farklı olabilir.",
         "Yeni gönderiyi hemen sıraya almak için Şimdi gönder’i onayla. Yalnızca bekleyen gönderiler düzenlenebilir.",
         "Teslim ayrıntıları bölümünde tek sohbeti düzenleyebilirsin. Tümünü düzenle yalnızca bekleyen hedefleri etkiler. Sohbet ekleyip çıkarabilir, dosya, düğme ve saati değiştirebilirsin. Tümünü iptal et kuyruktaki devam mesajlarını da durdurur.",
-        "Başarısızları yeniden dene, teslim edilen ve sonucu belirsiz gönderileri atlar. Dosyalar ulaştıysa yalnızca reddedilen devam mesajı gönderilir. Belirsiz sonuçları Telegram’dan kontrol et. Eski planları birleştirmek için sohbet başına bir bekleyen gönderi seç ve Seçilenleri birleştir’e bas."
+        "Başarısızları yeniden dene, teslim edilen ve sonucu belirsiz gönderileri atlar. Dosyalar ulaştıysa yalnızca reddedilen devam mesajı gönderilir. Belirsiz sonuçları Telegram’dan kontrol et. Eski planları birleştirmek için sohbet başına bir bekleyen gönderi seç ve Seçilenleri birleştir’e bas.",
+        "Telegram işlemlerinden planlanan mesajlar, gözden geçirilen içerikle ve zamanlayıcı filigranı olmadan gönderilir. Değiştirmek için iptal edip yeniden oluştur. Tekrarlamadan önce Telegram’da teslimatı kontrol et."
       ],
       "troubleshooting": [
         "Başarısız hedefte botun gönderim iznini ve ekin gönderilebilir olduğunu kontrol et.",
@@ -225,12 +227,16 @@
         "Önce özel ekip grubunu bağla. Normal bir grupta gruptan yanıtlamayı aç. Forum kullanıyorsan bota konuları yönetme yetkisi ver.",
         "Destek ayarlarından ekip grubunu seç. Alındı mesajını ve tekrar aralığını belirleyip özelliği etkinleştir ve kaydet.",
         "Deneme hesabından bota özel mesaj gönder. Gelen kutusundaki görüşmeyi aç. Forumda ilgili konudan, normal grupta bilgi kartını veya eki yanıtlayarak cevap ver.",
-        "İnsan yardımı bekleyen bir istek varsa listeden o kişiyi aç. Tamamladığında isteği çözüldü olarak işaretle."
+        "İnsan yardımı bekleyen bir istek varsa listeden o kişiyi aç. Tamamladığında isteği çözüldü olarak işaretle.",
+        "Yanıt bekleyen sohbetler üstte görünür. Üstteki sayıya basarak filtrele. Sohbeti açmak veya tepki vermek sayacı sıfırlamaz. Ekip yanıtı sıfırlar.",
+        "Alıntı için mesajdaki yanıt okunu kullan. Dosya veya GIF ekleyip türünü seç. Uyumlu en fazla 10 eki albüm olarak gönderebilirsin. Sessiz gönderim, gizli medya, bağlantı düğmesi, konum ve anket için Seçenekler’i aç. Botun medya kütüphanesinden kayıtlı bir içerik de seçebilirsin.",
+        "Alıcının yanından Telegram işlemlerini açarak diğer biçimlere ve zamanlamaya ulaş. Teslim edilen yanıt bu sohbete işlenir. Ekip konusuna yansıtmak için normal yanıt editörünü kullan."
       ],
       "troubleshooting": [
         "Konu oluşturmak, botun can_manage_topics yetkili yönetici olmasını gerektirir.",
         "Otomatik yanıt, alındı spamini önlemek için kullanıcı başına sınırlıdır.",
-        "Konular yalnızca yapılandırılmış forum süpergrubunda görünür; normal gruplar konu barındıramaz."
+        "Konular yalnızca yapılandırılmış forum süpergrubunda görünür; normal gruplar konu barındıramaz.",
+        "Mesaj menüsünden panel yanıtlarını Telegram’ın izin verdiği sürece özel sohbette düzenleyebilir veya silebilirsin. Ekipteki kopyalar değişmez. Eski eklerin önizlemesi olmayabilir. Süresi dolan dosyayı yeniden ekle."
       ],
       "example": "Özelden bir fotoğraf gönder. Ekip grubunda fotoğrafa yanıt verip cevabın doğru kişiye bir kez ulaştığını kontrol et. Yanıt vermeden yazılan ekip içi mesaj grupta kalmalı."
     },
@@ -316,7 +322,7 @@
   },
   "broadcast": {
     "name": "Duyuru gönder",
-    "description": "Tüm abonelere veya seçtiğin kişilere aynı mesajı gönder.",
+    "description": "Tüm abonelere veya seçtiğin kitleye metin, medya ve anket gönder ya da gönderimi planla.",
     "docs": {
       "overview": [
         "Bir mesajı tüm abonelere veya belirlediğin kişilere gönderebilirsin.",
@@ -325,17 +331,17 @@
         "Dil ve son etkinlik bilgisi abone listesinden gelir."
       ],
       "setup": [
-        "Mesajını yaz. İstersen bir fotoğraf ekle.",
-        "Kimlere gideceğini seç. Örneğin son yedi günde botu kullanan aboneleri seçebilirsin.",
-        "“Gönderimi gözden geçir”e bas. Botu, mesajı ve kaç kişinin alacağını kontrol et.",
-        "Gönderimi onayla. Kaç kişiye ulaştığını veya kaç gönderimin başarısız olduğunu Geçmiş bölümünde görebilirsin."
+        "Botu başlat. Abonelerin botla özel sohbette etkileşime girmiş olması gerekir.",
+        "Gönderim türünü seç. Dosya ekle, sürükle veya yapıştır. Kütüphane, bağlantı veya Telegram dosya kimliği de kullanabilirsin. Açıklama isteğe bağlıdır. Hareketli fotoğrafta önce videoyu, sonra fotoğrafı ekle.",
+        "Düğmeler ve klavye bölümünde bağlantı, geri çağrı, mini uygulama, kopyalama ve yanıt tuşları ekleyebilirsin. Gönderim seçeneklerinden sesi, iletmeyi, efekti ve önizlemeyi ayarla. Bilgi yarışmasında doğru seçenekler 1’den başlar. Stars fiyatı, fotoğraf ve videoları her alıcı için kilitler.",
+        "Tüm aboneleri, dili veya yakın zamandaki etkinliği seç. Gözden geçirirken alıcı listesi sabitlenir. Hemen göndermek için zamanı boş bırak veya yerel saat seç. Her A/B sürümünü kontrol edip onayla. Bekleyen duyuruyu Geçmiş’ten iptal edebilirsin."
       ],
       "troubleshooting": [
-        "Telegram yayınları saniyede ~30 mesajla sınırlar; motor bunun altında tempo tutar.",
-        "Botu engelleyen kullanıcılar başarısız sayılır ve sonraki hedeflemelerde atlanır.",
+        "Albüme 2–10 fotoğraf ve video, yalnızca dosya veya yalnızca ses ekle. Albümde klavye kullanma. Açıklama sınırı 1024 karakterdir. Çıkartma ve görüntülü mesajı metinsiz gönder. Mini uygulamalarda HTTPS kullan.",
+        "Studio ve bot açık kalsın. Zamanı geçen planlar yeniden başlatmada kontrol edilir. Gönderim anında bot kapalıysa botu başlat ve kesilen gönderimi sürdür. Tekrar denemeden önce belirsiz teslimleri kontrol et.",
         "Broadcastlar özel sohbet abonelerini hedefler; gruplara göndermek Scheduler'ın işidir."
       ],
-      "example": "Son 7 günde etkin olanları seç. Önizlemedeki alıcı sayısını CRM ile karşılaştır. Deneme için onay vermeden kapat. Gerçek gönderimde bağlantı koparsa tekrar göndermeden önce teslimat kaydını kontrol et."
+      "example": "Denemek için GIF ekle. Son yedi günde aktif olanları seç, alıcı sayısını kontrol et ve onaylamadan kapat."
     },
     "searchTerms": "Duyuru gönder yayın motoru toplu mesaj at herkese haber ver duyuru yaz gönder üyelerime haber ver herkese mesaj gönder"
   },
@@ -352,7 +358,8 @@
       "setup": [
         "Biri Telegram’da botuna yazdığında abone listesine eklenir.",
         "Kişiyi açıp bir not yazabilir veya bulmayı kolaylaştıran bir etiket ekleyebilirsin.",
-        "Duyuru için alıcı seçerken dil veya son etkinlik tarihini kullanabilirsin."
+        "Duyuru için alıcı seçerken dil veya son etkinlik tarihini kullanabilirsin.",
+        "Abone kartından Telegram işlemlerini açarak özel mesaj yaz veya planla. Kullanıcının botu başlatmış olması gerekir. Destek taleplerini Destek ekranından yanıtla."
       ],
       "troubleshooting": [
         "Arama; kullanıcı adı, isim ve Telegram kimliğinde eşleşir.",
@@ -1014,9 +1021,9 @@
         "Yanıtın özel sohbetlerde, gruplarda veya yalnızca seçtiğin sohbette çalışmasını ayarlayabilirsin."
       ],
       "setup": [
-        "“Otomatik yanıt hazırla”yı aç. Birinin yazacağı sözü ve botun vereceği cevabı gir.",
-        "“Kaydet ve burada dene”yi seç. Yazdığın cevabın geldiğini kontrol et.",
-        "Birden fazla yazım, bir grup sınırı, fotoğraf veya düğme gerekiyorsa “Kayıtlı yanıtları yönet”i aç."
+        "Hızlı yanıt ile kullanıcının yazacağı mesajın tamamını ve botun vereceği cevabı gir.",
+        "Kaydet ve burada dene seçeneği gerçek bir kural kaydeder ve gerekirse modülü açar. Deneme mesajı simülatörde kalır.",
+        "Birden fazla tetikleyici, sohbet kapsamı, medya veya düğme için Kural ekle’yi seç. Tetikleyicileri virgülle ayır. Örneğin /fiyat, /ücret."
       ],
       "troubleshooting": [
         "Başlangıç Menüsü modülü /start'a sahip olduğunda menüsü öncelik alır.",
@@ -1025,7 +1032,7 @@
       ],
       "example": "Özel sohbet için /rehber komutuna bir bağlantı ekle. Simülatörde tam komutu ve benzer bir ifadeyi dene. Tam eşleşmede yalnızca komut yanıt almalı."
     },
-    "searchTerms": "Komutlar & Otomatik Yanıtlayıcı otomatik cevap ver otomatik yanıt hazırla soru cevap anahtar kelime biri yazınca cevap ver biri yazdığında yanıtla"
+    "searchTerms": "Komutlar & Otomatik Yanıtlayıcı otomatik cevap ver otomatik yanıt hazırla soru cevap anahtar kelime biri yazınca cevap ver biri yazdığında yanıtla Hızlı yanıt"
   },
   "paid-media": {
     "name": "Ücretli fotoğraf ve video",
@@ -1623,27 +1630,27 @@
     "searchTerms": "Bot-to-Bot Komutları bot-to-bot"
   },
   "media-library": {
-    "name": "Dosyalarım",
-    "description": "Daha sonra mesajlara eklemek için görselleri, videoları ve belgeleri sakla.",
+    "name": "Medya kütüphanesi",
+    "description": "Bota ait dosyaları düzenle ve panelin farklı yerlerinde tekrar kullan.",
     "docs": {
       "overview": [
-        "Yeniden kullanılacak medyayı bir kez kaydedin (URL veya Telegram file_id), her yerden kütüphaneden seçin.",
-        "Seçici broadcast, welcome, drip, akış ve oto yanıt düzenleyicilerine bağlıdır.",
-        "Varlıklar botta bazlıdır; etiketler büyüyen kütüphaneleri aranır kılar."
+        "Yüklemesi tamamlanan ekler, taslağı iptal etsen de kütüphanede kalır.",
+        "Her botun ayrı kütüphanesi vardır. Her tür dosyayı, herkese açık bağlantıları ve Telegram dosya kimliklerini kaydedebilirsin.",
+        "Ada, klasöre veya etikete göre ara. Dosya türüne, kaynağa ve favorilere göre filtrele."
       ],
       "setup": [
-        "Modülü etkinleştirin ve kenar çubuğundan Ortak Medya Kütüphanesi'ni açın.",
-        "Varlık ekleyin: isim verin, URL veya file_id seçin, medya türünü belirleyin.",
-        "Stüdyoda herhangi bir medya alanının yanındaki \"Kütüphane\" düğmesine basın."
+        "Medya alanından kütüphaneyi aç. Yeni dosyaları cihazından seç, sürükleyip bırak veya yapıştır.",
+        "Alanın desteklediği sayıda dosya seç. Sıralamayı kontrol edip seçimi onayla.",
+        "Önizlemek veya adını değiştirmek için dosya ayrıntılarını aç. Birden çok dosyayı birlikte klasöre taşıyabilir veya etiketlerini değiştirebilirsin."
       ],
       "troubleshooting": [
-        "Telegram file_id değerleri yalnızca dosyayı gönderen/alan bot için geçerlidir.",
-        "URL varlıkları Telegram sunucuları tarafından erişilebilir olmalıdır (public https).",
-        "Süresi dolan file_id'ler sessizce başarısız olur — varlığı yeni kimlikle yeniden ekleyin."
+        "Dosyayı seçemiyorsan açık olan botu, izin verilen dosya türlerini ve seçim sınırını kontrol et.",
+        "Bağlantıya Telegram erişebilmelidir. Dosya kimliği bota özeldir. Telegram’ın gönderim sınırı 512 MB yükleme sınırından düşük olabilir.",
+        "Dosyayı kütüphaneden kaldırınca kayıtlı mesajların ekleri korunur. Açık taslakları kaldırmadan önce kontrol et."
       ],
       "example": "Bir örnek PDF kaydet. Duyuru taslağında medya seçiciyi açıp aynı dosyayı bul. Göndermeden önce adını ve türünü kontrol et."
     },
-    "searchTerms": "Ortak Medya Kütüphanesi medya kütüphanesi arşiv resim"
+    "searchTerms": "Medya kütüphanesi Dosyalarım medya dosya galeri belgeler"
   },
   "file-search": {
     "name": "Grupta dosya bul",

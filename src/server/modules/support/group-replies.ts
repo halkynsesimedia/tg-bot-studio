@@ -1,3 +1,4 @@
+import { messageContent } from './support-content';
 import type { Bot } from 'grammy';
 
 import type { EngineHelpersService } from '../../bot-engine/engine-helpers.service';
@@ -36,24 +37,18 @@ export function registerGroupReplies(
     if (staff && !ref) return next();
     const uid = staff ? await lookup(ref!) : from.id;
     if (!uid) return next();
-    const kinds = [
-      'photo',
-      'video',
-      'video_note',
-      'voice',
-      'sticker',
-      'document',
-      'audio',
-      'animation',
-      'contact',
-      'location',
-      'poll',
-    ] as const;
-    const kind = kinds.find((k) => m[k]) ?? 'text';
+    const content = messageContent(m);
+    const kind = content.mediaType;
+    const replyTo = staff
+      ? await model.staffReplyId(id, admin, ref!, uid)
+      : content.telegram.replyTo;
+    const reply_parameters = replyTo
+      ? { message_id: replyTo, allow_sending_without_reply: true }
+      : undefined;
     if (!m.text && kind === 'text') return next();
     const name = [from.first_name, from.last_name].filter(Boolean).join(' ');
     const body = m.text ?? m.caption ?? '[' + kind + ']';
-    const save = async (mids: number[]) =>
+    const save = async (mids: number[], delivered?: number) =>
       withDbRetry(
         () =>
           model.createMessage(
@@ -61,10 +56,11 @@ export function registerGroupReplies(
               botId: id,
               telegramId: uid,
               adminChatId: admin,
-              userMessageId: staff ? null : m.message_id,
+              userMessageId: staff ? delivered : m.message_id,
+              telegram: { ...content.telegram, replyTo },
               direction: staff ? 'out' : 'in',
               senderName: name,
-              messageText: body,
+              messageText: content.messageText,
               mediaType: kind,
             },
             async (tx, key) => {
@@ -109,14 +105,15 @@ export function registerGroupReplies(
       }
       if (await lookup(m.message_id)) return;
       try {
-        if (kind === 'text' && body.length < 4000)
-          await bot.api.sendMessage(
-            uid,
-            (tr ? '👨‍💼 <b>Destek Ekibi:</b>\n\n' : '<b>Support team</b>\n\n') + escapeHtml(body),
-            { parse_mode: 'HTML' },
-          );
-        else await ctx.copyMessage(uid);
-        await save([m.message_id]);
+        const sent =
+          kind === 'text' && body.length < 4000
+            ? await bot.api.sendMessage(
+                uid,
+                (tr ? '👨‍💼 <b>Destek Ekibi:</b>\n\n' : '<b>Support team</b>\n\n') + escapeHtml(body),
+                { parse_mode: 'HTML', reply_parameters },
+              )
+            : await ctx.copyMessage(uid, { reply_parameters });
+        await save([m.message_id], sent.message_id);
         await ctx.react('👍').catch(() => undefined);
       } catch {
         await ctx.reply(

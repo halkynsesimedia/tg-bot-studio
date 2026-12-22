@@ -4,6 +4,8 @@ import type { MediaAssetRow } from './media-asset.entity';
 export function toMediaAssetRow(a: MediaAsset): MediaAssetRow {
   return {
     id: a.id,
+    folder: a.folder,
+    favorite: a.favorite,
     botId: a.botId,
     name: a.name,
     source: a.source,

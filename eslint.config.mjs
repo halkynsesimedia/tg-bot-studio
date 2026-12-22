@@ -51,5 +51,46 @@ export default tseslint.config(
       'react-hooks/set-state-in-effect': 'off',
     },
   },
+  {
+    files: ['src/client/src/**/*.{ts,tsx}'],
+    ignores: ['src/client/src/services/**', '**/__tests__/**'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: 'Use the panel query or mutation service.' },
+        'XMLHttpRequest',
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/services/api'],
+              importNames: ['apiFetch', 'apiDownload'],
+              message: 'Use services/query.',
+            },
+            { group: ['**/useApi'] },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/client/src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '**/pages/**',
+            '**/registry/**',
+            '**/services/**',
+            '**/context/**',
+            '**/components/**',
+          ],
+        },
+      ],
+    },
+  },
   prettierConfig,
 );

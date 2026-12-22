@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { pinStorageKey, readPins, togglePin } from '../../components/sidebar/workspacePins';
-import { featurePath, groupFeatures } from '../featureNavigation';
+import { featurePath, groupFeatures, replyPath } from '../featureNavigation';
 import { MODULES, MINI_APPS_DOCS_ENTRY } from '../modules';
 
 const entries = [
   ...MODULES,
   MINI_APPS_DOCS_ENTRY,
-  ...['quick-reply', 'mini-app-list'].map((key) => ({ key, name: key, description: '' })),
+  { key: 'mini-app-list', name: 'mini-app-list', description: '' },
 ];
 const allowed = new Set(entries.map((item) => item.key));
 
@@ -64,6 +64,16 @@ test('every sidebar destination is pinnable and both Mini App routes remain dist
   }
   expect(featurePath('a', 'mini-app-list')).toBe('/bots/a/mini-apps');
   expect(featurePath('a', 'mini-apps')).toBe('/bots/a/mini-apps?create=form');
-  expect(featurePath('a', 'quick-reply')).toBe('/bots/a/reply');
+  expect(featurePath('a', 'autoresponder')).toBe('/bots/a/m/autoresponder');
   expect(featurePath('b', 'scheduler')).toBe('/bots/b/m/scheduler');
+});
+
+test('the retired reply shortcut resolves to one allowed module in the original pin order', () => {
+  expect(readPins('["scheduler","quick-reply","autoresponder"]', allowed)).toEqual([
+    'scheduler',
+    'autoresponder',
+  ]);
+  expect(readPins('["quick-reply"]', new Set(['scheduler']))).toEqual([]);
+  expect(replyPath('a')).toBe('/bots/a/m/autoresponder?reply=new');
+  expect(replyPath('a', 'rule&2')).toBe('/bots/a/m/autoresponder?rule=rule%262');
 });

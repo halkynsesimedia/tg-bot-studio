@@ -1,7 +1,7 @@
+import { useMatch } from 'react-router-dom';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { apiFetch } from '../services/api';
+import { useResource } from '../services/query';
 import { useAuth } from './AuthContext';
-import { localizedErrorMessage } from '../utils/errors';
 
 /**
  * Enriched bot record returned by `GET /api/bots`.
@@ -35,7 +35,6 @@ export interface BotSummary {
  * @property {boolean} loading - True while the initial bot list loads.
  * @property {string | null} error - Localized load error, or null.
  * @property {BotSummary | null} activeBot - Currently selected bot.
- * @property {(botId: string) => void} setActiveBotId - Switches the active zone.
  * @property {() => void} refresh - Reloads the bot list from the API.
  */
 interface BotContextValue {
@@ -43,7 +42,6 @@ interface BotContextValue {
   loading: boolean;
   error: string | null;
   activeBot: BotSummary | null;
-  setActiveBotId: (botId: string) => void;
   refresh: () => void;
 }
 
@@ -52,7 +50,6 @@ const BotContext = createContext<BotContextValue>({
   loading: false,
   error: null,
   activeBot: null,
-  setActiveBotId: () => undefined,
   refresh: () => undefined,
 });
 
@@ -66,50 +63,21 @@ const BotContext = createContext<BotContextValue>({
  */
 export function BotProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { authenticated } = useAuth();
-  const [bots, setBots] = useState<BotSummary[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const routeId = useMatch('/bots/:botId/*')?.params.botId;
+  const {
+    data,
+    loading,
+    error,
+    reload: refresh,
+  } = useResource<BotSummary[]>(authenticated ? '/api/bots' : null);
+  const bots = useMemo(() => data ?? [], [data]);
   const [activeBotId, setActiveBotIdState] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
-      const match = window.location.pathname.match(/^\/bots\/([^/]+)/);
-      if (match && match[1]) return match[1];
       const stored = window.localStorage.getItem('studio-active-bot');
       if (stored) return stored;
     }
     return null;
   });
-
-  const refresh = useCallback(() => {
-    setLoading(true);
-    apiFetch<BotSummary[]>('/api/bots')
-      .then((list) => {
-        setBots(list);
-        setError(null);
-        setActiveBotIdState((current) => {
-          if (current && list.some((bot) => bot.id === current)) return current;
-          if (typeof window !== 'undefined') {
-            const match = window.location.pathname.match(/^\/bots\/([^/]+)/);
-            if (match && match[1] && list.some((bot) => bot.id === match[1])) {
-              return match[1];
-            }
-          }
-          return list[0]?.id ?? null;
-        });
-      })
-      .catch((err: unknown) => {
-        setError(localizedErrorMessage(err));
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, []);
-
-  // The bot list loads only while authenticated; without this guard the
-  // mount-time call on the login page would 401 and reload-loop the app.
-  useEffect(() => {
-    if (!authenticated) return;
-    refresh();
-  }, [authenticated, refresh]);
 
   const setActiveBotId = useCallback((botId: string) => {
     setActiveBotIdState(botId);
@@ -117,13 +85,17 @@ export function BotProvider({ children }: { children: React.ReactNode }): React.
   }, []);
 
   const activeBot = useMemo(
-    () => bots.find((bot) => bot.id === activeBotId) ?? null,
-    [bots, activeBotId],
+    () =>
+      bots.find((bot) => bot.id === (routeId ?? activeBotId)) ??
+      (routeId ? null : (bots[0] ?? null)),
+    [bots, routeId, activeBotId],
   );
-
+  useEffect(() => {
+    if (routeId && activeBot) setActiveBotId(routeId);
+  }, [routeId, activeBot, setActiveBotId]);
   const value = useMemo(
-    () => ({ bots, loading, error, activeBot, setActiveBotId, refresh }),
-    [bots, loading, error, activeBot, setActiveBotId, refresh],
+    () => ({ bots, loading, error, activeBot, refresh }),
+    [bots, loading, error, activeBot, refresh],
   );
 
   return <BotContext.Provider value={value}>{children}</BotContext.Provider>;

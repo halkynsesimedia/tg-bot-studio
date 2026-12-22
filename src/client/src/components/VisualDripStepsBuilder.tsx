@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useEffect, useState } from 'react';
 import {
   Box,
@@ -18,6 +19,8 @@ import TimelineIcon from '@mui/icons-material/Timeline';
 import CodeIcon from '@mui/icons-material/Code';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import { useTranslation } from 'react-i18next';
+
+const stepsSchema = z.object({ steps: z.array(z.unknown()), jsonText: z.string() });
 
 export interface DripStepItem {
   delayMinutes: number;
@@ -42,8 +45,12 @@ export default function VisualDripStepsBuilder({
 }: VisualDripStepsBuilderProps): React.ReactElement {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'visual' | 'json'>('visual');
-  const [steps, setSteps] = useState<DripStepItem[]>([]);
-  const [jsonText, setJsonText] = useState(value || '');
+  const stepsFormState = useStudioForm(
+    () => ({ steps: [] as DripStepItem[], jsonText: value || '' }),
+    stepsSchema,
+  );
+  const [steps, setSteps] = useFormField(stepsFormState, 'steps');
+  const [jsonText, setJsonText] = useFormField(stepsFormState, 'jsonText');
   const [jsonError, setJsonError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -66,7 +73,7 @@ export default function VisualDripStepsBuilder({
     } catch {
       setJsonError(t('visual.invalidJson'));
     }
-  }, [value, t]);
+  }, [setJsonText, setSteps, value, t]);
 
   const updateSteps = (next: DripStepItem[]) => {
     setSteps(next);

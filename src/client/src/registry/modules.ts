@@ -100,6 +100,16 @@ export interface CrudResource {
   allowCreate?: boolean;
 }
 
+// Derive valid keys from the defaults declared by each resource.
+function defineCrud<T extends Record<string, unknown>>(
+  resource: Omit<CrudResource, 'initialForm' | 'formFields'> & {
+    initialForm: T;
+    formFields: (CrudField & { key: Extract<keyof NoInfer<T>, string> })[];
+  },
+): CrudResource {
+  return resource;
+}
+
 /**
  * Dashboard page type dispatching for a module.
  * @typedef {'config'|'crud'|'broadcast'|'crm'|'support'|'monetization'|'webhooks'|'engagement'|'referrals'|'connections'|'message-score'|'media-library'|'inline'|'flows'} ModulePageType
@@ -134,22 +144,28 @@ export type ModulePageType =
  * @property {CrudResource} [crud] - Resource descriptor for `crud` pages.
  * @property {{overview: string[]; setup: string[]; troubleshooting: string[]}} docs - Usage guide content.
  */
-export interface ModuleEntry {
+interface ModuleDetails {
   searchTerms?: string;
   key: string;
   name: string;
   category: string;
   description: string;
-  pageType: ModulePageType;
+
   chatScoped?: boolean;
   configFields?: ConfigField[];
-  crud?: CrudResource;
+
   docs: {
     overview: string[];
     setup: string[];
     troubleshooting: string[];
   };
 }
+
+export type ModuleEntry = ModuleDetails &
+  (
+    | { pageType: 'crud'; crud: CrudResource }
+    | { pageType: Exclude<ModulePageType, 'crud'>; crud?: never }
+  );
 
 /**
  * The placeholder dictionary shared by every messaging module.
@@ -167,7 +183,7 @@ export const PLACEHOLDERS: Array<{ tag: string; description: string }> = [
   { tag: '{time}', description: 'Current UTC time (HH:mm)' },
 ];
 
-/** The 20-module catalog consumed by navigation, toggles, and pages. */
+/** The module catalog consumed by navigation, toggles, and pages. */
 export const MODULES: ModuleEntry[] = [
   {
     key: 'connections',
@@ -188,6 +204,7 @@ export const MODULES: ModuleEntry[] = [
         'Add the bot to a group or channel in Telegram. Select Find my groups, check the chat ID and approve the connection.',
         'Reference the same list from the Scheduler, Support Desk, Giveaways, VIP Subscriptions, Paid Media, and Webhooks modules.',
         'Forum-enabled supergroups additionally unlock the Support Desk and Topics modules.',
+        'Open Telegram tools in an active numeric chat. Choose a recent message or enter its ID to reply, edit, pin or delete. Review the target and rights before managing members, invites and topics.',
       ],
       troubleshooting: [
         'A numeric chat id is required for private chats; @usernames only work for public channels and groups.',
@@ -247,7 +264,7 @@ export const MODULES: ModuleEntry[] = [
         help: 'Required for click tracking, e.g. https://studio.example.com',
       },
     ],
-    crud: {
+    crud: defineCrud({
       endpoint: '/bots/{botId}/menu-items',
       columns: [
         { key: 'title', label: 'Title' },
@@ -271,7 +288,7 @@ export const MODULES: ModuleEntry[] = [
         { key: 'orderIndex', label: 'Order', type: 'number' },
       ],
       initialForm: { title: '', type: 'link', url: '', description: '', orderIndex: 0 },
-    },
+    }),
     docs: {
       overview: [
         'The consolidated start menu: every destination your bot offers on /start lives here — chat folder share links (t.me/addlist/...), channels, groups, and external web links.',
@@ -317,7 +334,7 @@ export const MODULES: ModuleEntry[] = [
         help: 'Shifts {date} and {time} in the message. The picker uses your device clock.',
       },
     ],
-    crud: {
+    crud: defineCrud({
       endpoint: '/bots/{botId}/scheduler/posts',
       columns: [
         { key: 'target_chat_id', label: 'Target chat' },
@@ -350,7 +367,7 @@ export const MODULES: ModuleEntry[] = [
         buttons: '',
         scheduledAt: '',
       },
-    },
+    }),
     docs: {
       overview: [
         'Select one or more groups and channels together. Each destination gets a separate post.',
@@ -365,6 +382,7 @@ export const MODULES: ModuleEntry[] = [
         'For a new post, confirm Send now to queue it immediately. Only pending posts can be edited.',
         'Open Delivery details to change one chat. Edit all updates pending destinations only. You can add or remove chats, replace files and buttons, or change the time. Cancel all stops queued deliveries, including queued follow-up messages.',
         'Retry failed skips sent and uncertain deliveries. If files arrived, only the rejected follow-up is retried. Check uncertain deliveries in Telegram. To group older pending posts, select one per chat and choose Group selected.',
+        'Posts from Telegram tools use the reviewed content without the scheduler watermark. Cancel and recreate a pending post to change it. Check delivery in Telegram before retrying.',
       ],
       troubleshooting: [
         'Check the failed destination’s posting rights and whether its attachment can be sent.',
@@ -414,11 +432,15 @@ export const MODULES: ModuleEntry[] = [
         'Copy the supergroup id into the configuration and save.',
         'Test a private message and reply to its card or topic.',
         'AI escalations land here automatically — keep the module enabled (even without AI) to receive human-handoff tickets.',
+        'Awaiting reply lists chats with new messages since the last staff reply. Click the count to filter. Reading or reacting keeps them open.',
+        'Use the reply arrow to quote a message. Attach a file or GIF, choose the type or group up to 10 compatible items. Options includes silent delivery, spoilers, link buttons, location and polls. Or choose an asset from the bot’s media library.',
+        'Open Telegram tools beside the recipient for more formats and scheduling. A delivered reply updates this thread. Only the regular reply editor mirrors to the staff topic.',
       ],
       troubleshooting: [
         'Topic creation requires the bot to be an administrator with can_manage_topics.',
         'The auto-reply is throttled per user to avoid spamming receipts.',
         'Topics only appear in the configured forum supergroup; regular groups cannot host topics.',
+        'The message menu can edit or delete panel replies in the private chat, subject to Telegram limits. Staff copies stay unchanged. Older attachments may lack previews. Reattach expired uploads.',
       ],
     },
   },
@@ -463,7 +485,7 @@ export const MODULES: ModuleEntry[] = [
     description: 'Timed multi-step sequences such as onboarding journeys.',
     pageType: 'crud',
     configFields: [{ key: 'subscribeOnStart', label: 'Auto-subscribe on /start', type: 'switch' }],
-    crud: {
+    crud: defineCrud({
       endpoint: '/bots/{botId}/drip/campaigns',
       columns: [
         { key: 'name', label: 'Campaign' },
@@ -480,7 +502,7 @@ export const MODULES: ModuleEntry[] = [
         },
       ],
       initialForm: { name: '', steps: '' },
-    },
+    }),
     docs: {
       overview: [
         'Classic day-1/day-3/day-7 onboarding and promotional journeys.',
@@ -505,7 +527,8 @@ export const MODULES: ModuleEntry[] = [
     key: 'broadcast',
     name: 'Broadcast Engine',
     category: 'Communication & CRM',
-    description: 'Filtered mass messaging with 429-aware rate limiting.',
+    description:
+      'Send or schedule text, media and polls for all subscribers or a filtered audience.',
     pageType: 'broadcast',
     docs: {
       overview: [
@@ -515,14 +538,14 @@ export const MODULES: ModuleEntry[] = [
         'Audience filters read the subscriber profiles the engine records — language and recent activity come straight from CRM data.',
       ],
       setup: [
-        'Grow the audience first: every user who messages the bot is recorded.',
-        'Compose the broadcast, choose a target filter, and queue it.',
-        'Monitor progress in the history table.',
-        'Tag users in the CRM first if you plan to hand-pick segments manually via CSV export.',
+        'Start the bot and check that members have already interacted with it in private chat.',
+        'Select a message type. Attach, drop or paste a file, choose a library asset or enter a URL or Telegram file ID. A caption is optional. For live photos add the video first and the still photo second.',
+        'Use Buttons and keyboard for links, callbacks, Mini Apps, copy buttons and replies. Delivery options control sound, forwarding, effects and link previews. For quizzes number correct answers from 1. A Stars price locks photos and videos for each recipient.',
+        'Choose all subscribers, language or recent activity. Review freezes the audience. Leave time blank for immediate delivery or set a local time. Check each A/B version and confirm. You can cancel a pending delivery in History.',
       ],
       troubleshooting: [
-        'Telegram limits broadcasts to ~30 messages per second; the engine paces below that.',
-        'Users who blocked the bot count as failures and are skipped in spirit by future targeting.',
+        'Albums accept 2–10 photos and videos, files only or audio only, without keyboards. Captions allow 1,024 characters. Send stickers and video notes without text. Use HTTPS for Mini Apps.',
+        'Keep Studio and the bot running. Overdue scheduled jobs are checked after restart. If the bot is offline at delivery, start it and resume the interrupted job. Check uncertain deliveries before retrying.',
         'Broadcasts target private-chat subscribers; posting into groups is the Scheduler’s job.',
       ],
     },
@@ -544,6 +567,7 @@ export const MODULES: ModuleEntry[] = [
         'No setup required; profiles accumulate as the bot runs.',
         'Use tags as broadcast filters and segmentation hooks.',
         'Tags are organizational today — broadcast targeting uses language and activity, not tags.',
+        'Open Telegram tools on a subscriber to compose a private message or schedule one. The user must have started the bot. Use Support for ticket replies.',
       ],
       troubleshooting: [
         'Search matches username, name, and Telegram id.',
@@ -732,7 +756,7 @@ export const MODULES: ModuleEntry[] = [
     description: 'Channel-gated giveaways with verifiable winner draws.',
     pageType: 'crud',
     configFields: [{ key: 'announceWinners', label: 'Message winners', type: 'switch' }],
-    crud: {
+    crud: defineCrud({
       endpoint: '/bots/{botId}/giveaways',
       columns: [
         { key: 'title', label: 'Title' },
@@ -761,7 +785,7 @@ export const MODULES: ModuleEntry[] = [
         winnersCount: 1,
         endsAt: '',
       },
-    },
+    }),
     docs: {
       overview: [
         'Users join via /giveaway and inline Participate buttons.',
@@ -1098,29 +1122,29 @@ export const MODULES: ModuleEntry[] = [
     category: 'Automation & Monetization',
     description: 'Review information remembered by the group AI assistant.',
     pageType: 'crud',
-    crud: {
+    crud: defineCrud({
       endpoint: '/bots/{botId}/ai-assistant/profiles',
       allowCreate: false,
       columns: [
-        { key: 'chat_id', label: 'ID чата' },
-        { key: 'user_id', label: 'ID участника' },
-        { key: 'display_name', label: 'Имя' },
+        { key: 'chat_id', label: 'Chat ID' },
+        { key: 'user_id', label: 'Member ID' },
+        { key: 'display_name', label: 'Display name' },
         { key: 'username', label: 'Username' },
-        { key: 'address_as', label: 'Обращение' },
-        { key: 'facts', label: 'Факты' },
-        { key: 'updated_at', label: 'Обновлён' },
+        { key: 'address_as', label: 'Preferred name' },
+        { key: 'facts', label: 'Facts' },
+        { key: 'updated_at', label: 'Updated' },
       ],
       formFields: [
-        { key: 'address_as', label: 'Обращение', type: 'text', help: 'До 40 символов.' },
+        { key: 'address_as', label: 'Preferred name', type: 'text', help: 'Up to 40 characters.' },
         {
           key: 'facts_lines',
-          label: 'Факты',
+          label: 'Facts',
           type: 'textarea',
-          help: 'По одному факту на строку, до 12 фактов по 120 символов.',
+          help: 'One fact per line, up to 12 facts of 120 characters each.',
         },
       ],
       initialForm: { address_as: '', facts_lines: '' },
-    },
+    }),
     docs: {
       overview: [
         'Review, correct or remove the assistant’s saved name preferences and facts about a member.',
@@ -1143,7 +1167,7 @@ export const MODULES: ModuleEntry[] = [
     description: 'Custom /commands and keyword triggers with media.',
     pageType: 'crud',
     configFields: [{ key: 'startMessage', label: 'Default /start message', type: 'textarea' }],
-    crud: {
+    crud: defineCrud({
       endpoint: '/bots/{botId}/autoresponders',
       columns: [
         { key: 'command', label: 'Triggers' },
@@ -1206,7 +1230,7 @@ export const MODULES: ModuleEntry[] = [
         replyToMessage: false,
         deletePreviousResponse: false,
       },
-    },
+    }),
     docs: {
       overview: [
         'Custom commands like /pricing and /faq answered instantly with media.',
@@ -1214,9 +1238,9 @@ export const MODULES: ModuleEntry[] = [
         'Rules can run in groups too — scope each rule to private, group, or both, and pin it to one chat if needed.',
       ],
       setup: [
-        'Create rules; commands must start with /, keywords must not. Comma-separate several triggers (/price, /pricing, fiyat) so one rule answers them all.',
-        'Photo URLs and inline buttons are optional enhancements.',
-        'Keyword matches temporarily pause the AI Assistant for that message to prevent double answers.',
+        'Choose Quick reply. Enter the entire message to match and the text the bot should send.',
+        'Save and test here creates a real rule and enables the module if needed. Only the test runs in the simulator.',
+        'Choose Add rule for multiple triggers, chat scope, media or buttons. Separate triggers with commas, for example /price, /pricing.',
       ],
       troubleshooting: [
         'When the Start Menu module owns /start, its menu takes precedence.',
@@ -1883,24 +1907,23 @@ export const MODULES: ModuleEntry[] = [
     key: 'media-library',
     name: 'Shared Media Library',
     category: 'Directory & Content',
-    description:
-      'Reusable URL and Telegram file_id assets with a one-click picker in every media composer.',
+    description: 'Organize files for this bot and reuse them across the panel.',
     pageType: 'media-library',
     docs: {
       overview: [
-        'Save reusable media once (URL or Telegram file_id) and pick it from a library everywhere.',
-        'The picker is wired into broadcast, welcome, drip, flow, and autoresponder composers.',
-        'Assets are per bot; tags keep growing libraries searchable.',
+        'Completed attachment uploads stay in the library even when you discard a draft.',
+        'Store any file type, a public URL or a Telegram file ID. Each bot has a separate library.',
+        'Search by name, folder or tag and filter by type, source and favorites.',
       ],
       setup: [
-        'Enable the module, then open Shared Media Library from the sidebar.',
-        'Add an asset: name it, choose URL or file_id, set the media kind.',
-        'Press "Library" next to any media field in the studio to pick it.',
+        'Open the media library from a media field. Choose files, drop them or paste them to upload.',
+        'Select one file or several where supported. Check their order and confirm with Use selection.',
+        'Open details to preview or rename a file. Select multiple items to set their folder or replace their tags.',
       ],
       troubleshooting: [
-        'Telegram file_id values are only valid for the bot that sent/received the file.',
-        'URL assets must be reachable by Telegram servers (public https).',
-        'Expired file_ids fail silently — re-add the asset with a fresh id.',
+        'If an item is unavailable, check the current bot, field type and selection limit.',
+        'Telegram must be able to fetch URLs. File IDs belong to one bot. Delivery limits can be lower than the 512 MB upload limit.',
+        'Removing a library entry preserves uploaded files used by saved messages. Check unsaved drafts before removing files.',
       ],
     },
   },

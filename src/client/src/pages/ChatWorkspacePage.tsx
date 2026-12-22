@@ -1,3 +1,5 @@
+import { TelegramTools } from './telegram/TelegramTools';
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { ScreenGuide } from '../components/ModuleGuide';
 import { useState } from 'react';
 import {
@@ -19,8 +21,10 @@ import { useLocalizedModules } from '../registry/localize';
 import { ChatModuleConfigsSection } from '../components/ChatModuleConfigsSection';
 import AchievementEditor from '../components/AchievementEditor';
 import ChatAvatar from '../components/ChatAvatar';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
 import { localizedErrorMessage } from '../utils/errors';
+
+const searchSchema = z.object({ search: z.string() });
 
 export default function ChatWorkspacePage() {
   const { t } = useTranslation();
@@ -28,7 +32,8 @@ export default function ChatWorkspacePage() {
   const { botId, connection, moduleKey, modules, error, refresh, connectionsLoading } =
     useChatWorkspace();
   const definitions = useLocalizedModules();
-  const [search, setSearch] = useState('');
+  const searchFormState = useStudioForm(() => ({ search: '' }), searchSchema);
+  const [search, setSearch] = useFormField(searchFormState, 'search');
   const [pending, setPending] = useState('');
   const [actionError, setActionError] = useState('');
   if (!botId) return null;
@@ -56,13 +61,13 @@ export default function ChatWorkspacePage() {
     setPending(key);
     setActionError('');
     try {
-      const { override } = await apiFetch<{ override: Record<string, unknown> }>(path);
-      await apiFetch(path, {
+      const { override } = await read<{ override: Record<string, unknown> }>(path);
+      await command(path, {
         method: 'PUT',
         body: JSON.stringify(key === 'locks' ? { enabled: true } : { ...override, enabled: true }),
       });
       if (!enabledForBot) {
-        await apiFetch(`/api/bots/${botId}/modules/${key}`, {
+        await command(`/api/bots/${botId}/modules/${key}`, {
           method: 'PUT',
           body: JSON.stringify({ isEnabled: true }),
         });
@@ -94,6 +99,16 @@ export default function ChatWorkspacePage() {
           </Typography>
         </Box>
       </Stack>
+      {!selected && !adding && Boolean(connection.is_active ?? connection.isActive) && (
+        <Box>
+          <TelegramTools
+            botId={botId}
+            target={String(connection.chat_id ?? connection.chatId)}
+            title={connection.title}
+            type={connection.type}
+          />
+        </Box>
+      )}
       {!selected && <ScreenGuide topic="chat" name={t('nav.chatOverview')} />}
       {selected?.key === 'achievements' && (
         <AchievementEditor

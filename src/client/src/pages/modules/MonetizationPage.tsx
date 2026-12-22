@@ -1,6 +1,10 @@
+import { ReferenceField } from '../../components/media/ReferenceField';
+
+import ModuleGuide from '../../components/ModuleGuide';
+import { useStudioForm, useFormField, z } from '../../hooks/useStudioForm';
 import { useNavigate } from 'react-router-dom';
-import { useApi } from '../../hooks/useApi';
-import ConfirmDialog from '../../components/ConfirmDialog';
+import { useResource } from '../../services/query';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -19,19 +23,23 @@ import {
 import PaidIcon from '@mui/icons-material/Paid';
 import { useTranslation } from 'react-i18next';
 import { operationId } from '../../utils/operationId';
-import { apiFetch } from '../../services/api';
-import PageHeader from '../../components/PageHeader';
+import { command } from '../../services/query';
+import PageHeader from '../../components/ui/PageHeader';
 import {
   ConnectionSelect,
   ConnectionMultiSelect,
   NoConnectionsNotice,
 } from '../../components/ConnectionSelect';
 import UserPicker from '../../components/UserPicker';
-import DataTable, { type Column } from '../../components/DataTable';
+import DataTable, { type Column } from '../../components/ui/DataTable';
 import { useConnections } from '../../context/ConnectionsContext';
 import type { ModuleEntry } from '../../registry/modules';
 import { formatDateTime } from '../../utils/format';
 import { localizedErrorMessage } from '../../utils/errors';
+
+const inviteSchema = z.object({ invite: z.record(z.string(), z.unknown()).nullable() });
+const mediaFormMethodsSchema = z.object({ mediaForm: z.record(z.string(), z.unknown()) });
+const vipFormMethodsSchema = z.object({ vipForm: z.record(z.string(), z.unknown()) });
 
 /**
  * VIP subscription row.
@@ -76,8 +84,12 @@ export default function MonetizationPage({
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [sendingPaid, setSendingPaid] = useState(false);
-  const vip = useApi<VipRow[]>(tab === 1 ? `/api/bots/${botId}/monetization/vip` : null);
-  const [invite, setInvite] = useState<{ link: string; botId: string; id: string } | null>(null);
+  const vip = useResource<VipRow[]>(tab === 1 ? `/api/bots/${botId}/monetization/vip` : null);
+  const inviteFormState = useStudioForm(
+    () => ({ invite: null as { link: string; botId: string; id: string } | null }),
+    inviteSchema,
+  );
+  const [invite, setInvite] = useFormField(inviteFormState, 'invite');
   const [revoke, setRevoke] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -96,7 +108,11 @@ export default function MonetizationPage({
   const [batch, setBatch] = useState<Batch | null>(() =>
     JSON.parse(sessionStorage.getItem(batchKey) ?? 'null'),
   );
-  const [mediaForm, setMediaForm] = useState(batch?.form ?? emptyForm);
+  const mediaFormMethods = useStudioForm(
+    () => ({ mediaForm: batch?.form ?? emptyForm }),
+    mediaFormMethodsSchema,
+  );
+  const [mediaForm, setMediaForm] = useFormField(mediaFormMethods, 'mediaForm');
   function remember(next: Batch | null) {
     if (next) sessionStorage.setItem(batchKey, JSON.stringify(next));
     else sessionStorage.removeItem(batchKey);
@@ -104,12 +120,18 @@ export default function MonetizationPage({
   }
   const targetName = (id: string) =>
     connections.find((c) => (c.chat_id ?? c.chatId) === id)?.title ?? id;
-  const [vipForm, setVipForm] = useState({
-    telegramId: '',
-    channelChatId: '',
-    periodDays: 30,
-    starPrice: 50,
-  });
+  const vipFormMethods = useStudioForm(
+    () => ({
+      vipForm: {
+        telegramId: '',
+        channelChatId: '',
+        periodDays: 30,
+        starPrice: 50,
+      },
+    }),
+    vipFormMethodsSchema,
+  );
+  const [vipForm, setVipForm] = useFormField(vipFormMethods, 'vipForm');
 
   async function manage(id: string, remove = false) {
     setBusy(true);
@@ -117,7 +139,7 @@ export default function MonetizationPage({
     setError(null);
     setStatus(null);
     try {
-      await apiFetch(`/api/bots/${botId}/monetization/vip/${id}${remove ? '' : '/check'}`, {
+      await command(`/api/bots/${botId}/monetization/vip/${id}${remove ? '' : '/check'}`, {
         method: remove ? 'DELETE' : 'POST',
       });
       if (remove && invite?.id === id) setInvite(null);
@@ -146,7 +168,7 @@ export default function MonetizationPage({
       for (const target of current.targets.filter((target) => !target.sent)) {
         try {
           const { mediaType, mediaUrl, caption, starCount } = current.form;
-          await apiFetch(`/api/bots/${botId}/monetization/paid-media/send`, {
+          await command(`/api/bots/${botId}/monetization/paid-media/send`, {
             method: 'POST',
             body: JSON.stringify({
               chatId: target.id,
@@ -204,7 +226,7 @@ export default function MonetizationPage({
     }
     setBusy(true);
     setInvite(null);
-    apiFetch<{ id: string; inviteLink: string; delivered: boolean }>(
+    command<{ id: string; inviteLink: string; delivered: boolean }>(
       `/api/bots/${botId}/monetization/vip/grant`,
       {
         method: 'POST',
@@ -231,7 +253,7 @@ export default function MonetizationPage({
       <PageHeader
         title={t('monetization.title')}
         subtitle={t('monetization.subtitle')}
-        guide={module}
+        guide={module && <ModuleGuide entry={module} key={module.key} />}
       />
       {status && (
         <Alert severity="success" sx={{ mb: 2 }}>
@@ -295,12 +317,18 @@ export default function MonetizationPage({
                     <MenuItem value="photo">{t('monetization.photo')}</MenuItem>
                     <MenuItem value="video">{t('monetization.video')}</MenuItem>
                   </TextField>
-                  <TextField
+                  <ReferenceField
+                    botId={botId}
                     label={t('monetization.mediaUrl')}
-                    size="small"
                     value={mediaForm.mediaUrl}
-                    onChange={(event) =>
-                      setMediaForm({ ...mediaForm, mediaUrl: event.target.value })
+                    hint={t('files.paid')}
+                    allowed={(a) => ['photo', 'video'].includes(a.kind)}
+                    onChange={(mediaUrl, kind) =>
+                      setMediaForm({
+                        ...mediaForm,
+                        mediaUrl,
+                        mediaType: kind ?? mediaForm.mediaType,
+                      })
                     }
                   />
                   <TextField
