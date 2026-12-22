@@ -29,6 +29,8 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../services/api';
 import { useConnections, type ChatConnection } from '../context/ConnectionsContext';
 import { useSnackbar } from '../context/SnackbarContext';
+import ModuleGuide from './ModuleGuide';
+import { lockSelection } from '../registry/locks';
 import { ConfigFieldInput } from './ConfigFieldInput';
 import ConfirmDialog from './ConfirmDialog';
 import { localizedErrorMessage } from '../utils/errors';
@@ -138,9 +140,11 @@ export function ChatModuleConfigsSection({
       connections.filter(
         (row) =>
           /^-?\d+$/.test(row.chat_id ?? row.chatId ?? '') &&
-          (row.type === 'group' || row.type === 'supergroup' || row.type === 'channel'),
+          (['moderation', 'night-mode', 'locks'].includes(module.key)
+            ? (row.is_active ?? row.isActive) === 1 && ['group', 'supergroup'].includes(row.type)
+            : ['group', 'supergroup', 'channel'].includes(row.type)),
       ),
-    [connections],
+    [connections, module.key],
   );
 
   const groups = useMemo(
@@ -174,7 +178,9 @@ export function ChatModuleConfigsSection({
         .then(({ override }) =>
           apiFetch(path, {
             method: 'PUT',
-            body: JSON.stringify({ ...override, enabled: false }),
+            body: JSON.stringify(
+              module.key === 'locks' ? { enabled: false } : { ...override, enabled: false },
+            ),
           }),
         )
         .then(() => {
@@ -242,6 +248,7 @@ export function ChatModuleConfigsSection({
             </Typography>
           </Paper>
         )}
+        <ModuleGuide key={module.key} entry={module} />
         <ChatConfigEditor
           botId={botId}
           module={module}
@@ -304,7 +311,11 @@ export function ChatModuleConfigsSection({
               <Stack spacing={1.5}>
                 <TextField
                   select
-                  label={t('chatConfigs.addChat')}
+                  label={
+                    ['moderation', 'night-mode', 'locks'].includes(module.key)
+                      ? t('connections.typeGroup')
+                      : t('chatConfigs.addChat')
+                  }
                   size="small"
                   fullWidth
                   value=""
@@ -504,7 +515,7 @@ function ChatConfigEditor({
     apiFetch<ChatSettingsSnapshot>(`/api/bots/${botId}/chat-settings/${chatId}/${module.key}`)
       .then((snapshot) => {
         if (!cancelled) {
-          setDraft(readDraft() ?? { ...snapshot.effective });
+          setDraft({ ...snapshot.effective, ...readDraft() });
           setBaseline(snapshot.overridden ? { ...snapshot.effective } : {});
         }
       })
@@ -556,6 +567,24 @@ function ChatConfigEditor({
     setError(null);
     const payload = { ...draft };
     delete payload.targetChats;
+    if (module.key === 'locks') {
+      // Command-only rules are maintained by the server.
+      delete payload.lockRules;
+      payload.lockedTypes = lockSelection(payload.lockedTypes);
+      if (Array.isArray(payload.allowlist))
+        payload.allowlist = payload.allowlist.map((line) => String(line).trim()).filter(Boolean);
+    }
+    if (module.key === 'moderation' && Array.isArray(payload.allowedDomains)) {
+      payload.allowedDomains = payload.allowedDomains
+        .map((line) => String(line).trim().toLowerCase())
+        .filter(Boolean);
+    }
+    if (module.key === 'moderation' && Array.isArray(payload.blockedWords)) {
+      payload.blockedWords = payload.blockedWords
+        .filter((line): line is string => typeof line === 'string')
+        .map((line) => line.trim())
+        .filter(Boolean);
+    }
     apiFetch(`/api/bots/${botId}/chat-settings/${chatId}/${module.key}`, {
       method: 'PUT',
       body: JSON.stringify(payload),

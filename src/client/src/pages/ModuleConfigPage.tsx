@@ -135,7 +135,9 @@ export default function ModuleConfigPage({
   if (!state) {
     return (
       <Box>
-        <PageHeader title={module.name} onDocs={() => openDocs(module)} />
+        {!embedded && (
+          <PageHeader title={module.name} guide={module} onDocs={() => openDocs(module)} />
+        )}
         {error ? (
           <Alert severity="error">{error}</Alert>
         ) : (
@@ -281,6 +283,7 @@ export default function ModuleConfigPage({
         <PageHeader
           title={module.name}
           subtitle={module.description}
+          guide={module}
           onDocs={() => openDocs(module)}
           actions={
             <EnabledToggle enabled={state.isEnabled} onChange={handleToggle} label={module.name} />
@@ -302,7 +305,11 @@ export default function ModuleConfigPage({
       {module.chatScoped ? (
         <>
           <Alert
-            severity="info"
+            severity={
+              ['moderation', 'night-mode'].includes(module.key) && !state.isEnabled
+                ? 'warning'
+                : 'info'
+            }
             sx={{ mb: 2 }}
             action={
               module.key === 'welcome' && !state.isEnabled ? (
@@ -310,9 +317,13 @@ export default function ModuleConfigPage({
               ) : undefined
             }
           >
-            {module.key === 'welcome' && !state.isEnabled
-              ? t('guide.welcomeOff')
-              : t('modules.chatScopedNote')}
+            {module.key === 'night-mode'
+              ? t(state.isEnabled ? 'nightMode.hint' : 'nightMode.off')
+              : module.key === 'moderation'
+                ? t(state.isEnabled ? 'moderation.hint' : 'moderation.off')
+                : module.key === 'welcome' && !state.isEnabled
+                  ? t('guide.welcomeOff')
+                  : t('modules.chatScopedNote')}
           </Alert>
           <ChatModuleConfigsSection botId={botId} module={module} />
         </>

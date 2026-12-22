@@ -23,7 +23,6 @@ import LanguageIcon from '@mui/icons-material/Language';
 import AppsIcon from '@mui/icons-material/Apps';
 import SpaceDashboardOutlinedIcon from '@mui/icons-material/SpaceDashboardOutlined';
 import ExtensionOutlinedIcon from '@mui/icons-material/ExtensionOutlined';
-import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
@@ -46,13 +45,13 @@ import {
 } from './sidebar/shared';
 import { BotSwitcherCard } from './sidebar/BotSwitcherCard';
 import { NavItem, SectionLabel, ModuleNavSections } from './sidebar/ModuleNav';
-import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
-import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined';
 import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import { useChatWorkspace } from '../context/ChatWorkspaceContext';
 import { useConnections } from '../context/ConnectionsContext';
 import ChatAvatar from './ChatAvatar';
+import { useWorkspacePins } from './sidebar/workspacePins';
+import { moduleIcon } from './ModuleIcons';
 import { StudioUpdates } from './sidebar/StudioUpdates';
 
 /**
@@ -121,10 +120,15 @@ export default function Sidebar({
   }
 
   const featureGroups = React.useMemo(() => {
-    const base = [...localizedModules, miniApps];
+    const base = [
+      ...localizedModules,
+      miniApps,
+      { key: 'quick-reply', name: t('guide.reply'), description: '' },
+      { key: 'mini-app-list', name: t('nav.miniApps'), description: '' },
+    ];
     const filtered = editorMode ? base.filter((m) => EDITORIAL_MODULE_KEYS.has(m.key)) : base;
     return groupFeatures(filtered);
-  }, [localizedModules, miniApps, editorMode]);
+  }, [localizedModules, miniApps, t, editorMode]);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const focusAfterExpand = useRef(false);
@@ -150,7 +154,16 @@ export default function Sidebar({
 
   const pathname = location.pathname;
   const parts = pathname.split('/').filter(Boolean);
-  const activeModuleKey = parts[0] === 'bots' && parts[2] === 'm' ? (parts[3] ?? null) : null;
+  const activeModuleKey =
+    parts[2] === 'mini-apps'
+      ? new URLSearchParams(location.search).get('create') === 'form'
+        ? 'mini-apps'
+        : 'mini-app-list'
+      : parts[2] === 'reply'
+        ? 'quick-reply'
+        : parts[0] === 'bots' && parts[2] === 'm'
+          ? (parts[3] ?? null)
+          : null;
   const botBase = activeBot ? `/bots/${activeBot.id}` : null;
   const workspace = useChatWorkspace();
   const { connections } = useConnections();
@@ -159,11 +172,18 @@ export default function Sidebar({
   );
   const chatBase =
     workspace.connection && botBase ? `${botBase}/chats/${workspace.connection.id}` : null;
-  const chatModules = localizedModules.filter(
-    (entry) =>
-      workspace.modules?.some((module) => module.key === entry.key && module.active) &&
-      matchesFeature(entry, query),
+  const activeChatModules = localizedModules.filter((entry) =>
+    workspace.modules?.some((module) => module.key === entry.key && module.active),
   );
+  const chatModules = activeChatModules.filter((entry) => matchesFeature(entry, query));
+  const catalog = chatBase ? activeChatModules : featureGroups.flatMap(([, entries]) => entries);
+  const byKey = new Map(catalog.map((entry) => [entry.key, entry]));
+  const pins = useWorkspacePins(
+    activeBot?.id,
+    chatBase ? workspace.connection?.id : undefined,
+    new Set(byKey.keys()),
+  );
+  const searching = Boolean(!collapsed && query.trim());
   const showSearch = Boolean(activeBot) && !collapsed;
 
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -512,7 +532,7 @@ export default function Sidebar({
           '&:hover::-webkit-scrollbar-thumb': { bgcolor: alpha(theme.palette.text.primary, 0.2) },
         }}
       >
-        {!query.trim() && (
+        {!searching && (
           <>
             <SectionLabel label={t('nav.workspace')} collapsed={collapsed} />
             <List dense disablePadding aria-label={t('nav.studio')}>
@@ -534,31 +554,6 @@ export default function Sidebar({
                     collapsed={collapsed}
                     onNavigate={onNavigate}
                   />
-                  {!chatBase &&
-                    !collapsed &&
-                    [
-                      { path: 'reply', icon: <ForumOutlinedIcon />, label: t('guide.reply') },
-                      {
-                        path: 'm/broadcast',
-                        icon: <CampaignOutlinedIcon />,
-                        label: t('guide.broadcast'),
-                      },
-                      {
-                        path: 'm/connections',
-                        icon: <GroupOutlinedIcon />,
-                        label: t('guide.group'),
-                      },
-                    ].map((item) => (
-                      <NavItem
-                        key={item.path}
-                        to={`${botBase}/${item.path}`}
-                        icon={item.icon}
-                        label={item.label}
-                        selected={pathname === `${botBase}/${item.path}`}
-                        collapsed={collapsed}
-                        onNavigate={onNavigate}
-                      />
-                    ))}
                   <NavItem
                     to={`${botBase}/modules`}
                     icon={<ExtensionOutlinedIcon />}
@@ -568,15 +563,23 @@ export default function Sidebar({
                     badge={activeBot.activeModules}
                     onNavigate={onNavigate}
                   />
-                  <NavItem
-                    to={`${botBase}/mini-apps`}
-                    icon={<PhoneIphoneIcon />}
-                    label={t('nav.miniApps')}
-                    selected={pathname === `${botBase}/mini-apps`}
-                    collapsed={collapsed}
-                    badge={activeBot.miniApps}
-                    onNavigate={onNavigate}
-                  />
+                  {pins.keys.map((key) => {
+                    const entry = byKey.get(key)!;
+                    const Icon = moduleIcon(key);
+                    return (
+                      <NavItem
+                        key={key}
+                        to={chatBase ? `${chatBase}/${key}` : featurePath(activeBot.id, key)}
+                        icon={<Icon />}
+                        label={entry.name}
+                        selected={key === (chatBase ? workspace.moduleKey : activeModuleKey)}
+                        collapsed={collapsed}
+                        badge={key === 'mini-app-list' ? activeBot.miniApps : undefined}
+                        pin={{ active: true, toggle: () => pins.toggle(key) }}
+                        onNavigate={onNavigate}
+                      />
+                    );
+                  })}
                 </>
               )}
             </List>
@@ -601,7 +604,14 @@ export default function Sidebar({
                   to={`${chatBase}/${module.key}`}
                   icon={<ExtensionOutlinedIcon />}
                   label={module.name}
-                  selected={workspace.moduleKey === module.key}
+                  pin={{
+                    active: pins.keys.includes(module.key),
+                    toggle: () => pins.toggle(module.key),
+                  }}
+                  selected={
+                    workspace.moduleKey === module.key &&
+                    (searching || !pins.keys.includes(module.key))
+                  }
                   collapsed={collapsed}
                   onNavigate={onNavigate}
                 />
@@ -621,7 +631,8 @@ export default function Sidebar({
           <ModuleNavSections
             botId={activeBot.id}
             groups={featureGroups}
-            activeModuleKey={parts[2] === 'mini-apps' ? 'mini-apps' : activeModuleKey}
+            activeModuleKey={activeModuleKey}
+            pins={pins}
             query={collapsed ? '' : query}
             collapsed={collapsed}
             onNavigate={() => {

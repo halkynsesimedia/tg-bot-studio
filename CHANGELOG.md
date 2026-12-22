@@ -1,5 +1,81 @@
 # Changelog
 
+## 1.0.13
+
+### Manage scheduled posts together
+
+- Review one card per plan with delivery counts and individual chat details. Change pending messages, times, attachments, buttons and destinations together, or edit a single chat.
+- Cancel pending deliveries and queued follow-ups. Retry confirmed failures without repeating successful or uncertain deliveries. If the upload succeeded, only the rejected follow-up is requeued.
+- Select older pending posts to group them explicitly, one per destination. Stale changes are rejected if the delivery state has changed.
+
+### Other modules
+
+- Select active groups and channels in leaderboard schedules and Paid Media. Use the appropriate subset for giveaway membership and AI group targets.
+- Change targets and formatting in the leaderboard schedule editor. Inspect the latest per-chat results and retry rejected destinations without changing the next run.
+- Review interrupted paid batches before resuming. Ending the batch clears the form.
+- Updated guides and screenshots on GitHub Pages and in-app instructions in English, Turkish, German and Russian.
+
+### Upgrade
+
+- Back up the data directory before upgrading. The automatic SQLite migration keeps older scheduled posts independent and adds delivery tracking for future leaderboard runs.
+
+## 1.0.12
+
+### Schedule one post for multiple chats
+
+- Use **Select all**, **Select all groups** (including supergroups) or **Select all channels** in the post editor. Each shortcut replaces the current selection with active connections for this bot. Pending and disabled chats stay out.
+- Review the selected count and add or remove individual chats before saving. All destinations share one scheduled time. Telegram deliveries run in sequence and each has its own status.
+- Updated the English, Turkish, German and Russian help, GitHub Pages guides and screenshot gallery. The documentation build now checks module coverage, links and image availability.
+- No database migration is required from 1.0.11.
+
+## 1.0.11
+
+### Sidebar shortcuts
+
+- All Bots, Overview and Modules stay in the workspace. These three links cannot be unpinned. The other shortcuts start empty.
+- Pin a feature from a sidebar category or a search result, then open it directly from the workspace even when its category is closed. Use the pin again to remove the shortcut.
+- The browser remembers pin order separately for each bot and selected chat. Pinned links work in the mobile drawer and the compact desktop rail.
+- Quick replies and the Mini Apps list remain available from their categories. The registration form has a separate shortcut.
+- No database migration is required from 1.0.10.
+
+### Usage guides and sharing permissions
+
+- Open an inline guide for each of the 41 feature entries, including Mini Apps. Read setup steps, field descriptions and troubleshooting in English, Turkish, German or Russian.
+- Find 46 supported chat locks by label or code, add presets, review selected items and remove them individually or together. Save exceptions one per line.
+- Keep Telegram command penalties for selected locks when editing a group. Removing a lock clears its custom penalty.
+
+## 1.0.10
+
+### Group management
+
+- Set daily quiet hours and a time zone for each approved group. Night mode starts with 00:00–07:00 in Europe/Istanbul. It saves the group's sending permissions before closing the chat and checks the schedule again after a restart.
+- Optionally remove files and media forwarded from other groups. A separate switch covers forwards whose source chat Telegram does not identify, including some private forwards.
+- Allow specific domains and their subdomains in the link filter. A message containing any other link still triggers the rule.
+- Find `/unban` and `/unmute` in the group command menu. Unmuting a member removes the individual restriction so the group’s current permissions apply.
+
+### Dashboard and project
+
+- Review bot status, subscribers, message volume, active modules and Mini Apps in responsive cards.
+- Switch the project license to [The Unlicense](https://github.com/sametcn99/tg-bot-studio/blob/v1.0.10/LICENSE) and clarify testing limits and contribution guidelines in the README.
+
+### Upgrade
+
+- The new SQLite migration adds `night_mode_locks` to persist permissions. Existing groups keep their current behavior until you enable and configure night mode. Keep the bot online with permission to restrict members. File filtering requires permission to delete messages.
+
+## 1.0.9
+
+### Group moderation
+
+- Save multi-line blocklists, link and flood settings, deletion preferences and timed penalties per group. Match punctuation, Turkish text, RE2 patterns, embedded links and edited messages, including captions.
+- Apply content filters before automatic replies. Deletion and penalties are independent. **No penalty** no longer adds warnings. The separate automatic ban and bot-wide block for repeat offenders requires explicit opt-in.
+- Timed moderation actions accept 60 seconds through 365 days, or 0 for the default. Unsafe durations are skipped to prevent accidental permanent restrictions.
+- Check your existing rules after upgrading. Administrators, approved members and bots are exempt. Give the bot permission to delete messages. No database migration is required from 1.0.8.
+
+### Scheduled channel posts
+
+- Choose groups and channels together or schedule a channel-only post. Approve a pending channel in the editor or connect it by public username or numeric ID. Manual lookup checks that the bot can post and saves the verified numeric ID.
+- Each destination has its own delivery record. A connection revoked before dispatch now results in a failed delivery without sending to Telegram.
+
 ## 1.0.8
 
 ### Chat approval

@@ -3,6 +3,7 @@ import type { ModuleEntry } from './modules';
 /** Presentation order only. Runtime module keys and API categories remain stable. */
 const sections: Record<string, string[]> = {
   messages: [
+    'quick-reply',
     'autoresponder',
     'broadcast',
     'support',
@@ -29,12 +30,13 @@ const sections: Record<string, string[]> = {
     'social-rating',
     'ai-member-profiles',
   ],
-  shop: ['mini-apps', 'media-library', 'file-search', 'paid-media', 'vip-subs'],
+  shop: ['mini-app-list', 'mini-apps', 'media-library', 'file-search', 'paid-media', 'vip-subs'],
   safety: [
     'captcha',
     'moderation',
     'group-moderation',
     'group-tools',
+    'night-mode',
     'locks',
     'antiraid',
     'cleaning',
@@ -64,7 +66,7 @@ function normalize(text: string): string {
     .trim();
 }
 
-type SearchEntry = Pick<ModuleEntry, 'key' | 'name' | 'description' | 'searchTerms'>;
+export type SearchEntry = Pick<ModuleEntry, 'key' | 'name' | 'description' | 'searchTerms'>;
 
 export function matchesFeature(entry: SearchEntry, query: string): boolean {
   const words = normalize(query.trim()).split(/\s+/);
@@ -74,9 +76,9 @@ export function matchesFeature(entry: SearchEntry, query: string): boolean {
   return words.every((word) => content.includes(word));
 }
 
-export function groupFeatures(entries: ModuleEntry[]): [string, ModuleEntry[]][] {
+export function groupFeatures<T extends SearchEntry>(entries: T[]): [string, T[]][] {
   return featureSections
-    .map((section): [string, ModuleEntry[]] => [
+    .map((section): [string, T[]] => [
       section,
       entries
         .filter((entry) => sectionFor(entry.key) === section)
@@ -87,5 +89,7 @@ export function groupFeatures(entries: ModuleEntry[]): [string, ModuleEntry[]][]
 
 export function featurePath(botId: string, key: string): string {
   const base = '/bots/' + botId;
+  if (key === 'quick-reply') return base + '/reply';
+  if (key === 'mini-app-list') return base + '/mini-apps';
   return key === 'mini-apps' ? base + '/mini-apps?create=form' : base + '/m/' + key;
 }

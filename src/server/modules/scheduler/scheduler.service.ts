@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { StudioException } from '../../common/errors/studio-error';
 import { InlineKeyboard, InputFile, type Api } from 'grammy';
+import { ChatNotApprovedError } from '../../bot-engine/chat-approval';
 import { BotPoolService } from '../../bot-engine/bot-pool.service';
 import { renderTemplate } from '../../common/utils/template.util';
 import { safeTimeZone, wallTimeToUtc } from '../../common/utils/tz.util';
@@ -33,6 +34,21 @@ export { ScheduledPostRow };
 
 /** Dispatch interval for the due-post ticker (30 seconds). */
 const TICK_INTERVAL_MS = 30_000;
+
+function encodeButtons(buttons: unknown) {
+  if (buttons == null || buttons === '') return null;
+  if (
+    !Array.isArray(buttons) ||
+    buttons.some(
+      (b) =>
+        !b ||
+        typeof b.text !== 'string' ||
+        !(b.url || b.callback_data || b.web_app?.url || b.copy_text?.text),
+    )
+  )
+    throw new BadRequestException('Invalid message buttons');
+  return buttons.length ? JSON.stringify(buttons) : null;
+}
 
 async function attachmentChanges(data: Record<string, unknown>, uploads: UploadsService) {
   const album = await uploads.resolveAlbum(data.albumFiles);
@@ -177,11 +193,39 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
     }
     const created = await this.schedulerModel.createForTargets(botId, targets, {
       messageText: String(data.messageText ?? ''),
-      buttonsJson: data.buttons ? JSON.stringify(data.buttons) : null,
+      buttonsJson: encodeButtons(data.buttons),
       scheduledAt,
       ...(await attachmentChanges(data, this.uploads)),
     });
     return created.map(toScheduledPostRow);
+  }
+
+  async batch(botId: string, id: string, data: Record<string, unknown>) {
+    const { action, expected } = data;
+    if (action === 'retry' || action === 'cancel' || action === 'merge')
+      return this.schedulerModel.batch(botId, id, expected, action);
+    if (action !== 'edit') throw new BadRequestException('Invalid schedule action');
+    const source = await this.findOne(botId, id);
+    const targets = normalizeChatTargets(data.targetChatId);
+    if (!targets.length)
+      throw new StudioException('NO_TARGET_CHAT', 'Select at least one target chat.');
+    const scheduledAt =
+      data.scheduledAt === undefined
+        ? undefined
+        : await this.toUtcInstant(botId, String(data.scheduledAt));
+    if (!(Date.parse(scheduledAt ?? source.scheduledAt) > Date.now()))
+      throw new StudioException('SCHEDULE_FUTURE', 'Choose a future time');
+    const media = await attachmentChanges(data, this.uploads);
+    return this.schedulerModel.batch(botId, id, expected, 'edit', {
+      targets,
+      content: {
+        ...(scheduledAt !== undefined ? { scheduledAt } : {}),
+        ...(data.messageText !== undefined ? { messageText: String(data.messageText ?? '') } : {}),
+        ...(data.buttons !== undefined ? { buttonsJson: encodeButtons(data.buttons) } : {}),
+        ...(media.mediaUrl !== undefined ? { mediaUrl: media.mediaUrl } : {}),
+        ...(media.files !== undefined ? { files: media.files } : {}),
+      },
+    });
   }
 
   /**
@@ -208,12 +252,15 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
       data.targetChatId !== undefined ? data.targetChatId : existing.target_chat_id,
     );
     const updated = await this.schedulerModel.updateForTargets(
+      botId,
       id,
+      data.revision === undefined ? existing.revision : Number(data.revision),
       targets.length ? targets : [existing.targetChatId],
       {
         messageText:
           data.messageText !== undefined ? String(data.messageText) : existing.message_text,
-        buttonsJson: data.buttons ? JSON.stringify(data.buttons) : existing.buttons_json,
+        buttonsJson:
+          data.buttons === undefined ? existing.buttons_json : encodeButtons(data.buttons),
         scheduledAt,
         ...(await attachmentChanges(data, this.uploads)),
       },
@@ -419,11 +466,9 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
             });
             const text = config.watermarkText ? `${body}\n\n${config.watermarkText}` : body;
             const buttons = post.buttonsJson
-              ? (JSON.parse(post.buttonsJson) as Array<{ text: string; url: string }>)
+              ? (JSON.parse(post.buttonsJson) as Array<import('grammy/types').InlineKeyboardButton>)
               : [];
-            const keyboard = new InlineKeyboard(
-              buttons.map((button) => [InlineKeyboard.url(button.text, button.url)]),
-            );
+            const keyboard = new InlineKeyboard(buttons.map((button) => [button]));
             const options = buttons.length > 0 ? { reply_markup: keyboard } : {};
 
             const target = post.targetChatId;
@@ -490,7 +535,10 @@ export class SchedulerService implements OnApplicationShutdown, OnModuleInit {
                 continue;
               }
             }
-            const uncertain = accepted || (sending && !(code >= 400 && code < 500));
+            // The local approval gate rejects before any Telegram write.
+            const uncertain =
+              accepted ||
+              (sending && !(error instanceof ChatNotApprovedError) && !(code >= 400 && code < 500));
             this.logger.warn(
               `Scheduled post ${post.id}: ${uncertain ? 'confirmation required' : 'failed'}`,
             );

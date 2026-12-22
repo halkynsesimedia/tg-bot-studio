@@ -1,3 +1,4 @@
+import { NightModeService } from '../modules/night-mode/night-mode.service';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import type { Update } from 'grammy/types';
 import { attachChatApproval } from '../bot-engine/chat-approval';
@@ -19,7 +20,12 @@ describe('chat approval', () => {
     fixture = await studioDb();
     await fixture.bot();
     model = new ChatConnectionModel(fixture.db);
-    service = new ConnectionsService(model, fixture.db, { getBot: () => undefined } as never);
+    service = new ConnectionsService(
+      model,
+      fixture.db,
+      { getBot: () => undefined } as never,
+      new NightModeService(fixture.db, {} as never),
+    );
   });
   afterEach(async () => {
     service.onApplicationShutdown();
@@ -135,9 +141,14 @@ describe('chat approval', () => {
     await service.create(botId, { chatId: '@club' });
     await model.observeChat(group);
     await service.review(botId, group.chatId, false);
-    const resolver = new ConnectionsService(model, fixture.db, {
-      getBot: () => ({ api: { getChat: async () => chat } }),
-    } as never);
+    const resolver = new ConnectionsService(
+      model,
+      fixture.db,
+      {
+        getBot: () => ({ api: { getChat: async () => chat } }),
+      } as never,
+      new NightModeService(fixture.db, {} as never),
+    );
     try {
       await resolver.syncFromBot(botId);
       expect(await model.observeChat(group)).toBe(false);

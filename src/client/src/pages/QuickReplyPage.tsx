@@ -1,3 +1,4 @@
+import { useLocalizedModule } from '../registry/localize';
 import React, { useState } from 'react';
 import { Alert, Box, Button, Card, CardContent, Stack, TextField, Typography } from '@mui/material';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -24,6 +25,7 @@ export default function QuickReplyPage() {
 
 function QuickReply({ botId }: { botId: string }) {
   const { t } = useTranslation();
+  const guide = useLocalizedModule('autoresponder');
   const { bots, refresh } = useBots();
   const [params, setParams] = useSearchParams();
   const base = '/api/bots/' + botId;
@@ -113,7 +115,7 @@ function QuickReply({ botId }: { botId: string }) {
 
   return (
     <Box sx={{ maxWidth: 720, mx: 'auto' }}>
-      <PageHeader title={t('guide.reply')} subtitle={bot?.name} />
+      <PageHeader guide={guide} title={t('guide.reply')} subtitle={bot?.name} />
       <Card>
         <CardContent>
           <Stack spacing={2}>

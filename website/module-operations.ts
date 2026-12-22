@@ -21,22 +21,45 @@ export const operationGuides = {
     ],
     related: ['antiraid', 'welcome', 'group-moderation'],
   },
+  'night-mode': {
+    prerequisites:
+      'Use an approved, active group or supergroup with a numeric Telegram ID. Give the running bot administrator permission to restrict members. If a single-supergroup limit is set, choose that supergroup.',
+    setup: [
+      'Open Night mode in Modules and enable it for the bot. Select a group, or open the chat workspace and choose Add module → Night mode.',
+      'Turn on Enable night mode in this group. Set Close chat and Reopen chat to different times and choose the group’s time zone. A new schedule starts at 00:00 and ends at 07:00 in Europe/Istanbul.',
+      'Save for the named group. Repeat for each community. Check both transitions with a regular member in a test group before relying on the schedule.',
+    ],
+    operation: [
+      'The service checks on startup and every 15 seconds. Quiet hours include the start minute and exclude the end minute. An interval may span midnight. A schedule saved during quiet hours can close the chat at the next check.',
+      'The bot saves the group’s previous sending permissions and pauses member messages, media, polls and link previews. Admins can still post. This changes the group defaults without issuing a separate mute to each user.',
+      'At reopening, or after disabling the schedule with the bot still available, Studio restores the saved sending permissions and preserves unrelated changes. It respects a manual reopening. If several Studio bots manage the same group, use one schedule to avoid competing settings.',
+    ],
+    example:
+      'Set Workshop Commons to 23:30–06:45 in Europe/Istanbul. Members can post again at the first check from 06:45 onward, subject to the permissions they had before closing.',
+    troubleshooting: [
+      'If a group is missing, check approval, active status and the single-group restriction. Channels do not support quiet hours.',
+      'If the group stays closed, check the configured time zone and restore bot access and restriction rights. Keep Studio running. Failed restores are retried, and disconnecting a locked group may be blocked until permissions can be restored.',
+    ],
+    related: ['connections', 'group-moderation', 'locks', 'moderation'],
+  },
   moderation: {
     prerequisites:
       'Enable the module for the chat. Give the bot Delete Messages rights, and Restrict Members if selected actions warn, mute or ban.',
     setup: [
-      'Add plain entries or slash-delimited regular expressions to the blocklist. Configure link handling and whether a matched message is deleted.',
-      'Set the flood limit and per-member time window. Choose how blocklist and flood events should be handled and when repeated violations escalate.',
-      'Use a normal member account to check a matching message and an ordinary one. Use the blocked-user list to review or lift restrictions.',
+      'Select an approved group, enable filtering and save for that group. Enter one phrase or expression per line. Try exact:free offer for the whole message, prefix:promo for the beginning or /sale[0-9]+/i for a pattern.',
+      'Turn on link blocking to check addresses in text, captions and embedded links. Enter one host per line without a scheme or path. Allowing atlas.example includes its subdomains. Any other link in the same message still triggers the rule.',
+      'For shared study materials, enable deletion of files forwarded from other groups. Enable the separate unknown-source option only if you also want forwards attributed to a user or hidden user removed. Test with a regular member and save a direct upload as a control.',
     ],
     operation: [
-      'Flood tracking is scoped to each member and group. Approvals and admin status exempt senders from automated checks.',
+      'Direct uploads, text-only forwards, identified channels and automatic forwards pass the forwarded-file filter. It checks documents, audio, video, photos, voice notes, video notes and animations. Matches go straight to deletion, before word or link penalties.',
+      'New messages and edits are checked. Only new messages count toward flood limits. A limit of five in ten seconds acts on the sixth message by one member in that group. Zero disables flood detection. Flood and strike counters are in memory.',
+      'Message deletion and the blocklist penalty are separate. Automatic bans are off by default. With a positive threshold and the switch on, repeated word or link hits can ban a member in the group and block them for this bot. A rule with its own action takes priority.',
       'Locks act earlier in the message pipeline. Warning actions share the Group Moderation warnings ledger, and Admin Log can collect moderation events.',
     ],
     example:
       'Block a recurring spam phrase and warn when a member floods the chat with repeated messages.',
     troubleshooting: [
-      'If the rule appears ineffective, test with a non-admin, non-approved member. Confirm the bot can see and delete group messages.',
+      'If the rule appears ineffective, remember that admins, approved users and bot senders are exempt. Confirm the bot can see and delete group messages.',
       'If an expected blocklist event is absent, check whether Locks handled the message first or the regex is too narrow.',
     ],
     related: ['locks', 'group-moderation', 'admin-log', 'captcha'],
@@ -45,12 +68,13 @@ export const operationGuides = {
     prerequisites:
       'Connect the group. The operator needs Telegram rights for the requested action, and the bot needs the applicable restriction or deletion permissions.',
     setup: [
-      'Enable the module in the group workspace. Configure warning count, expiry, penalty mode, silent actions and admin-error feedback.',
-      'Use a reply to a test member’s message to exercise /warn or /mute. Review warnings with /warns before enabling automatic escalation.',
+      'Enable the module in the group workspace. By default, reaching three warnings triggers a ban. Review the limit, expiry, penalty mode, silent actions and admin-error feedback before testing.',
+      'Reply to the member’s message with /warn, /mute or /ban, or give a numeric user ID, for example /mute 123456789. To find an ID, enable Group Admin Tools and reply with /id. Sending /id alone returns the chat ID.',
       'Connect Admin Log when moderators need a channel record of actions.',
     ],
     operation: [
-      'Use /ban, /mute, /kick and their timed, silent or delete variants where supported. /unban and /unmute lift restrictions. /purge and its variants remove a range of messages subject to Telegram’s age limit.',
+      'In a supergroup, /mute limits a member’s ability to post. /unmute 123456789 removes that personal restriction. Group permissions, including Night mode, still apply. Use /tmute 123456789 10m for a ten-minute restriction.',
+      'Use /ban to remove and bar a member. /unban 123456789 allows them to rejoin without adding them back. A bot-wide spam block is separate. /kick removes a member without a lasting ban. /purge removes a range of messages.',
       'Use /rmwarn or /resetwarn to clear warnings and /approve, /unapprove, /approval or /approved to manage exemptions. /setwarnlimit, /setwarnmode and /warntime control the warning policy in Telegram.',
     ],
     example:
@@ -59,14 +83,14 @@ export const operationGuides = {
       'If Telegram rejects an action, check rights for both the issuing admin and the bot. Studio access alone does not grant Telegram admin permissions.',
       'Telegram generally limits deletions to messages less than 48 hours old. Persistent warnings may have been added by the automatic moderation modules.',
     ],
-    related: ['moderation', 'locks', 'group-tools', 'admin-log'],
+    related: ['moderation', 'locks', 'group-tools', 'night-mode', 'admin-log'],
   },
   'group-tools': {
     prerequisites:
       'Enable the feature in the group and give the bot Telegram rights for the commands you intend to use.',
     setup: [
       'Configure reports and how the group handles posts or pins from linked channels.',
-      'Use /id, /info and /adminlist to check identities and role visibility. Test /pin on an expendable message.',
+      'Reply to a message with /id to get its author’s numeric ID. Use /id alone for the group ID, /info for a member and /adminlist for administrators. Test /pin on an expendable message.',
       'Use /disableable to inspect eligible commands and /disable or /enable to adjust availability for members.',
     ],
     operation: [
@@ -85,17 +109,18 @@ export const operationGuides = {
     prerequisites:
       'Enable Chat Locks in the group. Give the bot rights to delete messages and, for penalties, to restrict members.',
     setup: [
-      'Choose locked content types, such as GIFs, polls, links, forwards, albums or specific scripts.',
-      'Add allowed sources where appropriate. Enable lock warnings if violations should enter the group warnings ledger.',
-      'Use /lock with the desired types in Telegram for command-based setup. Check with a regular member and a legitimate allowed message.',
+      'Select the group. Search for a label such as PDF or a code like document. Check individual types or add a preset for links, forwards, or stickers, GIFs and games. Presets keep your existing choices.',
+      'Leave the allowlist empty unless you need an exception. Enter one rule per line. Examples include command:/id, stickerpack:WorkshopPack and forward:123456789. A match exempts the entire message from this module. Other filters still apply.',
+      'Save for the group and test with a regular member. Remove a chip to undo one lock, or clear the selection and save to disable all types. Removing a lock also clears its custom penalty.',
     ],
     operation: [
-      'Locks can apply per content type. The allowlist can exempt domains, sticker packs, sources and commands.',
-      'Locks run before blocklists. Administrators, approved users, bot senders and service messages are exempt. Penalties can be configured separately for individual locks.',
+      'A match on any selected type triggers deletion. The warning switch also records a warning. A custom action on the first matching type takes priority. For example, /lock gif ### No GIFs {tmute 10m} adds a timed restriction. Use /locks to inspect, /locktypes to list codes and /unlock gif to remove.',
+      'Locks check new group messages before the spam filter. Administrators and approved members are exempt. The document type includes directly uploaded PDFs. The forward type includes text. All recognized types also blocks ordinary text.',
     ],
-    example: 'Lock polls and links in a discussion group while allowing the handbook’s domain.',
+    example:
+      'Select poll and sticker. Enter stickerpack:WorkshopPack on its own line to allow that pack. To allow only specific link domains, use the domain filter in Moderation instead of a broad URL lock.',
     troubleshooting: [
-      'If a violation appears to pass, check the sender’s exemptions and the actual content type. Media albums can be matched independently of their contained formats.',
+      'A bare allowlist entry can match a substring of a message or URL. Check exceptions if unrelated messages pass. For files forwarded from another group only, use Moderation without document or forward locks.',
       'If violations are deleted but warnings are absent, check the warning setting and any action configured for that content type.',
     ],
     related: ['moderation', 'group-moderation', 'admin-log'],

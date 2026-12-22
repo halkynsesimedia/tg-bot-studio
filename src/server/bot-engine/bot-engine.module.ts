@@ -1,3 +1,4 @@
+import { NightModeService } from '../modules/night-mode/night-mode.service';
 import { Global, Module } from '@nestjs/common';
 import { BotPoolService } from './bot-pool.service';
 import { EngineHelpersService } from './engine-helpers.service';
@@ -22,6 +23,7 @@ import { CommandAccessService } from './command-access.service';
 @Module({
   providers: [
     BotPoolService,
+    NightModeService,
     ModuleHandlerRegistry,
     EngineHelpersService,
     SimulatorService,
@@ -35,6 +37,7 @@ import { CommandAccessService } from './command-access.service';
   ],
   exports: [
     BotPoolService,
+    NightModeService,
     ModuleHandlerRegistry,
     EngineHelpersService,
     SimulatorService,

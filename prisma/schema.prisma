@@ -71,6 +71,7 @@ model Bot {
   aiKnowledgeDocs       AiKnowledgeDoc[]
   aiKnowledgeChunks     AiKnowledgeChunk[]
   chatModuleSettings    ChatModuleSetting[]
+  nightModeLocks        NightModeLock[]
   chatMemberStates      ChatMemberState[]
   chatWarns             ChatWarn[]
   chatApprovals         ChatApproval[]
@@ -820,6 +821,8 @@ model Giveaway {
 }
 
 model ScheduledPost {
+  batchId      String?    @map("batch_id")
+  revision     Int        @default(0)
   id           String     @id @default(uuid())
   botId        String     @map("bot_id")
   targetChatId String  @map("target_chat_id")
@@ -838,6 +841,7 @@ model ScheduledPost {
   /// Serves the dispatcher's due-post scan on every tick.
   @@index([status, scheduledAt, id])
   @@index([botId])
+  @@unique([botId, batchId, targetChatId])
   @@map("scheduled_posts")
 }
 
@@ -1056,6 +1060,8 @@ model ChatActivity {
 }
 
 model ScoreSchedule {
+  deliveryJson String? @map("delivery_json")
+  revision Int @default(0)
   id                  String     @id @default(uuid())
   botId               String     @map("bot_id")
   name                String
@@ -1364,4 +1370,16 @@ model BroadcastUnconfirmed {
   broadcast Broadcast @relation(fields:[broadcastId], references:[id], onDelete:Cascade)
   @@id([broadcastId,telegramId])
   @@map("broadcast_unconfirmed")
+}
+
+/// One Studio bot at a time owns restoration of a group's default permissions.
+model NightModeLock {
+  chatId      String @id @map("chat_id")
+  botId       String @map("bot_id")
+  permissions String
+  applied     Boolean @default(false)
+
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@map("night_mode_locks")
 }

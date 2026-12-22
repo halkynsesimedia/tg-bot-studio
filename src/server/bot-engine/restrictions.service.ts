@@ -23,12 +23,6 @@ const MUTED_PERMISSIONS: ChatPermissions = {
 /** Telegram caps until_date at ~1 year; 0 means "forever". */
 const FOREVER = 0;
 
-/** Cache entry for a chat's default permissions (used to lift mutes). */
-interface DefaultPermissionsCache {
-  permissions: ChatPermissions;
-  cachedAt: number;
-}
-
 /**
  * Shared restriction executor for every moderation surface (manual commands,
  * locks, blocklists, flood, anti-raid). Centralizes ban/unban/kick/mute so
@@ -36,8 +30,6 @@ interface DefaultPermissionsCache {
  */
 @Injectable()
 export class RestrictionsService {
-  private readonly defaultPermissions = new Map<string, DefaultPermissionsCache>();
-
   /**
    * Bans a member, optionally temporarily.
    *
@@ -101,43 +93,10 @@ export class RestrictionsService {
       .catch(() => false);
   }
 
-  /**
-   * Lifts a mute by restoring the chat's own default member permissions
-   * (cached briefly), so unmuted members get exactly the chat baseline.
-   *
-   * @param {Api} api - grammY API handle of the bot.
-   * @param {number} chatId - Target chat id.
-   * @param {number} userId - Member to unmute.
-   * @returns {Promise<boolean>} True on success.
-   */
+  /** Telegram removes the individual override when all permissions are true.
+   * The member then follows the group's current defaults, even during night mode. */
   async unmute(api: Api, chatId: number, userId: number): Promise<boolean> {
-    const permissions = await this.getChatDefaults(api, chatId);
-    return api
-      .restrictChatMember(chatId, userId, permissions, { until_date: FOREVER })
-      .then(() => true)
-      .catch(() => false);
-  }
-
-  /**
-   * Fetches (and caches) a chat's default member permissions, loosened for
-   * sending so an unmute never leaves the user restricted below baseline.
-   *
-   * @param {Api} api - grammY API handle of the bot.
-   * @param {number} chatId - Target chat id.
-   * @returns {Promise<ChatPermissions>} Permissions to restore on unmute.
-   */
-  private async getChatDefaults(api: Api, chatId: number): Promise<ChatPermissions> {
-    const key = String(chatId);
-    const cached = this.defaultPermissions.get(key);
-    if (cached && Date.now() - cached.cachedAt < 5 * 60_000) {
-      return cached.permissions;
-    }
-    const chat = await api.getChat(chatId).catch(() => null);
-    const base: ChatPermissions = (
-      chat && 'permissions' in chat ? { ...(chat.permissions as ChatPermissions) } : {}
-    ) as ChatPermissions;
-    const permissions: ChatPermissions = {
-      ...base,
+    const permissions: Required<ChatPermissions> = {
       can_send_messages: true,
       can_send_audios: true,
       can_send_documents: true,
@@ -145,10 +104,19 @@ export class RestrictionsService {
       can_send_videos: true,
       can_send_video_notes: true,
       can_send_voice_notes: true,
+      can_send_polls: true,
       can_send_other_messages: true,
       can_add_web_page_previews: true,
+      can_react_to_messages: true,
+      can_change_info: true,
+      can_invite_users: true,
+      can_edit_tag: true,
+      can_pin_messages: true,
+      can_manage_topics: true,
     };
-    this.defaultPermissions.set(key, { permissions, cachedAt: Date.now() });
-    return permissions;
+    return api
+      .restrictChatMember(chatId, userId, permissions, { use_independent_chat_permissions: true })
+      .then(() => true)
+      .catch(() => false);
   }
 }

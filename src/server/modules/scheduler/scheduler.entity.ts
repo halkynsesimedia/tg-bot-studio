@@ -1,4 +1,6 @@
 export interface ScheduledPostRow {
+  batchId: string | null;
+  revision: number;
   id: string;
   bot_id: string;
   target_chat_id: string | number;

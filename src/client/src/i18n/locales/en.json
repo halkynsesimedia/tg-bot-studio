@@ -51,6 +51,8 @@
     "selectBotHint": "Pick a bot to manage",
     "noBots": "No bots registered",
     "allBots": "View all bots",
+    "pin": "Pin {{name}} to workspace",
+    "unpin": "Unpin {{name}} from workspace",
     "workspace": "Workspace",
     "categories": {
       "directory": "Directory & Content",
@@ -108,7 +110,8 @@
     "paused": "Paused",
     "retrying": "Retrying",
     "unconfirmed": "Check delivery before resending",
-    "sending": "Sending"
+    "sending": "Sending",
+    "cancelled": "Cancelled"
   },
   "bots": {
     "addTitle": "Add Bot",
@@ -168,7 +171,7 @@
     "moreActions": "More actions",
     "openTelegram": "Test in Telegram",
     "runtimeInfo": "Runtime Details",
-    "timezoneDesc": "Scheduled broadcasts, daily resets, and quiet hours operate according to this timezone.",
+    "timezoneDesc": "Recurring leaderboard schedules use this time zone. Night mode uses the zone saved for each group. The post editor uses your device clock.",
     "quickAccess": "Quick Access & Tools",
     "viewAllModules": "View All Modules",
     "enabledModulesTitle": "Active Features",
@@ -247,7 +250,15 @@
     "username": "Username",
     "usernameOptional": "Username (optional)",
     "usernamePlaceholder": "mychannel",
-    "recordsAria": "{{name}} records"
+    "recordsAria": "{{name}} records",
+    "scheduleHint": "Bulk selection replaces the current list. Add or remove individual destinations afterwards. The bot needs permission to post in each channel.",
+    "addChannel": "Connect a channel",
+    "approveSelect": "Approve and select",
+    "selectAll": "Select all",
+    "selectAllGroups": "Select all groups",
+    "selectAllChannels": "Select all channels",
+    "selectedTargets": "Selected ({{total}})",
+    "clearTargets": "Clear selection"
   },
   "help": {
     "open": "Documentation & Setup Guide",
@@ -256,7 +267,31 @@
     "placeholders": "Variables & Placeholders",
     "troubleshooting": "Troubleshooting & Rate Limits",
     "escHint": "to close",
-    "placeholdersHint": "Click any variable card to copy it. Placeholders work in every messaging field of this module."
+    "placeholdersHint": "Click any variable card to copy it. Placeholders work in every messaging field of this module.",
+    "howTo": "How to use {{name}}",
+    "fieldGuide": "What goes in each field?",
+    "screens": {
+      "bots": [
+        "Compare status and daily messages on the cards. Select a bot name to manage it.",
+        "Choose Add Bot, validate the token from BotFather and save. Keep the token private."
+      ],
+      "dashboard": [
+        "Check the bot name and status, then enable a feature from Modules. Approve the chat connection for group tasks.",
+        "Use the pin beside a feature or search result. Select it again to remove the shortcut. Pins are local to this browser, bot and chat."
+      ],
+      "features": [
+        "Search for a task. Clear category and status filters if there are no results.",
+        "Open the feature, follow its guide and save. Pick a target for group settings. Pinning alone does not activate a module."
+      ],
+      "chat": [
+        "Check the chat name, then choose and enable a module from the add list. Only compatible features appear.",
+        "Open the module and save for the named chat. For a missing chat, check connection approval and Telegram permissions."
+      ],
+      "security": [
+        "Review device, browser and last activity. Revoke unfamiliar sessions. Revoking others keeps the current one.",
+        "To rotate access, enter the current and new admin keys. Store the new key securely. Review timestamps and activity in the event log."
+      ]
+    }
   },
   "crud": {
     "moveUp": "Move up",
@@ -305,7 +340,16 @@
     "SCHEDULE_FUTURE": "Choose a future date and time.",
     "APP_NAME_REQUIRED": "Enter a name for your app.",
     "FORM_CHANGED": "This form changed in another tab. Open the latest form or keep your draft to save again.",
-    "SESSION_KEY_UNAVAILABLE": "Session key unavailable. Restore the previous keys or reconnect the affected scan accounts."
+    "SESSION_KEY_UNAVAILABLE": "Session key unavailable. Restore the previous keys or reconnect the affected scan accounts.",
+    "MODERATION_DURATION": "Enter a duration between 60 seconds and 365 days, or use 0 for the default.",
+    "CHANNEL_LOOKUP": "Check the channel ID or username and bot access.",
+    "CHANNEL_POST_RIGHTS": "Could not verify channel posting rights. Check the bot’s administrator permissions.",
+    "NIGHT_SCHEDULE": "Select different times and a valid time zone.",
+    "NIGHT_GROUP": "Select an active, approved group.",
+    "NIGHT_RESTORE": "Could not restore permissions. Check the bot’s restriction rights and try again.",
+    "FILTER_DOMAIN": "Enter one domain per line without protocol or path.",
+    "PLAN_CHANGED": "Delivery changed. Refresh the list and try again.",
+    "PLAN_DUPLICATE": "Choose one post per chat. A destination already processed cannot be added again."
   },
   "common": {
     "search": "Search",
@@ -934,7 +978,9 @@
     "colBlockedAt": "Blocked at",
     "colActions": "Actions",
     "invalidTelegramId": "Enter a numeric Telegram id.",
-    "blockHelp": "Blocks the user studio-wide for this bot: their private messages are dropped and they cannot pass support flows."
+    "blockHelp": "Blocks the user studio-wide for this bot: their private messages are dropped and they cannot pass support flows.",
+    "hint": "Choose a group and make sure the bot can delete messages. Admins and approved members are exempt.",
+    "off": "Filtering is off for this bot. Enable it to apply your saved group settings."
   },
   "updates": {
     "title": "Software updates",
@@ -1350,6 +1396,22 @@
       "menuStyle": {
         "flat": "One list",
         "categorized": "Group under headings"
+      },
+      "blocklistMode": {
+        "nothing": "No penalty",
+        "warn": "Warn",
+        "kick": "Kick",
+        "ban": "Ban",
+        "tban": "Temporarily ban",
+        "mute": "Mute",
+        "tmute": "Temporarily mute"
+      },
+      "floodMode": {
+        "kick": "Kick",
+        "ban": "Ban",
+        "tban": "Temporarily ban",
+        "mute": "Mute",
+        "tmute": "Temporarily mute"
       }
     },
     "moreSettings": "More settings",
@@ -1484,6 +1546,36 @@
     "historyResult": "Checked {{checked}} Telegram transactions. Added {{imported}} receipts for review. No automatic delivery. Check all pages and verify refunds before rechecking a receipt.",
     "confirmHistory": "Check that charge {{id}} has not been refunded or fulfilled elsewhere. A successful match will mark the order paid and queue delivery. Continue?",
     "refund": "Refund recorded. Delivery blocked."
+  },
+  "nightMode": {
+    "hint": "Grant the bot permission to restrict members. Hours repeat daily. Previous sending permissions are restored when the interval ends.",
+    "off": "Night mode is off for this bot. Enable it and save group hours."
+  },
+  "plans": {
+    "search": "Search posts, chats or dates",
+    "empty": "No matching schedules",
+    "summary": "{{total}} destinations · {{groups}} groups · {{channels}} channels",
+    "mixed": "Different delivery times",
+    "done": "sent",
+    "pending": "pending",
+    "failed": "failed",
+    "unknown": "check delivery",
+    "sending": "sending",
+    "cancelled": "cancelled",
+    "edit": "Edit all",
+    "editOne": "Edit this chat",
+    "cancel": "Cancel all",
+    "cancelOne": "Cancel post",
+    "retry": "Retry failed",
+    "details": "Delivery details",
+    "legacy": "Select older pending posts to manage them together. Choose one per chat.",
+    "pick": "Select for grouping",
+    "merge": "Group selected",
+    "mergeHint": "Group {{total}} scheduled posts? This keeps each message and time and sends nothing now.",
+    "cancelHint": "Cancel {{total}} queued deliveries? Sent messages stay in Telegram. Files already delivered will remain there.",
+    "saved": "Changes saved",
+    "editHint": "Only pending destinations are editable. Changed fields apply to all selected chats. Untouched fields keep individual edits. New chats copy the post shown here. Removing a chat cancels its pending post.",
+    "scoreLimit": "Choose up to 50 destinations for each leaderboard."
   },
   "youtubeRss": {
     "addChannel": "Add YouTube channel",

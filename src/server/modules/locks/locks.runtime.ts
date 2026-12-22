@@ -64,6 +64,7 @@ export class LocksRuntime extends BotModuleHandler {
     const { bot, botId } = ctx;
 
     bot.on('message', async (update, next) => {
+      let blocked = false;
       try {
         if (update.chat?.type !== 'supergroup' && update.chat?.type !== 'group') return;
         if (!update.from || update.from.id === bot.botInfo?.id) return;
@@ -85,6 +86,7 @@ export class LocksRuntime extends BotModuleHandler {
         const violated = evaluateLocks(lockedTypes, update.msg, update.chat.id);
         if (violated.length === 0) return;
 
+        blocked = true;
         await update.deleteMessage().catch(() => undefined);
 
         const rules = (config.lockRules as Record<string, LockRule>) ?? {};
@@ -109,7 +111,7 @@ export class LocksRuntime extends BotModuleHandler {
           `Locks message handling error for bot ${botId}: ${err instanceof Error ? err.message : String(err)}`,
         );
       } finally {
-        await next();
+        if (!blocked) await next();
       }
     });
 

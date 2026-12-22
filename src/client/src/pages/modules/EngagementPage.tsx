@@ -146,6 +146,7 @@ export default function EngagementPage({
       <PageHeader
         title={t('engagement.title')}
         subtitle={t('engagement.subtitle')}
+        guide={module}
         onDocs={() => openDocs(module)}
       />
       {error && (

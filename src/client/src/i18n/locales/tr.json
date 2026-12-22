@@ -51,6 +51,8 @@
     "selectBotHint": "Yönetmek için bir bot seçin",
     "noBots": "Kayıtlı bot yok",
     "allBots": "Tüm botları gör",
+    "pin": "{{name}} öğesini çalışma alanına sabitle",
+    "unpin": "{{name}} öğesini çalışma alanından kaldır",
     "workspace": "Çalışma Alanı",
     "categories": {
       "directory": "Dizin & İçerik",
@@ -108,7 +110,8 @@
     "paused": "Duraklatıldı",
     "retrying": "Yeniden deneniyor",
     "unconfirmed": "Yeniden göndermeden önce teslimi doğrula",
-    "sending": "Gönderiliyor"
+    "sending": "Gönderiliyor",
+    "cancelled": "İptal edildi"
   },
   "bots": {
     "addTitle": "Bot Ekle",
@@ -168,7 +171,7 @@
     "moreActions": "Diğer İşlemler",
     "openTelegram": "Telegram'da Test Et",
     "runtimeInfo": "Çalışma Zamanı Bilgileri",
-    "timezoneDesc": "Zamanlanmış duyurular, günlük sıfırlamalar ve sessiz saatler bu saat dilimine göre işletilir.",
+    "timezoneDesc": "Tekrarlanan sıralama gönderileri bu saat dilimini kullanır. Gece modu her grubun kendi saat dilimine, gönderi düzenleyicisi cihaz saatine göre çalışır.",
     "quickAccess": "Sık kullanılan işler",
     "viewAllModules": "Tüm özellikleri gör",
     "enabledModulesTitle": "Aktif Özellikler",
@@ -247,7 +250,15 @@
     "username": "Kullanıcı Adı",
     "usernameOptional": "Kullanıcı Adı (isteğe bağlı)",
     "usernamePlaceholder": "kanalim",
-    "recordsAria": "{{name}} kayıtları"
+    "recordsAria": "{{name}} kayıtları",
+    "scheduleHint": "Toplu seçim mevcut listenin yerini alır. Sonra tek tek hedef ekleyip çıkarabilirsin. Kanalda botun gönderi yayınlama izni olmalı.",
+    "addChannel": "Kanal bağla",
+    "approveSelect": "Onayla ve seç",
+    "selectAll": "Tümünü seç",
+    "selectAllGroups": "Tüm grupları seç",
+    "selectAllChannels": "Tüm kanalları seç",
+    "selectedTargets": "{{total}} hedef seçili",
+    "clearTargets": "Seçimi temizle"
   },
   "help": {
     "open": "Dokümantasyon & Kurulum Rehberi",
@@ -256,7 +267,31 @@
     "placeholders": "Değişkenler & Yer Tutucular",
     "troubleshooting": "Sorun Giderme & Hız Limitleri",
     "escHint": "kapatmak için",
-    "placeholdersHint": "Kopyalamak için bir değişken kartına tıklayın. Yer tutucular bu modülün tüm mesaj alanlarında çalışır."
+    "placeholdersHint": "Kopyalamak için bir değişken kartına tıklayın. Yer tutucular bu modülün tüm mesaj alanlarında çalışır.",
+    "howTo": "Kullanım rehberi · {{name}}",
+    "fieldGuide": "Alanlara ne yazılır?",
+    "screens": {
+      "bots": [
+        "Bot kartlarında durumu ve son 24 saatteki mesaj sayısını karşılaştır. Bot adına basarak yönetimi aç.",
+        "Yeni bot için Bot ekle’yi seç, BotFather’dan aldığın anahtarı doğrula ve kaydet. Anahtarı kimseyle paylaşma."
+      ],
+      "dashboard": [
+        "Önce bot adını ve durumunu kontrol et. Tüm özellikler’den ihtiyacın olan modülü aç. Grup işlemleri için sohbet bağlantısını onayla.",
+        "Yan menüde kategori veya arama sonucundaki raptiyeye bas. Tekrar basarsan kısayol kalkar. Seçim bu tarayıcıda bot ve sohbet için ayrı tutulur."
+      ],
+      "features": [
+        "Aramaya yapmak istediğin işi yaz. Sonuç çıkmazsa kategori ve durum filtrelerini temizle.",
+        "Modülü aç, kullanım rehberindeki adımları izle ve ayarları kaydet. Gruba özel özellikler için hedefi de seç. Sabitlemek tek başına modülü etkinleştirmez."
+      ],
+      "chat": [
+        "Sohbet adını kontrol et. Özellik eklemek için listeden bir modül seç ve etkinleştir. Yalnız bu sohbete uygun özellikler görünür.",
+        "Modülü açıp grup adına ait kaydet düğmesine bas. Bir sohbet eksikse önce bağlantılardan onayla ve botun Telegram yetkilerini denetle."
+      ],
+      "security": [
+        "Cihazı, tarayıcıyı ve son etkinliği karşılaştır. Tanımadığın oturumu sonlandır. Diğer oturumları kapat seçeneği mevcut oturumu korur.",
+        "Anahtarı değiştirmek için mevcut ve yeni yönetici anahtarını gir. Yeni anahtarı güvenli bir yerde sakla. Olay geçmişinde zamanı ve cihaz bilgilerini kontrol et."
+      ]
+    }
   },
   "crud": {
     "moveUp": "Yukarı taşı",
@@ -305,7 +340,16 @@
     "SCHEDULE_FUTURE": "Gelecekte bir gün ve saat seç.",
     "APP_NAME_REQUIRED": "Uygulaman için bir ad yaz.",
     "FORM_CHANGED": "Form başka bir sekmede değişti. Güncel formu açabilir veya kendi taslağını koruyup yeniden kaydedebilirsin.",
-    "SESSION_KEY_UNAVAILABLE": "Oturum anahtarı kullanılamıyor. Önceki anahtarları geri yükle veya etkilenen tarama hesaplarını yeniden bağla."
+    "SESSION_KEY_UNAVAILABLE": "Oturum anahtarı kullanılamıyor. Önceki anahtarları geri yükle veya etkilenen tarama hesaplarını yeniden bağla.",
+    "MODERATION_DURATION": "Süreyi 60 saniye ile 365 gün arasında gir. Varsayılan süre için 0 kullan.",
+    "CHANNEL_LOOKUP": "Kanal kimliğini veya kullanıcı adını ve botun kanala erişimini kontrol et.",
+    "CHANNEL_POST_RIGHTS": "Botun kanalda gönderi yayınlama izni doğrulanamadı. Yönetici yetkilerini kontrol et.",
+    "NIGHT_SCHEDULE": "Farklı iki saat ve geçerli bir saat dilimi seç.",
+    "NIGHT_GROUP": "Onaylı ve etkin bir grup seç.",
+    "NIGHT_RESTORE": "Grup izinleri geri yüklenemedi. Botun üyeleri kısıtlama yetkisini kontrol et ve tekrar dene.",
+    "FILTER_DOMAIN": "Her satıra protokol ve yol olmadan bir alan adı gir.",
+    "PLAN_CHANGED": "Gönderi durumu değişti. Listeyi yenileyip tekrar dene.",
+    "PLAN_DUPLICATE": "Her sohbet için bir gönderi seç. İşleme alınmış hedef tekrar eklenemez."
   },
   "common": {
     "search": "Ara",
@@ -934,7 +978,9 @@
     "colBlockedAt": "Engellenme",
     "colActions": "İşlemler",
     "invalidTelegramId": "Sayısal bir Telegram id girin.",
-    "blockHelp": "Kullanıcıyı bu bot için stüdyo genelinde engeller: özel mesajları düşer ve destek akışlarından geçemez."
+    "blockHelp": "Kullanıcıyı bu bot için stüdyo genelinde engeller: özel mesajları düşer ve destek akışlarından geçemez.",
+    "hint": "Bir grup seç ve botun mesaj silebildiğini kontrol et. Yöneticiler ve onaylı üyeler filtreden muaftır.",
+    "off": "Filtre bu botta kapalı. Kaydettiğin gruplarda çalışması için özelliği aç."
   },
   "updates": {
     "title": "Yazılım güncellemeleri",
@@ -1350,6 +1396,22 @@
       "menuStyle": {
         "flat": "Tek liste",
         "categorized": "Başlıklarla grupla"
+      },
+      "blocklistMode": {
+        "nothing": "Ceza yok",
+        "warn": "Uyar",
+        "kick": "Gruptan çıkar",
+        "ban": "Yasakla",
+        "tban": "Geçici yasakla",
+        "mute": "Sustur",
+        "tmute": "Geçici sustur"
+      },
+      "floodMode": {
+        "kick": "Gruptan çıkar",
+        "ban": "Yasakla",
+        "tban": "Geçici yasakla",
+        "mute": "Sustur",
+        "tmute": "Geçici sustur"
       }
     },
     "moreSettings": "Diğer ayarlar",
@@ -1484,6 +1546,36 @@
     "historyResult": "{{checked}} Telegram işlemi kontrol edildi. {{imported}} makbuz incelemeye eklendi. Otomatik teslimat yapılmadı. Makbuzu tekrar işlemeden önce tüm sayfaları ve iadeleri kontrol et.",
     "confirmHistory": "{{id}} numaralı işlem için iade veya başka kanaldan teslimat yapılmadığını doğrula. Eşleşirse sipariş ödendi olarak işaretlenecek ve teslimat kuyruğa alınacak. Devam edilsin mi?",
     "refund": "İade kaydı var. Teslimat engellendi."
+  },
+  "nightMode": {
+    "hint": "Botun üyeleri kısıtlama yetkisi olmalı. Seçilen saatler her gün uygulanır. Süre bitince grubun önceki gönderim izinleri geri yüklenir.",
+    "off": "Gece modu bu botta kapalı. Çalışması için özelliği aç ve grup saatlerini kaydet."
+  },
+  "plans": {
+    "search": "Gönderi, sohbet veya tarih ara",
+    "empty": "Eşleşen plan yok",
+    "summary": "{{total}} hedef · {{groups}} grup · {{channels}} kanal",
+    "mixed": "Farklı gönderim saatleri",
+    "done": "gönderildi",
+    "pending": "bekliyor",
+    "failed": "başarısız",
+    "unknown": "kontrol edilmeli",
+    "sending": "gönderiliyor",
+    "cancelled": "iptal edildi",
+    "edit": "Tümünü düzenle",
+    "editOne": "Bu sohbeti düzenle",
+    "cancel": "Tümünü iptal et",
+    "cancelOne": "Gönderiyi iptal et",
+    "retry": "Başarısızları yeniden dene",
+    "details": "Teslim ayrıntıları",
+    "legacy": "Eski planları birlikte yönetmek için her sohbetten bir bekleyen gönderi seç.",
+    "pick": "Birleştirmek için seç",
+    "merge": "Seçilenleri birleştir",
+    "mergeHint": "{{total}} gönderi tek planda birleştirilsin mi? Mesajlar ve saatler korunur. Şimdi gönderim yapılmaz.",
+    "cancelHint": "Bekleyen {{total}} gönderim iptal edilsin mi? Telegram’a ulaşmış mesajlar ve dosyalar kalır.",
+    "saved": "Değişiklikler kaydedildi",
+    "editHint": "Yalnızca bekleyen hedefleri düzenliyorsun. Değiştirdiğin alanlar seçili tüm sohbetlere uygulanır. Diğer alanlardaki özel ayarlar korunur. Yeni sohbetler burada görünen gönderiyi alır. Listeden çıkardığın sohbetin bekleyen gönderisi iptal olur.",
+    "scoreLimit": "Her puan tablosu için en fazla 50 hedef seç."
   },
   "youtubeRss": {
     "addChannel": "YouTube kanalı ekle",

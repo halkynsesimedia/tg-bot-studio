@@ -68,27 +68,32 @@
         "help": "Nutzer können das Menü jederzeit mit /menu wieder öffnen"
       },
       "trackClicks": {
-        "label": "Klicks per Redirect tracken"
+        "label": "Klicks per Redirect tracken",
+        "help": "Klicks auf Menülinks zählen."
       },
       "publicBaseUrl": {
         "label": "Öffentliche Basis-URL",
         "help": "Erforderlich für Klick-Tracking, z. B. https://studio.example.com"
       },
       "title": {
-        "label": "Titel"
+        "label": "Titel",
+        "help": "Kurzer Buttontext, etwa Lernmaterial."
       },
       "type": {
         "label": "Typ",
         "help": "Ordner = Chat-Ordner-Sharelink (t.me/addlist/...)"
       },
       "url": {
-        "label": "URL"
+        "label": "URL",
+        "help": "Vollständige Zieladresse wie https://example.org."
       },
       "description": {
-        "label": "Beschreibung"
+        "label": "Beschreibung",
+        "help": "Ziel in einem Satz beschreiben."
       },
       "orderIndex": {
-        "label": "Reihenfolge"
+        "label": "Reihenfolge",
+        "help": "Kleinere Zahlen erscheinen zuerst."
       }
     },
     "columns": {
@@ -103,51 +108,56 @@
   },
   "scheduler": {
     "name": "Kanal-Post-Scheduler",
-    "description": "Zeitgesteuerte Kanalbeiträge mit Inline-Buttons und Beschriftungs-Wasserzeichen.",
+    "description": "Plane einen Beitrag für eine oder mehrere Gruppen und Kanäle.",
     "docs": {
       "overview": [
-        "Beiträge mit präzisen Sendezeiten, reichen Medien und Inline-Buttons in Kanäle einreihen.",
-        "Eine Marken-Wasserzeichenzeile wird an Beschriftungen angehängt für eine konsistente Kanalidentität.",
-        "Ziele stammen aus Chat-Verbindungen und sind mehrfach wählbar: jeder gewählte Chat erhält seinen eigenen Beitrag.",
-        "Der Zeitzonen-Offset speist die Platzhalter {date} und {time}; das Wasserzeichen ist pro Chat überschreibbar."
+        "Gruppen und Kanäle zusammen wählen. Jedes Ziel erhält einen eigenen Beitrag.",
+        "Das Wasserzeichen gilt für geplanten Text und Bildunterschriften dieses Bots.",
+        "Alle auswählen markiert alle aktiven Gruppen und Kanäle dieses Bots. Alle Gruppen auswählen oder Alle Kanäle auswählen beschränkt die Auswahl auf diesen Typ. Prüfe die Liste vor dem Speichern.",
+        "Der Versatz gilt beim Versand für {date} und {time}. Vor dem Speichern die Gerätezeitzone prüfen."
       ],
       "setup": [
-        "Füge den Bot als Administrator im Zielkanal mit Veröffentlichungsrecht hinzu.",
-        "Wähle im Beitragsformular einen oder mehrere verbundene Chats — pro Chat wird ein eigener Beitrag geplant.",
-        "Plane Beiträge; der Dispatcher prüft alle 30 Sekunden.",
-        "Nutze Broadcast für sofortige Ankündigungen und den Scheduler für geplante Slots — beide kollidieren nie."
+        "Dem Bot Senderechte in Gruppen und als Kanaladmin Veröffentlichungsrechte geben.",
+        "Gruppen in den Chatverbindungen bestätigen. Im Editor einen Kanal freigeben oder mit ID oder @Benutzername verbinden.",
+        "Für alle Ziele gilt dieselbe geplante Uhrzeit. Der Bot prüft alle 30 Sekunden und sendet nacheinander. Die Zustellzeiten können abweichen.",
+        "Neue Beiträge mit Sofort senden einreihen. Nur ausstehende Beiträge lassen sich bearbeiten.",
+        "Unter Zustelldetails änderst du einen Chat. Alle bearbeiten gilt für ausstehende Ziele. Füge Chats hinzu, entferne sie oder ändere Dateien, Schaltflächen und Zeit. Alle abbrechen stoppt auch geplante Folgenachrichten.",
+        "Wiederholt werden nur abgelehnte Sendungen. Nach erfolgreichem Upload wird nur die abgelehnte Folgenachricht wiederholt. Prüfe unklare Zustellungen in Telegram. Gruppiere ältere Beiträge mit je einem ausstehenden Beitrag pro Chat."
       ],
       "troubleshooting": [
-        "Beiträge schlagen mit 400 fehl, wenn dem Bot im Ziel-Chat Adminrechte fehlen.",
+        "Bei Fehlern die Senderechte am Ziel und den Anhang prüfen.",
         "Zeiten werden im UTC-ISO-Format gespeichert und verglichen.",
-        "Wasserzeichen gelten nur für geplante Beschriftungen, nicht für über Broadcast gesendete Beiträge."
+        "War der Bot offline, vor erneutem Planen ausstehende Beiträge prüfen."
       ]
     },
     "fields": {
       "watermarkText": {
         "label": "Wasserzeichentext",
-        "help": "Wird an jede geplante Beschriftung angehängt; unten pro Chat überschreibbar"
+        "help": "Wird in geplanten Beiträgen dieses Bots an Text und Beschriftungen angehängt."
       },
       "timezoneOffsetMinutes": {
         "label": "Zeitzonen-Offset (Minuten, z. B. 180 für UTC+3)",
-        "help": "Lokaler Zeitversatz für {date}- und {time}-Platzhalter und Planung"
+        "help": "Verschiebt {date} und {time} im Text. Die Auswahl verwendet die Gerätezeit."
       },
       "targetChatId": {
-        "label": "Ziel-Chats (einer oder viele)",
-        "help": "Jeder gewählte Chat erhält seinen eigenen geplanten Beitrag; Liste in Chat-Verbindungen verwalten"
+        "label": "Gruppen und Kanäle",
+        "help": "Die Schnellauswahl umfasst nur aktive Verbindungen. Jedes Ziel hat einen eigenen Zustellstatus."
       },
       "messageText": {
-        "label": "Nachrichtentext"
+        "label": "Nachrichtentext",
+        "help": "Beitrag für alle Ziele schreiben. Bei Medien die Beschriftung prüfen."
       },
       "mediaUrl": {
-        "label": "Anhang"
+        "label": "Anhang",
+        "help": "Foto oder Video anhängen. Für reinen Text leer lassen."
       },
       "buttons": {
         "label": "Buttons (JSON-Array)",
         "help": "[{\"text\":\"Öffnen\",\"url\":\"https://...\"}]"
       },
       "scheduledAt": {
-        "label": "Senden um (UTC ISO)"
+        "label": "Versandzeit auf diesem Gerät",
+        "help": "Zukünftige lokale Gerätezeit wählen. Vor dem Speichern Ziele prüfen."
       }
     },
     "columns": {
@@ -187,10 +197,12 @@
         "help": "Forum-fähige Admin-Gruppe; liste in Chat-Verbindungen verwalten"
       },
       "welcomeText": {
-        "label": "Autoantwort-Text"
+        "label": "Autoantwort-Text",
+        "help": "Benötigte Angaben nennen, etwa die Bestellnummer."
       },
       "autoReplyThrottleMinutes": {
-        "label": "Autoantwort-Drossel (Minuten)"
+        "label": "Autoantwort-Drossel (Minuten)",
+        "help": "Wartezeit in Minuten vor der nächsten automatischen Antwort an dieselbe Person."
       }
     },
     "searchTerms": "Support-Desk (Livegram)"
@@ -222,7 +234,8 @@
         "help": "Leer lassen, um jede Verbindung zu beantworten"
       },
       "autoReplyText": {
-        "label": "Autoantwort-Text"
+        "label": "Autoantwort-Text",
+        "help": "Antwort im Firmennamen, etwa die Öffnungszeiten."
       }
     },
     "searchTerms": "Business-Sekretär"
@@ -251,10 +264,12 @@
     },
     "fields": {
       "subscribeOnStart": {
-        "label": "Auto-Subscribe bei /start"
+        "label": "Auto-Subscribe bei /start",
+        "help": "Mit /start die Nachrichtenserie abonnieren."
       },
       "name": {
-        "label": "Kampagnenname"
+        "label": "Kampagnenname",
+        "help": "Serienname für die Liste, etwa Erste Woche."
       },
       "steps": {
         "label": "Schritte (JSON)",
@@ -320,16 +335,20 @@
     "description": "Medienbegrüßungen mit Buttons, Abschiede, Clean-Welcome und Service-Aufräumen.",
     "fields": {
       "welcomeEnabled": {
-        "label": "Willkommensnachrichten aktiv"
+        "label": "Willkommensnachrichten aktiv",
+        "help": "Neue Mitglieder in der Gruppe begrüßen."
       },
       "template": {
-        "label": "Willkommensvorlage"
+        "label": "Willkommensvorlage",
+        "help": "Ersten Schritt nennen, etwa /rules für die Regeln."
       },
       "autoDeleteSeconds": {
-        "label": "Auto-Löschen nach (Sekunden, 0 = aus)"
+        "label": "Auto-Löschen nach (Sekunden, 0 = aus)",
+        "help": "60 löscht die Begrüßung nach einer Minute."
       },
       "cleanWelcome": {
-        "label": "Vorherige Begrüßung ersetzen"
+        "label": "Vorherige Begrüßung ersetzen",
+        "help": "Beim Begrüßen die letzte Begrüßung löschen."
       },
       "mediaUrl": {
         "label": "Willkommens-Medien",
@@ -340,20 +359,24 @@
         "help": "Inline-Buttons unter der Begrüßung (URL, Callback, Web App, Text kopieren)"
       },
       "goodbyeEnabled": {
-        "label": "Abschiedsnachrichten aktiv"
+        "label": "Abschiedsnachrichten aktiv",
+        "help": "Beim Austritt einen Abschied senden."
       },
       "goodbyeText": {
-        "label": "Abschiedsvorlage"
+        "label": "Abschiedsvorlage",
+        "help": "Abschied formulieren, etwa Danke fürs Mitmachen."
       },
       "goodbyeMediaUrl": {
         "label": "Abschieds-Medien",
         "help": "Mit der Abschiedsnachricht gesendete Medien"
       },
       "deleteServiceMessages": {
-        "label": "Beitritts-Service Nachrichten löschen"
+        "label": "Beitritts-Service Nachrichten löschen",
+        "help": "Telegram-Beitrittsmeldungen löschen. Botgrüße sind separat einstellbar."
       },
       "deleteLeaveMessages": {
-        "label": "Verlassens-Service Nachrichten löschen"
+        "label": "Verlassens-Service Nachrichten löschen",
+        "help": "Zum Löschen von Austrittsmeldungen Löschrecht erteilen."
       }
     },
     "docs": {
@@ -390,19 +413,24 @@
         "help": "pm-math fordert im PM heraus und fällt auf einen Button zurück"
       },
       "timeoutSeconds": {
-        "label": "Zeitlimit (Sekunden)"
+        "label": "Zeitlimit (Sekunden)",
+        "help": "Zeit zur Prüfung, etwa 120 für zwei Minuten."
       },
       "kickOnFail": {
-        "label": "Bei Zeitlimit entfernen"
+        "label": "Bei Zeitlimit entfernen",
+        "help": "Nach Ablauf ungeprüfte Mitglieder entfernen. Sperrrecht nötig."
       },
       "successText": {
-        "label": "Erfolgsmeldung"
+        "label": "Erfolgsmeldung",
+        "help": "Kurze Bestätigung nach erfolgreicher Prüfung."
       },
       "buttonText": {
-        "label": "Verifizieren-Button-Beschriftung"
+        "label": "Verifizieren-Button-Beschriftung",
+        "help": "Prüftaste benennen, etwa Ich bin ein Mensch."
       },
       "joinRequestIntegration": {
-        "label": "Beitrittsanfragen per PM-Captcha"
+        "label": "Beitrittsanfragen per PM-Captcha",
+        "help": "Beitrittsanfragen privat prüfen."
       }
     },
     "docs": {
@@ -430,9 +458,9 @@
     "description": "Blockierte Wörter, Link-Sperre, Flood-Kontrolle, Strike-Eskalation.",
     "docs": {
       "overview": [
-        "Löscht Nachrichten mit blockierten Wörtern (Klartext oder /regex/), Links oder Flood.",
-        "Wiederholungstäter eskalieren zu einem studio-weiten Bann und Chat-Kick.",
-        "Gesperrte Benutzer werden hier zur Überprüfung und manuellen Entsperrung gelistet.",
+        "Neue und bearbeitete Nachrichten auf Ausdrücke, Links und Weiterleitungen prüfen. Änderungen zählen nicht zum Flood-Limit.",
+        "Automatische Sperren sind anfangs aus. Aktivieren und einen positiven Grenzwert wählen, um bei Wiederholung in der Gruppe und botweit zu sperren.",
+        "Gruppe wählen und Filter speichern. Gruppenbann und botweite Sperre getrennt aufheben.",
         "Läuft Locks ebenfalls, arbeitet dieses Modul davor — Lock-Treffen erreichen nie die Blocklist."
       ],
       "setup": [
@@ -448,29 +476,36 @@
     },
     "fields": {
       "blockedWords": {
-        "label": "Blockierte Wörter (eins pro Zeile oder /regex/)"
+        "label": "Blockierte Wörter (eins pro Zeile oder /regex/)",
+        "help": "Ein Ausdruck pro Zeile, etwa gratis Werbung oder /sale/i. Normale Nachricht testen."
       },
       "blockLinks": {
-        "label": "Links blockieren"
+        "label": "Links blockieren",
+        "help": "Ein Link außerhalb erlaubter Domains löst die Regel aus."
       },
       "floodMessageLimit": {
-        "label": "Flood-Limit (0 = aus)"
+        "label": "Flood-Limit (0 = aus)",
+        "help": "Bei 5 löst die sechste Nachricht eines Mitglieds im Zeitraum die Regel aus."
       },
       "floodWindowSeconds": {
-        "label": "Flood-Fenster (Sekunden)"
+        "label": "Flood-Fenster (Sekunden)",
+        "help": "10 zählt Nachrichten der letzten zehn Sekunden."
       },
       "autoBanAfterStrikes": {
-        "label": "Auto-Bann nach Strikes (0 = aus)"
+        "label": "Auto-Bann nach Strikes (0 = aus)",
+        "help": "Auch Autosperre aktivieren. Ein Bot-Neustart setzt den Zähler zurück."
       },
       "blocklistMode": {
         "label": "Blocklist-Modus",
         "help": "Strafe bei Blocklist-Treffern; pro Eintrag überschreibt {action} dies"
       },
       "blocklistDelete": {
-        "label": "Passende Nachrichten löschen"
+        "label": "Passende Nachrichten löschen",
+        "help": "Löschen und Strafe sind getrennt. Strafen bleiben auch ohne Löschen möglich."
       },
       "floodMode": {
-        "label": "Flood-Strafe"
+        "label": "Flood-Strafe",
+        "help": "Aktion bei Überschreitung wählen. Stummschalten benötigt Sperrrechte."
       },
       "blocklistDurationSeconds": {
         "label": "Blocklist tban/tmute Dauer (Sekunden)",
@@ -479,6 +514,26 @@
       "floodDurationSeconds": {
         "label": "Flood-Strafe Dauer (Sekunden)",
         "help": "Dauer für tmute/tban-Flood-Strafen (0 = Standard)"
+      },
+      "enabled": {
+        "label": "Nachrichten in dieser Gruppe filtern",
+        "help": "Filter in dieser Gruppe anwenden. Botrechte prüfen."
+      },
+      "autoBanEnabled": {
+        "label": "Bei wiederholten Verstößen in der Gruppe sperren und für diesen Bot blockieren",
+        "help": "Ab dem Grenzwert in der Gruppe und botweit sperren. Wert über null wählen."
+      },
+      "allowedDomains": {
+        "label": "Erlaubte Domains (eine pro Zeile)",
+        "help": "Beispiel example.org inklusive Subdomains. Ohne Protokoll und Pfad. Andere Links lösen die Regel aus."
+      },
+      "deleteForwardedFiles": {
+        "label": "Aus anderen Gruppen weitergeleitete Dateien und Medien löschen",
+        "help": "Dateien aus anderen Gruppen erkennen. Direkte PDF-Uploads bleiben erlaubt."
+      },
+      "deleteUnknownForwardedFiles": {
+        "label": "Weitergeleitete Dateien und Medien auch bei unbekanntem Quellchat löschen",
+        "help": "Telegram zeigt manchmal nur den Autor. Das kann auch Dateien aus privaten Chats betreffen."
       }
     },
     "searchTerms": "Moderation & Anti-Spam"
@@ -497,7 +552,8 @@
         "Füge den Bot als Administrator in jedem Pflichtkanal hinzu.",
         "Erstelle die Verlosung mit Kanal-IDs und einer Endzeit.",
         "Kündige /giveaway in deiner Community an, um Teilnehmer zu sammeln.",
-        "Kündige Verlosungen direkt nach dem Anlegen per Broadcast an — das maximiert die Teilnahme."
+        "Kündige Verlosungen direkt nach dem Anlegen per Broadcast an — das maximiert die Teilnahme.",
+        "Alle Kanäle auswählen ersetzt die Pflichtliste durch aktive Kanäle. Entferne Ausnahmen vor dem Speichern. Mitglieder müssen allen aufgeführten Kanälen beitreten."
       ],
       "troubleshooting": [
         "Die Prüfung schlägt fehl, wenn der Bot die Kanal-Mitgliederliste nicht sehen kann.",
@@ -507,23 +563,28 @@
     },
     "fields": {
       "announceWinners": {
-        "label": "Gewinner benachrichtigen"
+        "label": "Gewinner benachrichtigen",
+        "help": "Ergebnis am Ende posten. Senderecht prüfen."
       },
       "title": {
-        "label": "Titel"
+        "label": "Titel",
+        "help": "Kurzer Name mit Hinweis auf den Preis."
       },
       "prizeDetails": {
-        "label": "Preisdetails"
+        "label": "Preisdetails",
+        "help": "Preis, Menge und Übergabebedingungen angeben."
       },
       "requiredChannels": {
         "label": "Pflichtkanäle",
         "help": "Mitgliedsschranken werden beim Beitritt geprüft; liste in Chat-Verbindungen verwalten"
       },
       "winnersCount": {
-        "label": "Anzahl Gewinner"
+        "label": "Anzahl Gewinner",
+        "help": "Anzahl verschiedener Gewinner als ganze Zahl."
       },
       "endsAt": {
-        "label": "Endet um (UTC ISO, leer = manuell)"
+        "label": "Endet um (UTC ISO, leer = manuell)",
+        "help": "Künftigen Teilnahmeschluss wählen."
       }
     },
     "columns": {
@@ -557,10 +618,12 @@
     },
     "fields": {
       "pointsPerReferral": {
-        "label": "Punkte pro Empfehlung"
+        "label": "Punkte pro Empfehlung",
+        "help": "Punkte pro gültiger Einladung für den Einladenden."
       },
       "leaderboardSize": {
-        "label": "Bestenlistengröße"
+        "label": "Bestenlistengröße",
+        "help": "10 zeigt die besten zehn Ergebnisse."
       }
     },
     "searchTerms": "Empfehlungsbestenliste"
@@ -610,7 +673,8 @@
     },
     "fields": {
       "pointsPerReaction": {
-        "label": "Punkte pro Reaktion"
+        "label": "Punkte pro Reaktion",
+        "help": "Punkte für eine gültige Reaktion festlegen."
       }
     },
     "searchTerms": "Reaktionsanalysen"
@@ -631,7 +695,8 @@
         "Aktiviere das Modul und tune die Score-Gewichte in der Konfigurationskarte.",
         "Wähle ein oder mehrere Ziel-Chats, gestalte das Nachrichtenformat mit Platzhaltern und prüfe die Live-Vorschau.",
         "Drücke „Jetzt senden“ für eine einmalige Veröffentlichung oder „Als Zeitplan speichern“ zur Automatisierung.",
-        "Der Chat-Picker des Editors nutzt Chat-Verbindungen — genau wie Broadcast und Scheduler."
+        "Der Chat-Picker des Editors nutzt Chat-Verbindungen — genau wie Broadcast und Scheduler.",
+        "Wähle bis zu 50 Chats. Bearbeite Ziele und Format im Zeitplan. Löschen stoppt künftige Läufe. Erneute Versuche berechnen Punkte nur für abgelehnte Chats des letzten Laufs neu. Änderungen und neue Läufe ersetzen die Liste."
       ],
       "troubleshooting": [
         "Keine Mitglieder in der Bestenliste bedeutet meist, dass der Datenschutzmodus dem Bot Gruppen Nachrichten verbirgt.",
@@ -671,7 +736,8 @@
         "Wähle einen Anbieter: openai, openrouter, gemini oder custom (eigene OpenAI-kompatible Basis-URL).",
         "Füge den API-Schlüssel ein, setze die Modell-ID im Anbieterformat (OpenRouter nutzt anbieter/modell wie openai/gpt-4o-mini) und tune den Systemprompt.",
         "Nutze den eingebauten Testbutton vor der Aktivierung.",
-        "Eskalationen des Frustrations-Klassifikators legen automatisch Support-Desk-Tickets an, selbst wenn Support aus ist."
+        "Eskalationen des Frustrations-Klassifikators legen automatisch Support-Desk-Tickets an, selbst wenn Support aus ist.",
+        "Alle Gruppen auswählen erfasst aktive Gruppen und Supergruppen. Entferne Ausnahmen vor dem Speichern. Prüfe die Antwortoptionen separat."
       ],
       "troubleshooting": [
         "Der Assistent tritt hinter den Support-Desk und Autoresponder-Schlüsselwörter zurück.",
@@ -690,7 +756,8 @@
         "help": "Wird für openai/openrouter ignoriert. Custom-Beispiel: http://localhost:11434/v1 (Ollama), https://api.deepseek.com/v1"
       },
       "apiKey": {
-        "label": "API-Schlüssel"
+        "label": "API-Schlüssel",
+        "help": "Geheimen Schlüssel nur hier eingeben. Aus Prompts und Nachrichten heraushalten."
       },
       "model": {
         "label": "Modell",
@@ -701,13 +768,16 @@
         "help": "Modell für Sprachnotizen am OpenAI-kompatiblen /audio/transcriptions-Endpunkt; leer = whisper-1"
       },
       "systemPrompt": {
-        "label": "Systemprompt"
+        "label": "Systemprompt",
+        "help": "Rolle, Sprache und Grenzen angeben, etwa in zwei Sätzen antworten."
       },
       "maxTokens": {
-        "label": "Max. Token"
+        "label": "Max. Token",
+        "help": "Ausgabe je Antwort begrenzen. Kleine Werte können Antworten abschneiden."
       },
       "historyLimit": {
-        "label": "Historienrunden"
+        "label": "Historienrunden",
+        "help": "Anzahl früherer Gesprächsrunden. Mehr Kontext kann mehr kosten."
       },
       "smartHandoff": {
         "label": "Smarte Übergabe an Menschen (KI-Klassifikator)",
@@ -730,39 +800,48 @@
         "help": "Set the base URL for the conversation model. Supply its model and key together."
       },
       "chatApiKey": {
-        "label": "Conversation provider API key"
+        "label": "Conversation provider API key",
+        "help": "Bei separatem Chatdienst dessen Schlüssel eingeben."
       },
       "chatModel": {
-        "label": "Conversation model"
+        "label": "Conversation model",
+        "help": "Exakte Modell-ID des Chatdiensts verwenden."
       },
       "rawMode": {
         "label": "Send only the original message to the model",
         "help": "Send the user message alone. Images, files and games use their configured handlers."
       },
       "freshFacts": {
-        "label": "Verify current facts using provider search"
+        "label": "Verify current facts using provider search",
+        "help": "Suche nach aktuellen Fakten erlauben. Zusätzliche Anfragen möglich."
       },
       "spontaneousReplies": {
-        "label": "Allow unsolicited group replies"
+        "label": "Allow unsolicited group replies",
+        "help": "In gewählten Gruppen auch ohne Erwähnung antworten."
       },
       "spontaneousPhotos": {
-        "label": "Allow unsolicited replies to photos"
+        "label": "Allow unsolicited replies to photos",
+        "help": "Gruppenfotos können zur Auswertung an das Bildmodell gehen."
       },
       "spontaneousPerHour": {
         "label": "Unsolicited replies per hour",
         "help": "Choose 1 to 20. Replies are spaced evenly within the hour."
       },
       "codeMaxTokens": {
-        "label": "Output tokens for code and files"
+        "label": "Output tokens for code and files",
+        "help": "Bei abgeschnittenem Code im Modellrahmen erhöhen."
       },
       "gameModel": {
-        "label": "Game model"
+        "label": "Game model",
+        "help": "Modell-ID für HTML-Spiele eingeben."
       },
       "gameMaxTokens": {
-        "label": "Output tokens for games"
+        "label": "Output tokens for games",
+        "help": "Ausgabelimit je Spiel. Zu kleine Werte können Dateien abschneiden."
       },
       "codeModel": {
-        "label": "Code and file model"
+        "label": "Code and file model",
+        "help": "Vollständige Modell-ID für Codeaufträge eingeben."
       },
       "drawModel": {
         "label": "Drawing model for SVG and icons",
@@ -773,28 +852,36 @@
         "help": "Applies when a drawing model is configured."
       },
       "visionModel": {
-        "label": "Image understanding model"
+        "label": "Image understanding model",
+        "help": "Für Fotos ein Modell mit Bildeingabe wählen."
       },
       "commentChannelPosts": {
-        "label": "Comment on linked channel posts"
+        "label": "Comment on linked channel posts",
+        "help": "Auf automatische Kanalbeiträge in der Diskussionsgruppe antworten."
       },
       "groupOwnerId": {
-        "label": "Telegram user ID of the group owner"
+        "label": "Telegram user ID of the group owner",
+        "help": "Numerische Nutzer-ID eingeben. Mit aktivierten Adminwerkzeugen auf eine Nachricht des Inhabers mit /id antworten. Allein zeigt /id die Chat-ID."
       },
       "groupMentions": {
-        "label": "Respond in selected groups"
+        "label": "Respond in selected groups",
+        "help": "Gruppenantworten aktivieren und mindestens eine Gruppe wählen."
       },
       "targetChats": {
-        "label": "AI group targets"
+        "label": "AI group targets",
+        "help": "Gruppen wählen. Eine leere Liste schließt echte Gruppen aus."
       },
       "generatedFiles": {
-        "label": "Generate and edit text files in groups"
+        "label": "Generate and edit text files in groups",
+        "help": "Mitgliedern erzeugte Textdateien auf Anfrage senden."
       },
       "generatedGames": {
-        "label": "Generate HTML games in groups"
+        "label": "Generate HTML games in groups",
+        "help": "HTML-Spiele zulassen. Konfigurierten Spielserver prüfen."
       },
       "officialDollarRate": {
-        "label": "Use the official USD/RUB exchange rate"
+        "label": "Use the official USD/RUB exchange rate",
+        "help": "Offizielle Kursdaten für USD/RUB nutzen."
       },
       "memberMemory": {
         "label": "Remember information about members",
@@ -845,29 +932,36 @@
     },
     "fields": {
       "startMessage": {
-        "label": "Standard-/start-Nachricht"
+        "label": "Standard-/start-Nachricht",
+        "help": "Erste Hinweise für /start eingeben."
       },
       "command": {
         "label": "Auslöser (durch Komma getrennt)",
         "help": "Eine Regel kann auf mehrere Befehle/Schlüsselwörter antworten, z. B. /price, /pricing, preis"
       },
       "responseText": {
-        "label": "Antworttext"
+        "label": "Antworttext",
+        "help": "Antwort bei Treffer eingeben. Nach dem Speichern testen."
       },
       "mediaUrl": {
-        "label": "Anhang"
+        "label": "Anhang",
+        "help": "Anhang wählen oder für Text leer lassen."
       },
       "buttons": {
-        "label": "Buttons (JSON-Array)"
+        "label": "Buttons (JSON-Array)",
+        "help": "Name und Aktion je Taste, etwa Formular öffnen."
       },
       "scope": {
-        "label": "Bereich"
+        "label": "Bereich",
+        "help": "Regel für private Chats oder Gruppen festlegen."
       },
       "chatId": {
-        "label": "Ziel-Chat (optional)"
+        "label": "Ziel-Chat (optional)",
+        "help": "Einen Chat zur Eingrenzung wählen. Leer gilt der ganze Bereich."
       },
       "matchMode": {
-        "label": "Übereinstimmungsmodus"
+        "label": "Übereinstimmungsmodus",
+        "help": "Exakt prüft den ganzen Text. Enthält sucht einen Teil."
       },
       "replyToMessage": {
         "label": "Auf Benutzernachricht antworten",
@@ -902,7 +996,8 @@
       "setup": [
         "Sende bezahlte Medien aus dem Monetarisierungs-Tab an eine beliebige Chat-ID.",
         "Preise pro Sendung in Stars; Empfänger sehen einen nativen Paywall.",
-        "Empfänger zahlen in Telegram Stars; außer einer modernen Bot API ist keine Zusatzkonfiguration nötig."
+        "Empfänger zahlen in Telegram Stars; außer einer modernen Bot API ist keine Zusatzkonfiguration nötig.",
+        "Wähle aktive Gruppen und Kanäle gemeinsam oder nach Typ. Prüfe Preis und Ziele. Fortsetzen im gleichen Tab überspringt erfolgreiche Zustellungen. Beenden leert das Formular, gesendete Medien bleiben in Telegram."
       ],
       "troubleshooting": [
         "Benötigt eine Bot-API-Version mit sendPaidMedia.",
@@ -912,10 +1007,12 @@
     },
     "fields": {
       "starCount": {
-        "label": "Standardpreis (Stars)"
+        "label": "Standardpreis (Stars)",
+        "help": "Stars zum Freischalten des Mediums."
       },
       "protectCaption": {
-        "label": "Beschriftungsinhalt schützen"
+        "label": "Beschriftungsinhalt schützen",
+        "help": "Speichern und Weiterleiten per Telegram einschränken."
       }
     },
     "searchTerms": "Bezahlmedien-Paywall"
@@ -946,7 +1043,8 @@
         "help": "Privater Kanal, den der Bot verwaltet; liste in Chat-Verbindungen verwalten"
       },
       "starPrice": {
-        "label": "Preis (Stars)"
+        "label": "Preis (Stars)",
+        "help": "Stars je Abonnementzeitraum."
       }
     },
     "searchTerms": "VIP-Abonnements"
@@ -1014,7 +1112,8 @@
         "help": "Strafe beim Erreichen des Verwarnungslimits"
       },
       "warnTimeSeconds": {
-        "label": "Verwarnungsablauf (Sekunden, 0 = aus)"
+        "label": "Verwarnungsablauf (Sekunden, 0 = aus)",
+        "help": "Gültigkeit der Verwarnungen in Sekunden. 0 ohne Ablauf."
       },
       "silentActions": {
         "label": "Stille Aktionen",
@@ -1038,6 +1137,7 @@
         "Hier erteilte Verwarnungen teilen das Ledger mit dem Blocklist-Warn-Modus des Moderationsmoduls; Limits gelten einmal für beide."
       ],
       "setup": [
+        "Antworte oder ergänze die Nutzer-ID. /mute und /unmute gelten in Supergruppen. /ban sperrt und /unban hebt die Sperre auf.",
         "Aktiviere das Modul und nutze /ban, /mute, /warn, /purge und Freunde in der Gruppe.",
         "Der Bot muss Gruppenadministrator mit Restrict- und Löschrechten sein.",
         "Standardwerte hier einstellen; Gruppen können sie mit /setwarnlimit und /setwarnmode überschreiben.",
@@ -1060,7 +1160,8 @@
         "help": "/report und @admin benachrichtigen Gruppenadmins"
       },
       "antichannelPins": {
-        "label": "Verknüpfte Kanalbeiträge entpinnen"
+        "label": "Verknüpfte Kanalbeiträge entpinnen",
+        "help": "Automatisch weitergeleitete Kanalbeiträge lösen."
       },
       "cleanLinked": {
         "label": "Verknüpfte Kanalbeiträge löschen",
@@ -1076,6 +1177,7 @@
         "Die Befehlsdeaktivierung gilt für die nutzerseitigen Befehle dieses Moduls (/adminlist, /id, /info, /report)."
       ],
       "setup": [
+        "Antworte mit /id für die Nutzer-ID. /id allein zeigt die Gruppen-ID.",
         "Aktiviere das Modul; jeder Befehl prüft native Telegram-Adminrechte.",
         "Pin-Befehle brauchen das Pin-Recht; Befehlsdeaktivierung braucht change-info.",
         "Meldungen überspringen Admins und Bot-Absender; nur menschliche Mitglieder können auslösen."
@@ -1093,15 +1195,16 @@
     "description": "Feinkörnige Inhaltssperren: Sticker, GIFs, Umfragen, Weiterleitungen, Links, Schriften und mehr.",
     "fields": {
       "lockedTypes": {
-        "label": "Gesperrte Typen (eins pro Zeile)",
-        "help": "Führe /locktypes in der Gruppe für die Gesamtliste aus"
+        "label": "Zu sperrende Inhalte",
+        "help": "Typen wählen oder Vorlagen hinzufügen. Ein Treffer löst die Löschung aus. Ohne Auswahl sind die Sperren aus. Für die Gruppe speichern."
       },
       "lockWarns": {
-        "label": "Verwarnen statt nur löschen"
+        "label": "Löschen und Mitglied verwarnen",
+        "help": "Aus bedeutet nur löschen. Aktivierte Warnungen zählen zum Warnlimit. Eigene /lock-Strafen haben Vorrang."
       },
       "allowlist": {
-        "label": "Allowlist-Einträge (eins pro Zeile)",
-        "help": "Domains, stickerpack:<name>, forward:<id>, command:/befehl"
+        "label": "Ausnahmen (optional)",
+        "help": "Ohne Ausnahmen leer lassen. Eine Regel pro Zeile, etwa command:/id, stickerpack:Paketname oder forward:123456789. Treffer umgehen alle Sperren dieses Abschnitts für die Nachricht."
       },
       "lockRules": {
         "label": "Eigene Sperrregeln (JSON)",
@@ -1110,37 +1213,99 @@
     },
     "docs": {
       "overview": [
-        "45+ Sperrtypen: Medienarten, Sticker, Umfragen, Weiterleitungen, Links, Buttons.",
-        "Schrift-Sperren (rtl, cjk, kyrillisch, zalgo) und anonymer-Kanal-Schutz.",
-        "Allowlist-Einträge befreien bestimmte Domains, Pakete, Weiterleitungen und Befehle.",
-        "Individuelle Strafen pro Sperre via /lock <typen> ### grund {aktion}.",
-        "Lock-Verstöße können Verwarnungen schreiben, die Limit und Modus der Gruppen-Moderationsbefehle teilen."
+        "Sperren prüfen neue Gruppennachrichten. Admins und freigegebene Mitglieder sind ausgenommen.",
+        "Für reine Umfragesperren nur Umfragen wählen. Alle erkannten Typen löscht auch normalen Text.",
+        "Ausnahmen gelten nur hier. Andere Filter bleiben aktiv.",
+        "/locks zeigt aktive Sperren. /lock gif sperrt GIFs, /unlock gif gibt sie frei.",
+        "Die erste passende Sperre bestimmt die Sonderstrafe. Entfernen und Speichern löscht auch die Strafe."
       ],
       "setup": [
-        "Aktiviere das Modul und sperre Inhaltstypen mit /lock gif poll url.",
-        "Admins und freigegebene Nutzer sind immer ausgenommen.",
-        "Lock-Auswertung läuft vor Blocklists — aktiviere Locks zusammen mit Moderation für vorhersehbare Stapelung."
+        "Löschrecht erteilen, Modul aktivieren und Gruppe wählen.",
+        "Typen wählen. Die Linkvorlage ergänzt Weblinks, t.me und Link-Schaltflächen.",
+        "Ausnahmen speichern. Als Mitglied eine erlaubte und eine gesperrte Nachricht testen."
       ],
       "troubleshooting": [
-        "Sperren laufen vor Blocklists.",
-        "Bot-Absender und Service Nachrichten werden nie gesperrt.",
+        "Bleibt eine Nachricht stehen, Gruppe, Löschrecht und Ausnahmen prüfen.",
+        "Domains im Spamfilter einschränken. Hier befreit schon ein URL-Teiltreffer die ganze Nachricht.",
         "Mediengruppen zählen pro Element; die Album-Sperre erfasst Mediengruppen, selbst wenn Einzeltypen durchgehen."
       ]
     },
-    "searchTerms": "Chat-Sperren"
+    "searchTerms": "Chat-Sperren",
+    "types": {
+      "all": "Alle erkannten Typen",
+      "album": "Alben",
+      "anonchannel": "Im Kanalnamen",
+      "audio": "Audiodateien",
+      "bot": "Botnachrichten",
+      "botlink": "t.me-Namenslinks",
+      "button": "Link-Schaltflächen",
+      "cashtag": "Börsenkürzel ($ABC)",
+      "checklist": "Checklisten",
+      "cjk": "Chinesische, japanische und koreanische Schrift",
+      "command": "Bot-Befehle",
+      "comment": "Automatische Kanalweiterleitungen",
+      "contact": "Kontakte",
+      "cyrillic": "Kyrillische Schrift",
+      "document": "Dokumente und Dateien (inkl. PDF)",
+      "email": "E-Mail-Adressen",
+      "emoji": "Nachrichten mit Emoji",
+      "emojicustom": "Eigene Emoji",
+      "emojigame": "Würfel und Spiel-Emoji",
+      "emojionly": "Nur Emoji",
+      "externalreply": "Externe Antworten",
+      "forward": "Alle Weiterleitungen",
+      "forwardbot": "Von Bots weitergeleitet",
+      "forwardchannel": "Aus Kanälen weitergeleitet",
+      "forwardstory": "Weitergeleitete Storys",
+      "forwarduser": "Von Nutzern weitergeleitet",
+      "game": "Spiele",
+      "gif": "GIFs und Animationen",
+      "guestbot": "Beiträge über Bots",
+      "inline": "Inline-Bot-Ergebnisse",
+      "invitelink": "Telegram-Links (t.me)",
+      "location": "Standorte und Orte",
+      "phone": "Telefonnummern",
+      "photo": "Fotos",
+      "poll": "Umfragen",
+      "rtl": "Schrift von rechts nach links (RTL)",
+      "spoiler": "Textspoiler",
+      "sticker": "Alle Sticker",
+      "stickeranimated": "Animierte Sticker",
+      "stickerpremium": "Premium-Sticker",
+      "text": "Textnachrichten",
+      "url": "Weblinks",
+      "video": "Videos",
+      "videonote": "Videonachrichten",
+      "voice": "Sprachnachrichten",
+      "zalgo": "Überlagerte Zeichen (Zalgo)"
+    },
+    "picker": {
+      "links": "Links hinzufügen",
+      "forwards": "Alle Weiterleitungen hinzufügen",
+      "fun": "Sticker, GIFs und Spiele hinzufügen",
+      "selected": "{{n}} ausgewählt",
+      "clear": "Auswahl löschen",
+      "search": "Typ oder Kürzel suchen",
+      "empty": "Keine Treffer. Versuche PDF oder gif.",
+      "files": "Dokumente umfassen direkt hochgeladene PDFs. Alle Weiterleitungen erfasst auch Text. Nur Dateien aus anderen Gruppen sperrst du im Spamfilter.",
+      "all": "Dies sperrt alle erkannten Inhalte einschließlich normaler Texte, Fotos und PDFs. Für einzelne Typen diese Auswahl entfernen."
+    }
   },
   "antiraid": {
     "name": "AntiRaid",
     "description": "Bannt Beitretende bei Raid-Angriffen zeitweise — manuell oder automatisch.",
     "fields": {
       "raidTimeSeconds": {
-        "label": "Raid-Modus-Dauer (Sekunden)"
+        "label": "Raid-Modus-Dauer (Sekunden)",
+        "help": "Schutzdauer für Neuzugänge. 600 bedeutet zehn Minuten."
       },
       "raidActionTimeSeconds": {
-        "label": "Ban pro Beitretendem (Sekunden)"
+        "label": "Ban pro Beitretendem (Sekunden)",
+        "help": "Sperrdauer je Beitritt während des Schutzes."
       },
       "autoRaidJoinThreshold": {
-        "label": "Auto-Aktivierung ab Beitritten/Minute (0 = aus)"
+        "label": "Auto-Aktivierung ab Beitritten/Minute (0 = aus)",
+        "help": "Beitritte pro Minute bis zur Aktivierung. Über dem Normalwert wählen."
       }
     },
     "docs": {
@@ -1168,13 +1333,16 @@
     "description": "Gruppenspezifische Regeln mit /rules-Auslieferung und {rules}-Platzhalter-Button.",
     "fields": {
       "rulesText": {
-        "label": "Regeltext"
+        "label": "Regeltext",
+        "help": "Regeln für /rules auflisten."
       },
       "privateRules": {
-        "label": "Regeln per PM-Button ausliefern"
+        "label": "Regeln per PM-Button ausliefern",
+        "help": "Taste zum privaten Lesen der Regeln anzeigen."
       },
       "rulesButton": {
-        "label": "Button-Beschriftung"
+        "label": "Button-Beschriftung",
+        "help": "Taste benennen, etwa Regeln lesen."
       }
     },
     "docs": {
@@ -1235,14 +1403,16 @@
     "description": "Löscht genutzte Befehle, Service Nachrichten und Bot-Aktionsnachrichten automatisch.",
     "fields": {
       "cleanCommand": {
-        "label": "Genutzte Befehle reinigen"
+        "label": "Genutzte Befehle reinigen",
+        "help": "Bearbeitete Befehle entfernen. Löschrecht nötig."
       },
       "cleanServiceTypes": {
         "label": "Service-Typen (eins pro Zeile)",
         "help": "join, leave, pin, title, photo, videochat, other"
       },
       "cleanBotMessages": {
-        "label": "Bot-Nachrichten nach 5 Minuten löschen"
+        "label": "Bot-Nachrichten nach 5 Minuten löschen",
+        "help": "Temporäre Botantworten löschen. Für dauerhafte Infos deaktivieren."
       }
     },
     "docs": {
@@ -1299,13 +1469,16 @@
     "description": "Gemeinsame Banlisten, die in allen beigetretenen Chats jedes Studio-Bots gelten.",
     "fields": {
       "quietFed": {
-        "label": "Fed-Ban-Ankündigungen unterdrücken"
+        "label": "Fed-Ban-Ankündigungen unterdrücken",
+        "help": "Gruppenmeldung ausblenden. Gemeinsame Sperren bleiben aktiv."
       },
       "fedNotif": {
-        "label": "Fed-Eigentümer bei Aktionen benachrichtigen"
+        "label": "Fed-Eigentümer bei Aktionen benachrichtigen",
+        "help": "Inhaber über Änderungen informieren. Vorher privaten Botchat starten."
       },
       "fedReasonRequired": {
-        "label": "Grund bei /fban verlangen"
+        "label": "Grund bei /fban verlangen",
+        "help": "Grund für gemeinsame Sperrbefehle verlangen."
       }
     },
     "docs": {
@@ -1334,7 +1507,8 @@
     "description": "Gruppenspezifische Bot-Antwortsprache (/setlang) für Moderations- und Systemnachrichten.",
     "fields": {
       "language": {
-        "label": "Standardsprache"
+        "label": "Standardsprache",
+        "help": "Antwortsprache des Bots wählen. Die Oberfläche hat eine eigene Einstellung."
       }
     },
     "docs": {
@@ -1533,33 +1707,33 @@
     "description": "Zeigt die vom Gruppenassistenten gespeicherten Informationen.",
     "docs": {
       "overview": [
-        "Просмотр, правка и удаление памяти AI-ассистента об участниках группы."
+        "Gespeicherte Anrede und Fakten prüfen, ändern oder löschen."
       ],
       "setup": [
-        "Включите «Помнить участников» в настройках AI-ассистента для автоматического сбора фактов."
+        "Mitgliedergedächtnis im KI-Assistenten aktivieren. Chat und Nutzer suchen, je Zeile eine Angabe eintragen und speichern."
       ],
       "troubleshooting": [
-        "В группе участник может посмотреть свой профиль командой /me и стереть его командой /forget."
+        "/me in der gewählten Gruppe senden. Bot privat starten, um die Antwort zu erhalten. /forget löscht dort das Profil sowie den KI-Chatverlauf und den Spielspeicher bei diesem Bot."
       ]
     },
     "fields": {
       "address_as": {
-        "label": "Обращение",
-        "help": "До 40 символов."
+        "label": "Anrede",
+        "help": "Bis zu 40 Zeichen."
       },
       "facts_lines": {
-        "label": "Факты",
-        "help": "По одному факту на строку, до 12 фактов по 120 символов."
+        "label": "Fakten",
+        "help": "Eine Angabe pro Zeile. Bis zu 12 Angaben mit jeweils 120 Zeichen."
       }
     },
     "columns": {
-      "chat_id": "ID чата",
-      "user_id": "ID участника",
-      "display_name": "Имя",
-      "username": "Username",
-      "address_as": "Обращение",
-      "facts": "Факты",
-      "updated_at": "Обновлён"
+      "chat_id": "Chat-ID",
+      "user_id": "Mitglieds-ID",
+      "display_name": "Anzeigename",
+      "username": "Benutzername",
+      "address_as": "Anrede",
+      "facts": "Fakten",
+      "updated_at": "Aktualisiert"
     },
     "searchTerms": "KI-Mitgliederprofile"
   },
@@ -1573,28 +1747,34 @@
       "setup": [
         "Connect a group, enable the module, and create achievements from the chat workspace."
       ],
-      "troubleshooting": []
+      "troubleshooting": [
+        "Gruppe, Zielwert und Senderecht prüfen."
+      ]
     },
     "fields": {
       "notifyUnlock": {
-        "label": "Announce new achievements"
+        "label": "Announce new achievements",
+        "help": "Erreichte Ziele in der Gruppe melden."
       },
       "noticeDeleteSeconds": {
         "label": "Delete notices after this many seconds (0 to keep)",
         "help": "Defaults to 60 seconds. Maximum 86,400 seconds."
       },
       "unlockHtml": {
-        "label": "Format the announcement as Telegram HTML"
+        "label": "Format the announcement as Telegram HTML",
+        "help": "Telegram-HTML verwenden. Alle Tags schließen."
       },
       "unlockText": {
         "label": "Achievement card caption",
         "help": "Available placeholders are {name}, {title}, {description}, {opened}, and {total}."
       },
       "unlockButton": {
-        "label": "Collection button label"
+        "label": "Collection button label",
+        "help": "Beschriftung der Sammlungstaste, etwa Meine Erfolge."
       },
       "launchUrl": {
-        "label": "Telegram Mini App link"
+        "label": "Telegram Mini App link",
+        "help": "Mini-App-Link einfügen und in Telegram testen."
       }
     },
     "searchTerms": "Erfolge"
@@ -1615,7 +1795,8 @@
     },
     "fields": {
       "reactionEmoji": {
-        "label": "Gratitude reaction"
+        "label": "Gratitude reaction",
+        "help": "Punktbringende Reaktion auf fremde Nachrichten wählen."
       },
       "minusText": {
         "label": "Penalty message for /minus",
@@ -1626,29 +1807,36 @@
         "help": "Available placeholders are {name} and {reason}."
       },
       "notifyReactionAward": {
-        "label": "Announce points earned by reaction"
+        "label": "Announce points earned by reaction",
+        "help": "Reaktionspunkte in der Gruppe melden."
       },
       "noticeDeleteSeconds": {
         "label": "Delete notices after this many seconds (0 to keep)",
         "help": "Defaults to 60 seconds. Maximum 86,400 seconds."
       },
       "awardText": {
-        "label": "Point award message"
+        "label": "Point award message",
+        "help": "{name} für Empfänger und {giver} für Geber."
       },
       "balanceText": {
-        "label": "Reply to /rating"
+        "label": "Reply to /rating",
+        "help": "Beispiel — {name} hat {score} Punkte."
       },
       "topTitle": {
-        "label": "Leaderboard heading"
+        "label": "Leaderboard heading",
+        "help": "Überschrift für /toprating, etwa Hilfreichste Mitglieder."
       },
       "topRow": {
-        "label": "Leaderboard row"
+        "label": "Leaderboard row",
+        "help": "Zeile pro Mitglied, etwa {medal} {name} — {score}."
       },
       "rankMedals": {
-        "label": "Rank medals separated by spaces"
+        "label": "Rank medals separated by spaces",
+        "help": "Nach Rang mit Leerzeichen trennen, etwa 🥇 🥈 🥉."
       },
       "emptyText": {
-        "label": "Empty leaderboard message"
+        "label": "Empty leaderboard message",
+        "help": "Hinweis zum ersten Punkt, etwa einem Mitglied danken."
       },
       "thanksWords": {
         "label": "Gratitude words and phrases",
@@ -1656,6 +1844,40 @@
       }
     },
     "searchTerms": "Soziale Bewertung"
+  },
+  "night-mode": {
+    "name": "Nachtmodus",
+    "description": "Lege tägliche Ruhezeiten pro Gruppe fest. Admins können weiter schreiben.",
+    "fields": {
+      "enabled": {
+        "label": "Nachtmodus für diese Gruppe aktivieren",
+        "help": "Täglich Schreibrechte dieser Gruppe pausieren und wiederherstellen."
+      },
+      "startTime": {
+        "label": "Chat schließen",
+        "help": "Beginn der Ruhezeit. 00:00 für Mitternacht."
+      },
+      "endTime": {
+        "label": "Chat öffnen",
+        "help": "Zeit der Freigabe. 23:00–07:00 endet am nächsten Morgen."
+      },
+      "timeZone": {
+        "label": "Zeitzone",
+        "help": "Beide Zeiten folgen dieser Zone. Für die Türkei Europe/Istanbul wählen."
+      }
+    },
+    "docs": {
+      "overview": [
+        "Lege tägliche Ruhezeiten pro Gruppe fest. Admins können weiter schreiben."
+      ],
+      "setup": [
+        "Lege tägliche Zeiten fest. Der Zeitraum kann über Mitternacht gehen.",
+        "Der Bot muss Mitglieder einschränken dürfen. Die Zeiten gelten täglich. Danach werden die bisherigen Senderechte wiederhergestellt."
+      ],
+      "troubleshooting": [
+        "Der Bot muss als Admin online bleiben. Nach einem Neustart prüft er den Zeitplan erneut."
+      ]
+    }
   },
   "youtube-rss": {
     "name": "YouTube-RSS-Überwachung",

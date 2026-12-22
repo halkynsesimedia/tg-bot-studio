@@ -29,7 +29,16 @@ const config = {
 const modules = MODULE_REGISTRY.map((m) => ({
   ...m,
   isEnabled: true,
-  config: { ...m.defaultConfig, ...config },
+  config: {
+    ...m.defaultConfig,
+    ...config,
+    ...(m.key === 'locks'
+      ? { lockedTypes: ['poll', 'gif', 'sticker'], allowlist: ['stickerpack:WorkshopPack'] }
+      : {}),
+    ...(m.key === 'moderation'
+      ? { blockLinks: true, allowedDomains: ['atlas.example'], deleteForwardedFiles: true }
+      : {}),
+  },
 }));
 const bots = ['Atlas Workshop', 'Harbor Dispatch', 'Juniper Club'].map((name, i) => ({
   id: ['atlas', 'harbor', 'juniper'][i],
@@ -180,7 +189,7 @@ const broadcast = {
   total_recipients: 1284,
   success_count: 1284,
   failed_count: 0,
-  status: 'completed',
+  status: 'done',
   created_at: date,
   clicks: 318,
 };
@@ -250,6 +259,7 @@ const routes: Record<string, unknown> = {
   '/modules': modules,
   '/connections': connections,
   '/connections/discoveries': [
+    { chatId: '-100100004', title: 'Atlas News', type: 'channel', rejected: false },
     { chatId: '-100100003', title: 'Workshop Reading Club', type: 'supergroup', rejected: false },
   ],
   '/settings': { timezone: 'UTC' },
@@ -318,15 +328,16 @@ const routes: Record<string, unknown> = {
       is_active: 1,
     },
   ],
-  '/scheduler/posts': [
-    {
-      id: 'post',
-      target_chat_id: chatId,
-      message_text: 'Doors open at 10 tomorrow.',
-      scheduled_at: date,
-      status: 'scheduled',
-    },
-  ],
+  '/scheduler/posts': connections.map((chat, i) => ({
+    id: 'post-' + i,
+    batchId: 'doors',
+    revision: 0,
+    retryCount: 0,
+    target_chat_id: chat.chat_id,
+    message_text: 'Doors open at 10 tomorrow. Bring your field notebook.',
+    scheduled_at: date,
+    status: 'pending',
+  })),
   '/giveaways': [
     {
       id: 'draw',
@@ -473,6 +484,8 @@ const routes: Record<string, unknown> = {
 };
 export function fixture(url: URL): unknown {
   const path = url.pathname.replace(/^\/api/, '').replace(/^\/bots\/atlas(?=\/)/, '');
+  if (path === '/broadcasts' && (url.searchParams.get('page') || url.searchParams.get('before')))
+    return { items: [broadcast], nextCursor: null };
   if (path in routes) return routes[path];
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'tma') {

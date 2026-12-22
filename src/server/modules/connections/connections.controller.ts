@@ -58,6 +58,11 @@ export class ConnectionsController {
     return this.service.create(botId, body);
   }
 
+  @Post('channel')
+  connectChannel(@Param('botId') botId: string, @Body('chatId') chatId: unknown) {
+    return this.service.connectChannel(botId, chatId);
+  }
+
   /**
    * Refreshes manually supplied references and counts pending discoveries.
    * @param {number} botId - Owning bot id.

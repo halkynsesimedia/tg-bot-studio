@@ -22,6 +22,8 @@ export function toScoreScheduleRow(s: ScoreSchedule): ScoreScheduleRow {
     status: s.status,
     last_run_at: s.lastRunAt,
     last_result: s.lastResult,
+    revision: s.revision,
+    delivery: s.deliveryJson ? JSON.parse(s.deliveryJson) : [],
     created_at: s.createdAt,
     botId: s.botId,
     chatIdsJson: s.chatIdsJson,

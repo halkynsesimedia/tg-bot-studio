@@ -1,18 +1,7 @@
 import React, { useState } from 'react';
-import {
-  Box,
-  Button,
-  IconButton,
-  InputAdornment,
-  MenuItem,
-  Stack,
-  Switch,
-  TextField,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import { Box, Button, MenuItem, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import LockPicker from './LockPicker';
 import { ConnectionSelect, ConnectionMultiSelect } from './ConnectionSelect';
 import MediaPicker from './MediaPicker';
 import MediaUploadField from './MediaUploadField';
@@ -23,7 +12,7 @@ import type { ConfigField } from '../registry/modules';
 /**
  * Renders a single registry-declared configuration field widget (text,
  * number, switch, select, textarea, string list, password, chat picker,
- * multi chat picker, media picker) with an optional help tooltip. Shared by
+ * multi chat picker, media picker) with inline help. Shared by
  * the bot-level module config page and the per-chat override editors so both
  * surfaces always stay in sync.
  * @param {object} props - Component props.
@@ -61,20 +50,8 @@ export function ConfigFieldInput({
     onChange(/^-?\d+$/.test(next) ? Number(next) : next);
   };
 
-  const helpAdornment = field.help ? (
-    <InputAdornment position="end">
-      <Tooltip title={field.help}>
-        <IconButton
-          size="small"
-          aria-label={t('common.helpFor', { field: field.label })}
-          edge="end"
-        >
-          <InfoOutlinedIcon fontSize="small" />
-        </IconButton>
-      </Tooltip>
-    </InputAdornment>
-  ) : undefined;
-
+  if (field.type === 'lockTypes')
+    return <LockPicker value={value} label={field.label} help={field.help} onChange={onChange} />;
   if (field.type === 'chatSelect') {
     return (
       <Stack
@@ -180,7 +157,6 @@ export function ConfigFieldInput({
         botId={botId}
         field={field}
         value={value}
-        helpAdornment={helpAdornment}
         onChange={onChange}
         action={action}
       />
@@ -189,12 +165,50 @@ export function ConfigFieldInput({
 
   const baseProps = {
     label: field.label,
+    helperText: field.help,
     fullWidth: true,
     size: 'small' as const,
-    slotProps: helpAdornment ? { input: { endAdornment: helpAdornment } } : undefined,
   };
 
   switch (field.type) {
+    case 'time':
+      return (
+        <TextField
+          type="time"
+          helperText={field.help}
+          label={field.label}
+          fullWidth
+          value={String(value ?? '')}
+          onChange={(e) => onChange(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+      );
+    case 'timeZone':
+      return (
+        <TextField
+          helperText={field.help}
+          select
+          label={field.label}
+          fullWidth
+          value={String(value ?? '')}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          {[
+            ...new Set([
+              'UTC',
+              'Europe/Istanbul',
+              String(value ?? ''),
+              ...(Intl.supportedValuesOf?.('timeZone') ?? []),
+            ]),
+          ]
+            .filter(Boolean)
+            .map((zone) => (
+              <MenuItem key={zone} value={zone}>
+                {zone}
+              </MenuItem>
+            ))}
+        </TextField>
+      );
     case 'switch':
       return (
         <Stack
@@ -212,16 +226,20 @@ export function ConfigFieldInput({
               alignItems: 'center',
             }}
           >
-            <Typography variant="body2" id={`${field.key}-label`}>
-              {field.label}
-            </Typography>
-            {field.help ? (
-              <Tooltip title={field.help}>
-                <IconButton size="small" aria-label={t('common.helpFor', { field: field.label })}>
-                  <InfoOutlinedIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            ) : null}
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="body2" id={`${field.key}-label`}>
+                {field.label}
+              </Typography>
+              {field.help && (
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: 'block', overflowWrap: 'anywhere' }}
+                >
+                  {field.help}
+                </Typography>
+              )}
+            </Box>
           </Stack>
           <Stack
             direction="row"
@@ -246,10 +264,6 @@ export function ConfigFieldInput({
         <TextField
           {...baseProps}
           select
-          slotProps={{
-            ...baseProps.slotProps,
-            inputLabel: { shrink: Boolean(helpAdornment) || undefined },
-          }}
           value={String(value ?? '')}
           onChange={(event) => onChange(event.target.value)}
         >
@@ -295,7 +309,8 @@ export function ConfigFieldInput({
           multiline
           minRows={3}
           value={Array.isArray(value) ? value.join('\n') : ''}
-          onChange={(event) =>
+          onChange={(event) => onChange(event.target.value.split('\n'))}
+          onBlur={(event) =>
             onChange(
               event.target.value
                 .split('\n')
@@ -303,7 +318,7 @@ export function ConfigFieldInput({
                 .filter(Boolean),
             )
           }
-          helperText={t('modules.onePerLine')}
+          helperText={field.help || t('modules.onePerLine')}
         />
       );
     default:
@@ -371,14 +386,12 @@ function TranslatableTextField({
   botId,
   field,
   value,
-  helpAdornment,
   onChange,
   action,
 }: {
   botId: string;
   field: ConfigField;
   value: string;
-  helpAdornment?: React.ReactElement;
   onChange: (value: unknown) => void;
   action?: React.ReactElement;
 }): React.ReactElement {
@@ -399,13 +412,11 @@ function TranslatableTextField({
             size="small"
             fullWidth
             label={field.label}
+            helperText={field.help}
             multiline={multiline}
             minRows={multiline ? 3 : undefined}
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            slotProps={{
-              input: helpAdornment ? { endAdornment: helpAdornment } : undefined,
-            }}
           />
         </Box>
         {action}

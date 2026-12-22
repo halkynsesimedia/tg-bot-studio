@@ -61,7 +61,7 @@ export const moduleGuides = {
     ],
     operation: [
       'The inbox groups exchanges by member. Review AI handoffs in the escalation queue and use the optional AI Copilot to draft a reply before sending it.',
-      'Staff can use /ban, /unban and /info from the relevant support context. With Support enabled, matching autoresponder rules can still answer incoming messages and the general private AI flow yields to Support.',
+      'In a support topic, /info identifies the sender. Staff can use /ban to block that user from contacting this bot and /unban to lift the block. For a group ban, use Group Moderation Commands in the group. With Support enabled, matching autoresponder rules can still answer incoming messages and the general private AI flow yields to Support.',
     ],
     example:
       'Open a topic for a member asking about an order. Read the member’s thread, draft a response and send it once the order is verified.',
@@ -98,7 +98,7 @@ export const moduleGuides = {
     setup: [
       'Create a flow and choose a command, keyword or /start trigger. Open the canvas and connect the start node to its first step.',
       'Connect message, input, condition, delay, set-tag or end nodes. Give input steps a variable name and connect each condition outcome. Add optional media and buttons to messages.',
-      'Save the flow and run it in the simulator before activating it. Try every branch, including inputs that take the alternative path.',
+      'Save and activate the flow on a test bot, then send its trigger in a private simulator chat. Try every branch, including inputs that take the alternative path.',
     ],
     operation: [
       'Buttons linked to a node advance the conversation. Buttons with URLs open their destination. Delay nodes wait for the scheduler, and tag nodes can organize the person in Audience CRM.',
@@ -117,19 +117,25 @@ export const moduleGuides = {
     prerequisites:
       'Connect each destination. Give the bot permission to publish in the target channel or to send the selected message type in a group.',
     setup: [
-      'Open the Scheduler and select one or more connected destinations. Enter text, add optional media and build any inline buttons.',
-      'Pick a future time in the timezone shown by the editor, or use the explicit Send now confirmation for immediate delivery.',
-      'Save and check the destination and scheduled time in history. A multi-chat selection creates a delivery for each chat.',
+      'Open Channel Post Scheduler → Schedule post. Select active groups and channels together, or select just one channel. For a pending channel use Approve and select. Approve groups in Chat Connections.',
+      'Use Select all for every active group and channel connected to this bot. Select all groups includes supergroups. Select all channels selects channels only. Each shortcut replaces the current selection. Pending and disabled chats are excluded. Review the count and remove exceptions before saving.',
+      'For a missing channel, enter its @username or private numeric ID under Connect a channel. Approve and select verifies the channel and the running bot’s posting rights, then saves its numeric ID. The connection stays approved even if you close the draft.',
+      'Write the message and use Add files or buttons if needed. Choose a future time on your device, verify the displayed time zone and save. For a new post you can also confirm Send now to queue it immediately.',
     ],
     operation: [
-      'Studio stores scheduled times in UTC. The configured timezone offset affects date and time template placeholders. The scheduler processes due posts periodically.',
-      'Configure the watermark for scheduled media captions and use a chat override for destinations that need a different watermark.',
+      'Studio stores UTC times and checks due posts every 30 seconds for running bots. All targets get the same scheduled time. Delivery runs in sequence, so messages may arrive at different times. One card shows the total, group and channel counts and delivery progress. Expand Delivery details to check each chat or edit one pending copy. Use Refresh to load current results.',
+      'Edit all opens the first pending copy. Add or remove destinations, change the text or time and use the attachment and button controls to replace or remove them. Saving changes only the fields you changed on the selected pending copies. New chats inherit the displayed post. Removing a pending chat drops its copy. A chat already processed cannot be added again to the same plan.',
+      'Cancel all stops queued posts and scheduled follow-ups. Telegram keeps accepted files and messages. A delivery already in progress may finish. If a status changes while editing, refresh and reopen the plan.',
+      'Retry failed requeues confirmed failures only. It skips completed, in-flight, cancelled and uncertain deliveries. If the files arrived, only the rejected follow-up message is retried. Inspect uncertain results in Telegram before resolving them individually.',
+      'Posts created before v1.0.13 have no shared identifier. Select one older pending post per chat and choose Group selected. Review the count before confirming. Grouping preserves each message and time. Matching text and times alone never cause automatic grouping.',
+      'The bot’s watermark is appended to text and captions. The minute offset changes {date} and {time} at dispatch. The dashboard date picker uses the device’s local time zone.',
+      'For uploaded albums with buttons or uploaded captions over 1,024 characters, the text goes in a separate message. If that follow-up is rate limited, Studio can retry it up to three times without sending the files again.',
     ],
     example:
-      'Schedule a workshop poster for two channels and add a registration button. Check both channel rows in history.',
+      'Schedule a poster in two channels and one group. Edit just the group to add a local note. Change the time with Edit all. The note stays in the group copy.',
     troubleshooting: [
       'If Studio rejects a time, choose a future time or use Send now. Recheck the displayed timezone when comparing it to Telegram.',
-      'For a failed destination, expand the history row to confirm the chat ID, then check posting rights and whether Telegram can retrieve the attachment.',
+      'Check the destination, connection and posting rights. After a timeout, inspect Telegram before retrying. For an uncertain follow-up choose Mark message delivered if present, or Retry message only if missing. Check uncertain file uploads manually.',
     ],
     related: ['connections', 'broadcast', 'media-library', 'message-score'],
     extraScreens: ['schedule-editor'],
@@ -180,7 +186,7 @@ export const moduleGuides = {
     setup: [
       'Choose a provider, enter its API key and model identifier, and set the base URL for a compatible service when needed. Test the connection before enabling responses.',
       'Set the system prompt, token and history limits. Add knowledge documents, choose the embedding model and decide whether responses should show their sources.',
-      'Choose target chats for group replies. Enable mentions, channel comments, spontaneous replies, context or member memory individually, and configure the request limit and its time window.',
+      'Choose target chats for group replies. Select all groups replaces the list with active groups and supergroups. Remove exceptions before saving. Enable mentions, channel comments, spontaneous replies, context or member memory individually, and configure the request limit and its time window.',
     ],
     operation: [
       'Private replies can use recent conversation, subscriber points, order context and knowledge. Matching autoresponders take precedence for their messages. Smart handoff routes conversations to the support queue.',

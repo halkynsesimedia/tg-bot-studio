@@ -93,7 +93,7 @@ export default function MonetizationPage({
   };
   type Batch = {
     form: typeof emptyForm;
-    targets: { id: string; requestId: string; sent: boolean }[];
+    targets: { id: string; requestId: string; sent: boolean; interrupted?: boolean }[];
   };
   const [batch, setBatch] = useState<Batch | null>(() =>
     JSON.parse(sessionStorage.getItem(batchKey) ?? 'null'),
@@ -160,6 +160,12 @@ export default function MonetizationPage({
             }),
           });
         } catch (err) {
+          remember({
+            ...current,
+            targets: current.targets.map((row) =>
+              row.id === target.id ? { ...row, interrupted: true } : row,
+            ),
+          });
           setError(targetName(target.id) + ' · ' + localizedErrorMessage(err));
           return;
         }
@@ -227,6 +233,7 @@ export default function MonetizationPage({
       <PageHeader
         title={t('monetization.title')}
         subtitle={t('monetization.subtitle')}
+        guide={module}
         onDocs={() => openDocs(module)}
       />
       {status && (
@@ -321,13 +328,29 @@ export default function MonetizationPage({
                 </Box>
                 <Box>
                   {batch && (
-                    <ul>
-                      {batch.targets.map((row) => (
-                        <li key={row.id}>
-                          {targetName(row.id)} · {t(row.sent ? 'ux.sent' : 'ux.waiting')}
-                        </li>
-                      ))}
-                    </ul>
+                    <>
+                      <Typography variant="body2">
+                        {batch.targets.filter((row) => row.sent).length} {t('plans.done')} ·{' '}
+                        {batch.targets.filter((row) => !row.sent && !row.interrupted).length}{' '}
+                        {t('plans.pending')} ·{' '}
+                        {batch.targets.filter((row) => !row.sent && row.interrupted).length}{' '}
+                        {t('plans.unknown')}
+                      </Typography>
+                      <ul>
+                        {batch.targets.map((row) => (
+                          <li key={row.id}>
+                            {targetName(row.id)} ·{' '}
+                            {t(
+                              row.sent
+                                ? 'ux.sent'
+                                : row.interrupted
+                                  ? 'plans.unknown'
+                                  : 'ux.waiting',
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
                   )}
                   {mediaForm.chatIds.length > 0 && (
                     <Typography>
@@ -356,6 +379,7 @@ export default function MonetizationPage({
                     <Button
                       onClick={() => {
                         remember(null);
+                        setMediaForm(emptyForm);
                         setError(null);
                       }}
                     >

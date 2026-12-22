@@ -20,6 +20,9 @@ export interface ConfigField {
   label: string;
   type:
     | 'text'
+    | 'lockTypes'
+    | 'time'
+    | 'timeZone'
     | 'number'
     | 'switch'
     | 'select'
@@ -289,20 +292,20 @@ export const MODULES: ModuleEntry[] = [
     key: 'scheduler',
     name: 'Channel Post Scheduler',
     category: 'Directory & Content',
-    description: 'Timed channel posts with inline buttons and caption watermark.',
+    description: 'Schedule a post for one or more groups and channels.',
     pageType: 'crud',
     configFields: [
       {
         key: 'watermarkText',
         label: 'Watermark text',
         type: 'text',
-        help: 'Appended to every scheduled caption; overridable per chat below',
+        help: 'Appended to text and captions across this bot’s scheduled posts.',
       },
       {
         key: 'timezoneOffsetMinutes',
         label: 'Timezone offset (minutes, e.g. 180 for UTC+3)',
         type: 'number',
-        help: 'Local time offset for {date} and {time} placeholders and scheduling',
+        help: 'Shifts {date} and {time} in the message. The picker uses your device clock.',
       },
     ],
     crud: {
@@ -319,7 +322,7 @@ export const MODULES: ModuleEntry[] = [
           key: 'targetChatId',
           label: 'Target chats (one or many)',
           type: 'chatMultiSelect',
-          help: 'Every selected chat receives its own scheduled post; manage the list in Chat Connections',
+          help: 'Bulk selection includes active connections only. Each destination has its own delivery record.',
         },
         { key: 'messageText', label: 'Message text', type: 'textarea' },
         { key: 'mediaUrl', label: 'Attachment', type: 'mediaUpload', allowDocuments: true },
@@ -329,7 +332,7 @@ export const MODULES: ModuleEntry[] = [
           type: 'json',
           help: '[{"text":"Open","url":"https://..."}]',
         },
-        { key: 'scheduledAt', label: 'Dispatch at (UTC ISO)', type: 'datetime' },
+        { key: 'scheduledAt', label: 'Dispatch time on this device', type: 'datetime' },
       ],
       initialForm: {
         targetChatId: [],
@@ -341,21 +344,23 @@ export const MODULES: ModuleEntry[] = [
     },
     docs: {
       overview: [
-        'Queue posts to channels with precise dispatch times, rich media, and inline buttons.',
-        'A branded watermark line is appended to captions for consistent channel identity.',
-        'Targets come from Chat Connections and are multi-selectable: every selected chat gets its own post.',
-        'The timezone offset feeds the {date} and {time} placeholders; the watermark can be overridden per chat.',
+        'Select one or more groups and channels together. Each destination gets a separate post.',
+        'A watermark applies to the scheduled text or media caption for this bot.',
+        'Choose Select all for all active groups and channels of this bot. Select all groups or Select all channels replaces the selection with just that type. Review the list before saving.',
+        'The offset changes {date} and {time} at dispatch. Review the device time zone shown before saving.',
       ],
       setup: [
-        'Add the bot as an administrator in the target channels with permission to post.',
-        'Pick one or many connected chats in the post form — a separate post is scheduled per chat.',
-        'Schedule posts; the dispatcher checks every 30 seconds.',
-        'Use Broadcast for immediate announcements and the Scheduler for planned slots — the two never conflict.',
+        'Give the bot permission to send in each group or publish as a channel administrator.',
+        'Approve groups in Chat Connections. In the editor you can also approve a pending channel or connect one by ID or @username.',
+        'All destinations share one scheduled time. The bot checks every 30 seconds and sends in sequence, so delivery times may differ.',
+        'For a new post, confirm Send now to queue it immediately. Only pending posts can be edited.',
+        'Open Delivery details to change one chat. Edit all updates pending destinations only. You can add or remove chats, replace files and buttons, or change the time. Cancel all stops queued deliveries, including queued follow-up messages.',
+        'Retry failed skips sent and uncertain deliveries. If files arrived, only the rejected follow-up is retried. Check uncertain deliveries in Telegram. To group older pending posts, select one per chat and choose Group selected.',
       ],
       troubleshooting: [
-        'Posts fail with 400 when the bot lacks admin rights in the target chat.',
+        'Check the failed destination’s posting rights and whether its attachment can be sent.',
         'Times are stored and compared in UTC ISO format.',
-        'Watermarks only apply to scheduled captions, not to posts sent through Broadcast.',
+        'If the bot was offline, check pending posts before scheduling another copy.',
       ],
     },
   },
@@ -665,8 +670,25 @@ export const MODULES: ModuleEntry[] = [
     pageType: 'config',
     chatScoped: true,
     configFields: [
+      { key: 'enabled', label: 'Filter messages in this group', type: 'switch' },
+      {
+        key: 'autoBanEnabled',
+        label: 'Ban repeat offenders in this group and block them for this bot',
+        type: 'switch',
+      },
       { key: 'blockedWords', label: 'Blocked words (one per line or /regex/)', type: 'stringList' },
       { key: 'blockLinks', label: 'Block links', type: 'switch' },
+      { key: 'allowedDomains', label: 'Allowed domains (one per line)', type: 'stringList' },
+      {
+        key: 'deleteForwardedFiles',
+        label: 'Delete files and media forwarded from other groups',
+        type: 'switch',
+      },
+      {
+        key: 'deleteUnknownForwardedFiles',
+        label: 'Delete forwarded files when the source chat is unknown',
+        type: 'switch',
+      },
       { key: 'floodMessageLimit', label: 'Flood limit (0 = off)', type: 'number' },
       { key: 'floodWindowSeconds', label: 'Flood window (seconds)', type: 'number' },
       { key: 'autoBanAfterStrikes', label: 'Auto-ban after strikes (0 = off)', type: 'number' },
@@ -677,6 +699,12 @@ export const MODULES: ModuleEntry[] = [
         options: ['nothing', 'warn', 'kick', 'ban', 'tban', 'mute', 'tmute'],
         help: 'Punishment for blocklist hits; per-entry {action} overrides this',
       },
+      {
+        key: 'blocklistDurationSeconds',
+        label: 'Timed blocklist action (seconds)',
+        type: 'number',
+      },
+      { key: 'floodDurationSeconds', label: 'Timed flood action (seconds)', type: 'number' },
       { key: 'blocklistDelete', label: 'Delete matching messages', type: 'switch' },
       {
         key: 'floodMode',
@@ -687,9 +715,9 @@ export const MODULES: ModuleEntry[] = [
     ],
     docs: {
       overview: [
-        'Deletes messages matching blacklisted words (plain or /regex/ form), links, or floods.',
-        'Repeat offenders escalate to a studio-level ban and chat kick.',
-        'Banned users are listed here for review and manual unbans.',
+        'Check new messages and edits for blocked phrases, links and forwarded files. Edits do not count toward flood limits.',
+        'Automatic bans start off. Enable them and choose a positive strike limit to ban repeat offenders in this group and block them across this bot.',
+        'Select the group and save its filters. Lifting a Telegram ban and clearing a bot-wide block are separate actions.',
         'The Locks module runs before this one when both are enabled, so lock hits never reach the blocklist.',
       ],
       setup: [
@@ -753,6 +781,7 @@ export const MODULES: ModuleEntry[] = [
         'Create the giveaway with channel ids and an end time.',
         'Announce /giveaway in your community to start collecting participants.',
         'Announce with Broadcast right after creating a giveaway for maximum participation.',
+        'Select all channels replaces the required list with active channels. Remove exceptions before saving. Members need to join every required channel.',
       ],
       troubleshooting: [
         'Verification fails when the bot cannot see the channel member list.',
@@ -883,6 +912,7 @@ export const MODULES: ModuleEntry[] = [
         'Pick one or more target chats, design the message format with placeholders, and check the live preview.',
         'Press Send now for a one-off posting, or Save as schedule to automate it.',
         'The composer’s chat picker reuses Chat Connections, exactly like Broadcast and the Scheduler.',
+        'Use the group and channel shortcuts to choose up to 50 chats. Edit a schedule to update targets and formatting. Delete stops future runs. Retry failed recalculates scores only for rejected chats from the last run. A new run or edit replaces the retry list.',
       ],
       troubleshooting: [
         'No members on the leaderboard usually means privacy mode is hiding group messages from the bot.',
@@ -1059,6 +1089,7 @@ export const MODULES: ModuleEntry[] = [
         'Paste the API key, set the model id in the provider format (OpenRouter uses vendor/model such as openai/gpt-4o-mini), and tune the system prompt.',
         'Use the built-in test button before enabling.',
         'Escalations from the frustration classifier create Support Desk tickets automatically, even with Support disabled.',
+        'Select all groups includes active groups and supergroups. Remove exceptions before saving. Check the group reply options separately.',
       ],
       troubleshooting: [
         'The assistant defers to the support desk and autoresponder keyword rules.',
@@ -1098,12 +1129,14 @@ export const MODULES: ModuleEntry[] = [
       initialForm: { address_as: '', facts_lines: '' },
     },
     docs: {
-      overview: ['Просмотр, правка и удаление памяти AI-ассистента об участниках группы.'],
+      overview: [
+        'Review, correct or remove the assistant’s saved name preferences and facts about a member.',
+      ],
       setup: [
-        'Включите «Помнить участников» в настройках AI-ассистента для автоматического сбора фактов.',
+        'Enable member memory in the AI assistant. Find the chat and user IDs, edit one fact per line and save.',
       ],
       troubleshooting: [
-        'В группе участник может посмотреть свой профиль командой /me и стереть его командой /forget.',
+        'Send /me in the selected group. Start the bot privately to receive the result. In that group /forget clears your profile and also your AI chat history and game memory for this bot.',
       ],
     },
   },
@@ -1216,6 +1249,7 @@ export const MODULES: ModuleEntry[] = [
         'Send paid media from the monetization tab to any chat id.',
         'Price each send in Stars; recipients see a native paywall.',
         'Recipients pay in Telegram Stars; no extra bot configuration is needed beyond a modern Bot API.',
+        'Select active groups and channels together or by type. Check the price and destinations. Resume an interrupted batch in the same tab to skip successful sends. Ending a batch clears the form and leaves delivered media in Telegram.',
       ],
       troubleshooting: [
         'Requires a Bot API version supporting sendPaidMedia.',
@@ -1329,6 +1363,7 @@ export const MODULES: ModuleEntry[] = [
         'Warnings issued here share the ledger with the moderation module’s blocklist-warn mode; limits apply once across both.',
       ],
       setup: [
+        'Reply or add a user ID. Use /mute and /unmute in supergroups, /ban to ban and /unban to lift a ban.',
         'Enable the module, then use /ban, /mute, /warn, /purge and friends in the group.',
         'The bot must be a group administrator with restrict and delete rights.',
         'Tune defaults here; groups can override them with /setwarnlimit and /setwarnmode.',
@@ -1373,6 +1408,7 @@ export const MODULES: ModuleEntry[] = [
         'Command disabling applies to this module’s user-facing commands (/adminlist, /id, /info, /report).',
       ],
       setup: [
+        'Reply with /id to see the author’s ID. Use /id alone for the group ID.',
         'Enable the module; every command checks native Telegram admin permissions.',
         'Pin commands need the pin right; disabling commands needs change-info rights.',
         'Reports skip admins and bot senders; only human members can trigger them.',
@@ -1381,6 +1417,32 @@ export const MODULES: ModuleEntry[] = [
         'Admins cannot be reported.',
         'Anonymous admins are trusted with full non-owner rights.',
         '/echo requires change-info rights because it posts as the bot.',
+      ],
+    },
+  },
+  {
+    key: 'night-mode',
+    name: 'Night mode',
+    description: 'Pause member posts on a daily schedule and restore each group’s permissions.',
+    category: 'Community & Moderation',
+    pageType: 'config',
+    chatScoped: true,
+    configFields: [
+      { key: 'enabled', label: 'Enable night mode in this group', type: 'switch' },
+      { key: 'startTime', label: 'Close chat', type: 'time' },
+      { key: 'endTime', label: 'Reopen chat', type: 'time' },
+      { key: 'timeZone', label: 'Time zone', type: 'timeZone' },
+    ],
+    docs: {
+      overview: [
+        'Group admins can still post. Existing sending restrictions are restored when the interval ends.',
+      ],
+      setup: [
+        'Choose when this group closes and reopens each day. The interval can cross midnight.',
+        'Give the bot permission to restrict members and select a group and local hours.',
+      ],
+      troubleshooting: [
+        'Keep the bot online with administrator rights. It checks the schedule again after restarting.',
       ],
     },
   },
@@ -1395,11 +1457,11 @@ export const MODULES: ModuleEntry[] = [
     configFields: [
       {
         key: 'lockedTypes',
-        label: 'Locked types (one per line)',
-        type: 'stringList',
+        label: 'Blocked content types',
+        type: 'lockTypes',
         help: 'Run /locktypes in the group for the full list',
       },
-      { key: 'lockWarns', label: 'Warn instead of just deleting', type: 'switch' },
+      { key: 'lockWarns', label: 'Also warn the member', type: 'switch' },
       {
         key: 'allowlist',
         label: 'Allowlist entries (one per line)',
@@ -1409,20 +1471,20 @@ export const MODULES: ModuleEntry[] = [
     ],
     docs: {
       overview: [
-        '45+ lock types: media kinds, stickers, polls, forwards, links, buttons.',
-        'Script locks (rtl, cjk, cyrillic, zalgo) and anonymous-channel protection.',
-        'Allowlist entries exempt specific domains, packs, forwards and commands.',
-        'Custom punishments per lock via /lock <types> ### reason {action}.',
-        'Lock violations can write warnings that share the Group Moderation warn limit and mode.',
+        'Locks check new group messages. Admins and approved members are exempt.',
+        'Select Polls to block only polls. All recognized types also deletes ordinary text.',
+        'Exceptions affect only these locks. Other message filters still apply.',
+        'Use /locks to see active types. Send /lock gif to block GIFs and /unlock gif to allow them again.',
+        'The first matching lock determines the custom penalty. Removing and saving a lock also removes its penalty.',
       ],
       setup: [
-        'Enable the module and lock content types with /lock gif poll url.',
-        'Admins and approved users are always exempt.',
-        'Lock evaluation runs before blocklists — enable Locks alongside Moderation for predictable stacking.',
+        'Give the bot permission to delete messages, enable the module and select the group.',
+        'Select types. The links preset adds web URLs, t.me links and URL buttons.',
+        'Save your exceptions. Test an allowed and a blocked message as a regular member.',
       ],
       troubleshooting: [
-        'Locks run before blocklists.',
-        'Bot senders and service messages are never locked.',
+        'If a message remains, check the group, deletion rights and sender exemptions.',
+        'Use the spam filter for domain restrictions. Here a URL substring match exempts the entire message.',
         'Grouped media counts per item; the album lock catches media groups even when single types pass.',
       ],
     },
@@ -1492,7 +1554,9 @@ export const MODULES: ModuleEntry[] = [
       setup: [
         'Connect a group, enable the module, and create achievements from the chat workspace.',
       ],
-      troubleshooting: [],
+      troubleshooting: [
+        'Check the selected group, achievement threshold and announcement permissions.',
+      ],
     },
   },
   {

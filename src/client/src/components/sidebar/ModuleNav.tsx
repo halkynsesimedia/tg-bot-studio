@@ -5,6 +5,8 @@ import {
   ButtonBase,
   Collapse,
   Divider,
+  IconButton,
+  Tooltip,
   List,
   ListItemButton,
   ListItemIcon,
@@ -15,7 +17,9 @@ import { alpha } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import SearchIcon from '@mui/icons-material/Search';
-import type { ModuleEntry } from '../../registry/modules';
+import PushPinIcon from '@mui/icons-material/PushPin';
+import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
+import type { SearchEntry } from '../../registry/featureNavigation';
 import { matchesFeature, featurePath } from '../../registry/featureNavigation';
 import { moduleIcon } from '../ModuleIcons';
 import { categorySlug, itemSx, RailTooltip, sectionLabelSx } from './shared';
@@ -39,6 +43,7 @@ export function NavItem({
   selected,
   collapsed,
   badge,
+  pin,
   onNavigate,
 }: {
   to?: string;
@@ -47,10 +52,13 @@ export function NavItem({
   selected: boolean;
   collapsed: boolean;
   badge?: number;
+  pin?: { active: boolean; toggle: () => void };
   onNavigate?: () => void;
 }): React.ReactElement {
+  const { t } = useTranslation();
+  const action = pin ? t(pin.active ? 'nav.unpin' : 'nav.pin', { name: label }) : '';
   return (
-    <li style={{ listStyle: 'none' }}>
+    <Box component="li" sx={{ listStyle: 'none', position: 'relative' }}>
       <RailTooltip collapsed={collapsed} title={label}>
         <ListItemButton
           {...(to
@@ -59,8 +67,9 @@ export function NavItem({
           onClick={onNavigate}
           selected={selected}
           aria-current={selected ? 'page' : undefined}
-          aria-label={collapsed ? label : undefined}
-          sx={(theme) => itemSx(theme, collapsed)}
+          aria-label={label}
+          title={collapsed ? undefined : label}
+          sx={(theme) => ({ ...itemSx(theme, collapsed), ...(!collapsed && pin ? { pr: 5 } : {}) })}
         >
           <ListItemIcon aria-hidden="true">{icon}</ListItemIcon>
           {!collapsed && (
@@ -95,7 +104,39 @@ export function NavItem({
           )}
         </ListItemButton>
       </RailTooltip>
-    </li>
+      {!collapsed && pin && (
+        <Tooltip title={action} placement="right" disableInteractive>
+          <IconButton
+            size="small"
+            aria-label={action}
+            aria-pressed={pin.active}
+            onClick={pin.toggle}
+            sx={{
+              position: 'absolute',
+              right: 1,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              width: 36,
+              height: 36,
+              color: pin.active ? 'text.primary' : 'text.secondary',
+              opacity: pin.active ? 1 : 0.68,
+              '&:hover, &:focus-visible': {
+                opacity: 1,
+                color: 'text.primary',
+                bgcolor: 'action.hover',
+              },
+              '&:focus-visible': { outline: '2px solid currentColor', outlineOffset: '-3px' },
+            }}
+          >
+            {pin.active ? (
+              <PushPinIcon sx={{ fontSize: 17 }} />
+            ) : (
+              <PushPinOutlinedIcon sx={{ fontSize: 17, transform: 'rotate(35deg)' }} />
+            )}
+          </IconButton>
+        </Tooltip>
+      )}
+    </Box>
   );
 }
 
@@ -147,13 +188,15 @@ export function SectionLabel({
 export function ModuleNavSections({
   botId,
   groups,
+  pins,
   activeModuleKey,
   query,
   collapsed,
   onNavigate,
 }: {
   botId: string;
-  groups: [string, ModuleEntry[]][];
+  groups: [string, SearchEntry[]][];
+  pins: { keys: string[]; toggle: (key: string) => void };
   activeModuleKey: string | null;
   query: string;
   collapsed: boolean;
@@ -185,7 +228,7 @@ export function ModuleNavSections({
   const visibleGroups = useMemo(
     () =>
       groups
-        .map(([section, entries]): [string, ModuleEntry[]] => [
+        .map(([section, entries]): [string, SearchEntry[]] => [
           section,
           entries.filter((entry) => matchesFeature(entry, needle)),
         ])
@@ -243,7 +286,14 @@ export function ModuleNavSections({
                   to={featurePath(botId, module.key)}
                   icon={<Icon />}
                   label={module.name}
-                  selected={activeModuleKey === module.key}
+                  pin={{
+                    active: pins.keys.includes(module.key),
+                    toggle: () => pins.toggle(module.key),
+                  }}
+                  selected={
+                    activeModuleKey === module.key &&
+                    (Boolean(needle) || !pins.keys.includes(module.key))
+                  }
                   collapsed={collapsed}
                   onNavigate={onNavigate}
                 />

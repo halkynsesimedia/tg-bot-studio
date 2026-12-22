@@ -81,3 +81,16 @@ export function formatDuration(seconds: number): string {
   if (seconds % 3_600 === 0) return `${seconds / 3_600}h`;
   return `${Math.round(seconds / 60)}m`;
 }
+
+/** Telegram treats very short and very long restrictions as permanent.
+ * Allow a margin for clock skew and request latency. Zero selects the module default.
+ */
+export function validModerationDuration(seconds: unknown): boolean {
+  return (
+    seconds === 0 ||
+    (typeof seconds === 'number' &&
+      Number.isInteger(seconds) &&
+      seconds >= 60 &&
+      seconds <= 365 * 86400)
+  );
+}

@@ -1,3 +1,4 @@
+import { NightModeService } from '../modules/night-mode/night-mode.service';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { BotModel } from './bot.model';
@@ -93,6 +94,7 @@ export class BotsService {
     private readonly audit: AuditService,
     private readonly chatSettings: ChatSettingsService,
     private readonly diagnostics: DiagnosticsService,
+    private readonly night: NightModeService,
   ) {}
 
   /**
@@ -136,7 +138,9 @@ export class BotsService {
         if (!connection || !/^-[1-9]\d*$/.test(group)) {
           throw new BadRequestException('Select an active supergroup connection');
         }
-        await this.settings.setBotSetting(botId, 'allowed_group_id', group);
+        await this.night.beforeDisconnect(botId, undefined, () =>
+          this.settings.setBotSetting(botId, 'allowed_group_id', group),
+        );
       } else {
         await this.settings.deleteBotSetting(botId, 'allowed_group_id');
       }
@@ -295,11 +299,14 @@ export class BotsService {
     const existing = await this.botModel.findById(id);
     if (!existing) throw new NotFoundException(`Bot ${id} not found`);
 
-    await this.botModel.update(id, {
-      name: dto.name,
-      isActive: dto.isActive !== undefined ? (dto.isActive ? 1 : 0) : undefined,
-    });
+    const update = () =>
+      this.botModel.update(id, {
+        name: dto.name,
+        isActive: dto.isActive !== undefined ? (dto.isActive ? 1 : 0) : undefined,
+      });
 
+    if (dto.isActive === false) await this.night.beforeDisconnect(id, undefined, update);
+    else await update();
     await this.pool.restartBot(id);
     return this.findOne(id);
   }
@@ -310,8 +317,10 @@ export class BotsService {
    * @returns {Promise<void>} Resolves once fully removed.
    */
   async remove(id: string): Promise<void> {
-    this.pool.destroyBot(id);
-    await this.botModel.delete(id);
+    await this.night.beforeDisconnect(id, undefined, async () => {
+      this.pool.destroyBot(id);
+      await this.botModel.delete(id);
+    });
     this.audit.log('bot.delete', { botId: id });
   }
 

@@ -1,3 +1,4 @@
+import { nightDefaults } from '../modules/night-mode/schedule';
 /**
  * Server-side catalog of every toggleable bot module. The client dashboard
  * mirrors this list with field definitions and documentation content.
@@ -219,9 +220,21 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
     defaultConfig: {
       blockedWords: [],
       blockLinks: false,
+      allowedDomains: [],
+      deleteForwardedFiles: false,
+      deleteUnknownForwardedFiles: false,
       floodMessageLimit: 0,
       floodWindowSeconds: 10,
+      enabled: true,
+      autoBanEnabled: false,
       autoBanAfterStrikes: 3,
+      blocklistMode: 'nothing',
+      blocklistDelete: true,
+      blocklistDurationSeconds: 0,
+      blocklistReason: '',
+      floodMode: 'mute',
+      floodDurationSeconds: 600,
+      clearFlood: true,
     },
     chatScoped: true,
   },
@@ -252,6 +265,15 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
       antichannelPins: false,
       cleanLinked: false,
     },
+    chatScoped: true,
+  },
+  {
+    key: 'night-mode',
+    name: 'Night mode',
+    category: 'Community & Moderation',
+    description:
+      'Pause member posts on a daily schedule and restore each group’s sending permissions.',
+    defaultConfig: nightDefaults,
     chatScoped: true,
   },
   {
@@ -496,4 +518,15 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
  */
 export function findModule(key: string): ModuleDefinition | undefined {
   return MODULE_REGISTRY.find((module) => module.key === key);
+}
+
+/** Apply group filters before message consumers, preserving the other modules' order. */
+export function runtimeOrder<T extends { moduleKey: string }>(rows: T[]): T[] {
+  if (!rows.some((row) => row.moduleKey === 'moderation')) return rows;
+  const first = ['antiraid', 'captcha', 'federation', 'locks', 'moderation'];
+  const priority = (row: T) => {
+    const index = first.indexOf(row.moduleKey);
+    return index < 0 ? first.length : index;
+  };
+  return [...rows].sort((a, b) => priority(a) - priority(b));
 }

@@ -12,7 +12,10 @@ const origin = 'https://studio.example';
 const selected = process.argv.slice(2);
 const pending = screens.filter((screen) => !selected.length || selected.includes(screen.id));
 if (selected.some((id) => !screens.some((s) => s.id === id))) throw Error('Unknown screen id');
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+const browser = await chromium.launch({
+  args: ['--renderer-process-limit=1', '--disable-gpu'],
+  executablePath: process.env.CHROMIUM_PATH || undefined,
+});
 
 async function capture(screen: Screen) {
   const viewport = screen.mobile ? { width: 412, height: 860 } : { width: 1420, height: 900 };
@@ -77,7 +80,7 @@ async function capture(screen: Screen) {
       }
     });
     const page = await context.newPage();
-    page.setDefaultTimeout(7000);
+    page.setDefaultTimeout(20000);
     page.on('pageerror', (err) => errors.add(err.message));
     page.on('console', (msg) => {
       if (msg.text().includes('Dashboard render error:')) errors.add(msg.text().slice(0, 240));
@@ -127,6 +130,20 @@ async function capture(screen: Screen) {
   }
 }
 async function prepare(page: Page, screen: Screen) {
+  if (screen.id === 'dashboard') {
+    const sidebar = page.getByRole('navigation', { name: 'Primary', exact: true });
+    const search = sidebar.getByRole('textbox', { name: 'Search modules…' });
+    for (const [key, name] of [
+      ['scheduler', 'Channel Post Scheduler'],
+      ['night-mode', 'Night mode'],
+    ]) {
+      await search.fill(key);
+      await sidebar
+        .getByRole('button', { name: 'Pin ' + name + ' to workspace', exact: true })
+        .click();
+      await search.clear();
+    }
+  }
   const buttons: Record<string, string> = {
     'add-bot': 'Add Bot',
     diagnostics: 'Bot Diagnostics & Health',
@@ -150,6 +167,9 @@ async function prepare(page: Page, screen: Screen) {
         exact: true,
       })
       .click();
+  }
+  if (screen.id === 'schedule-editor') {
+    await page.getByRole('dialog').getByRole('button', { name: 'Select all', exact: true }).click();
   }
   const examples: Record<string, [string, string][]> = {
     'form-builder': [['Name', 'Summer workshop registration']],
@@ -184,7 +204,7 @@ async function prepare(page: Page, screen: Screen) {
     await page.getByRole('button', { name: extra[screen.id], exact: true }).first().click();
   if (screen.id === 'broadcast-review') {
     await page
-      .getByLabel('Message text', { exact: true })
+      .getByRole('textbox', { name: 'Message text', exact: true })
       .fill('Registration for Thursday’s workshop is open. Reserve your place in the member app.');
     await page.getByRole('button', { name: 'Review announcement' }).click();
   }

@@ -1,3 +1,5 @@
+import { validDomain } from '../modules/moderation/message-filters';
+import { nightDefaults, validSchedule } from '../modules/night-mode/schedule';
 import {
   BadRequestException,
   Body,
@@ -8,6 +10,8 @@ import {
   Param,
   Put,
 } from '@nestjs/common';
+import { validModerationDuration } from '../common/utils/duration.util';
+import { StudioException } from '../common/errors/studio-error';
 import { PrismaService } from '../database/prisma.service';
 import { ChatSettingsService } from '../bot-engine/chat-settings.service';
 import { findModule, MODULE_REGISTRY } from '../bot-engine/module-registry';
@@ -128,6 +132,71 @@ export class ChatSettingsController {
     this.assertChatScoped(moduleKey);
     this.assertNumericChatId(chatId);
     this.assertOverrideFields(moduleKey, body ?? {});
+    if (moduleKey === 'locks') {
+      if (body?.lockWarns !== undefined && typeof body.lockWarns !== 'boolean')
+        throw new BadRequestException('Invalid lock warning setting');
+      for (const field of ['lockedTypes', 'allowlist']) {
+        const list = body?.[field];
+        if (list === undefined) continue;
+        if (!Array.isArray(list) || list.some((item) => typeof item !== 'string'))
+          throw new BadRequestException('Expected a list of strings for ' + field);
+        body = {
+          ...body,
+          [field]: [
+            ...new Set(list.map((item: string) => item.trim().toLowerCase()).filter(Boolean)),
+          ],
+        };
+      }
+      const previous = await this.chatSettings.getOverride(botId, chatId, moduleKey);
+      if (previous && typeof body?.enabled === 'boolean' && Object.keys(body).length === 1) {
+        body = { ...previous, enabled: body.enabled };
+      }
+      // Only Telegram commands can set penalties. Removing a lock also removes its penalty.
+      if (previous?.lockRules && typeof previous.lockRules === 'object') {
+        const selected = body?.lockedTypes;
+        const rules = Object.entries(previous.lockRules);
+        body = {
+          ...body,
+          lockRules: Object.fromEntries(
+            rules.filter(([key]) => !Array.isArray(selected) || selected.includes(key)),
+          ),
+        };
+      }
+    }
+    if (moduleKey === 'night-mode') {
+      const config = { ...nightDefaults, ...body };
+      if (!validSchedule(config))
+        throw new StudioException(
+          'NIGHT_SCHEDULE',
+          'Use different HH:mm times and a valid time zone.',
+        );
+      const group = await this.prisma.chatConnection.findFirst({
+        where: { botId, chatId, isActive: 1, type: { in: ['group', 'supergroup'] } },
+      });
+      if (config.enabled && (!group || !/^-[1-9]\d*$/.test(chatId)))
+        throw new StudioException('NIGHT_GROUP', 'Select an active group.');
+      body = config;
+    }
+    if (moduleKey === 'moderation') {
+      for (const key of ['blockLinks', 'deleteForwardedFiles', 'deleteUnknownForwardedFiles']) {
+        if (body?.[key] !== undefined && typeof body[key] !== 'boolean')
+          throw new BadRequestException('Invalid filter switch');
+      }
+      if (
+        body?.allowedDomains !== undefined &&
+        (!Array.isArray(body.allowedDomains) ||
+          body.allowedDomains.some((value) => typeof value !== 'string' || !validDomain(value)))
+      ) {
+        throw new StudioException('FILTER_DOMAIN', 'Enter one domain per line, without paths.');
+      }
+      for (const key of ['blocklistDurationSeconds', 'floodDurationSeconds']) {
+        if (body?.[key] !== undefined && !validModerationDuration(body[key]))
+          throw new StudioException(
+            'MODERATION_DURATION',
+            'Use 0 or a duration between 60 seconds and 365 days.',
+          );
+      }
+    }
     await this.chatSettings.setOverride(botId, chatId, moduleKey, body ?? {});
     return { success: true };
   }

@@ -35,6 +35,16 @@ export class SchedulerController {
     return this.service.list(botId);
   }
 
+  @StudioAgentAccess('write')
+  @Post(':id/batch')
+  batch(
+    @Param('botId') botId: string,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.service.batch(botId, id, body);
+  }
+
   @Post(':id/follow-up')
   resolveFollowUp(
     @Param('botId') botId: string,

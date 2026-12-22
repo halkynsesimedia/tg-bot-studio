@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { strict as assert } from 'node:assert';
 import en from '../src/client/src/i18n/locales/en.json';
+import modulesEn from '../src/client/src/i18n/locales/modules.en.json';
+import modulesTr from '../src/client/src/i18n/locales/modules.tr.json';
 import tr from '../src/client/src/i18n/locales/tr.json';
 
 // Boot the compiled release against a new SQLite database. The only bot is disabled.
@@ -53,7 +55,7 @@ try {
   try {
     sql.exec(`INSERT INTO bots(id,name,token,is_active) VALUES ('smoke','Smoke Studio','fixture-offline',0);
     INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('smoke',-10042,'Reading Club','supergroup');
-    INSERT INTO bot_modules(bot_id,module_key,is_enabled,config_json) VALUES ('smoke','webhooks',1,'{}'),('smoke','broadcast',1,'{}');
+    INSERT INTO bot_modules(bot_id,module_key,is_enabled,config_json) VALUES ('smoke','webhooks',1,'{}'),('smoke','broadcast',1,'{}'),('smoke','moderation',1,'{}'),('smoke','scheduler',1,'{}'),('smoke','night-mode',1,'{}'),('smoke','locks',1,'{}');
     INSERT INTO mini_apps(id,bot_id,name,slug,title,template_type,config_json) VALUES
       ('help','smoke','Help QA','help','Support QA','support','{}'),
       ('store','smoke','Store QA','store','Store QA','ecommerce','{"products":[{"id":"sku","title":"QA book","price":7}]}'),
@@ -320,6 +322,74 @@ try {
   assert.equal(checkoutCount, 1);
   assert.equal(await view.evaluate(() => localStorage.getItem('studio:pending:store:41')), null);
   await mini.close();
+  phase = 'bot overview desktop and mobile';
+  await page.goto(origin + '/');
+  const overview = page.getByRole('list', { name: en.nav.overview, exact: true });
+  const card = overview.locator('a[href="/bots/smoke"]');
+  await card.getByText('Smoke Studio', { exact: true }).waitFor();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const label of [
+      en.bots.subscribers,
+      en.bots.volume24h,
+      en.bots.activeModules,
+      en.bots.miniApps,
+    ])
+      await card.getByText(label, { exact: true }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+    assert.ok(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  }
+  await card.click();
+  await page.waitForURL(origin + '/bots/smoke');
+  phase = 'workspace fixed links and pin controls';
+  await page.setViewportSize({ width: 1280, height: 844 });
+  const sidebar = page.getByRole('navigation', { name: en.nav.primary, exact: true });
+  const shortcuts = sidebar.getByRole('list', { name: en.nav.studio, exact: true });
+  const linksInWorkspace = () =>
+    shortcuts.getByRole('link').evaluateAll((items) => items.map((el) => el.getAttribute('href')));
+  const permanent = ['/', '/bots/smoke', '/bots/smoke/modules'];
+  await shortcuts.locator('a[href="/bots/smoke/modules"]').waitFor();
+  assert.deepEqual(await linksInWorkspace(), permanent);
+  assert.equal(await shortcuts.getByRole('button').count(), 0);
+  const group = sidebar.getByRole('button', { name: /messages and replies/i });
+  await group.click();
+  const messages = sidebar.getByRole('list', { name: en.features.groups.messages, exact: true });
+  const broadcastName = modulesEn.broadcast.name;
+  const pin = (name: string) => en.nav.pin.replace('{{name}}', name);
+  const unpin = (name: string) => en.nav.unpin.replace('{{name}}', name);
+  const broadcastButton = messages.getByRole('button', { name: pin(broadcastName), exact: true });
+  await broadcastButton.focus();
+  await broadcastButton.press('Enter');
+  const broadcastRoute = '/bots/smoke/m/broadcast';
+  const schedulerRoute = '/bots/smoke/m/scheduler';
+  await shortcuts.locator('a[href="' + broadcastRoute + '"]').waitFor();
+  assert.equal(page.url(), origin + '/bots/smoke');
+  assert.equal(
+    await messages.getByRole('button', { name: unpin(broadcastName) }).getAttribute('aria-pressed'),
+    'true',
+  );
+  await group.click();
+  assert.deepEqual(await linksInWorkspace(), [...permanent, broadcastRoute]);
+  const search = sidebar.getByRole('textbox', { name: en.nav.searchModules });
+  await search.fill('scheduler');
+  await sidebar.getByRole('button', { name: pin(modulesEn.scheduler.name), exact: true }).click();
+  assert.equal(await search.inputValue(), 'scheduler');
+  await search.press('Escape');
+  await shortcuts.locator('a[href="' + schedulerRoute + '"]').waitFor();
+  assert.deepEqual(await linksInWorkspace(), [...permanent, broadcastRoute, schedulerRoute]);
+  await page.reload();
+  await shortcuts.locator('a[href="' + schedulerRoute + '"]').waitFor();
+  assert.deepEqual(await linksInWorkspace(), [...permanent, broadcastRoute, schedulerRoute]);
+  await sidebar.getByRole('button', { name: en.nav.collapseSidebar, exact: true }).click();
+  await sidebar.getByRole('button', { name: en.nav.expandSidebar, exact: true }).last().waitFor();
+  assert.equal(await shortcuts.getByRole('button').count(), 0);
+  await shortcuts.getByRole('link', { name: modulesEn.scheduler.name, exact: true }).click();
+  await page.waitForURL(origin + schedulerRoute);
+  await sidebar.getByRole('button', { name: en.nav.expandSidebar, exact: true }).last().click();
+  await shortcuts.getByRole('button', { name: unpin(broadcastName), exact: true }).click();
+  assert.deepEqual(await linksInWorkspace(), [...permanent, schedulerRoute]);
+  assert.equal(page.url(), origin + schedulerRoute);
+
   phase = 'mobile translations';
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => localStorage.setItem('studio_language', 'tr'));
@@ -328,6 +398,31 @@ try {
   assert.equal(await page.locator('html').getAttribute('lang'), 'tr');
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2))
     throw new Error('Mobile overflow');
+  phase = 'mobile workspace pins';
+  await page.getByRole('button', { name: tr.nav.openMenu }).click();
+  const drawer = page.getByRole('navigation', { name: tr.nav.primary, exact: true });
+  const mobilePins = drawer.getByRole('list', { name: tr.nav.studio, exact: true });
+  const removeSchedule = tr.nav.unpin.replace('{{name}}', modulesTr.scheduler.name);
+  await mobilePins.getByRole('button', { name: removeSchedule, exact: true }).click();
+  assert.equal(await mobilePins.getByRole('link').count(), 3);
+  assert.equal(await mobilePins.getByRole('button').count(), 0);
+  const mobileSearch = drawer.getByRole('textbox', { name: tr.nav.searchModules });
+  await mobileSearch.fill('gece');
+  await drawer
+    .getByRole('button', {
+      name: tr.nav.pin.replace('{{name}}', modulesTr['night-mode'].name),
+      exact: true,
+    })
+    .click();
+  await drawer.getByRole('button', { name: tr.nav.clearSearch }).click();
+  const nightLink = mobilePins.locator('a[href="/bots/smoke/m/night-mode"]');
+  await nightLink.click();
+  await page.waitForURL(origin + '/bots/smoke/m/night-mode');
+  await mobilePins.waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await nightLink.waitFor();
+  assert.equal(await mobilePins.getByRole('link').count(), 4);
+  await page.setViewportSize({ width: 390, height: 844 });
   phase = 'mobile chat approval';
   await page.goto(origin + '/bots/smoke/m/connections', { waitUntil: 'domcontentloaded' });
   const autoApprove = page.getByLabel(tr.connections.autoApprove);
@@ -347,6 +442,440 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('switch', { name: tr.connections.autoApprove, checked: true }).waitFor();
 
+  phase = 'mobile moderation editor';
+  await page.goto(origin + '/bots/smoke/m/moderation');
+  await page.getByRole('combobox', { name: tr.connections.typeGroup, exact: true }).click();
+  await page.getByRole('option', { name: /Reading Club/ }).click();
+  const words = page.getByLabel(modulesTr.moderation.fields.blockedWords.label, { exact: true });
+  await words.pressSequentially('free crypto');
+  await words.press('Enter');
+  await words.pressSequentially('/sale/i');
+  const links = page.getByRole('switch', { name: modulesTr.moderation.fields.blockLinks.label });
+  await links.click();
+  const domains = page.getByLabel(modulesTr.moderation.fields.allowedDomains.label, {
+    exact: true,
+  });
+  await domains.fill('example.org');
+  const forwards = page.getByRole('switch', {
+    name: modulesTr.moderation.fields.deleteForwardedFiles.label,
+  });
+  await forwards.click();
+  assert.equal(
+    await page
+      .getByRole('switch', { name: modulesTr.moderation.fields.blocklistDelete.label })
+      .isChecked(),
+    true,
+  );
+  const persisted = page.waitForResponse(
+    (r) => r.url().endsWith('/chat-settings/-10042/moderation') && r.request().method() === 'PUT',
+  );
+  await page
+    .getByRole('button', { name: tr.ux.saveGroup.replace('{{name}}', 'Reading Club') })
+    .click();
+  assert.ok((await persisted).ok());
+  await page.reload();
+  await words.waitFor();
+  assert.equal(await words.inputValue(), 'free crypto\n/sale/i');
+  assert.equal(await links.isChecked(), true);
+
+  assert.equal(await domains.inputValue(), 'example.org');
+  assert.equal(await forwards.isChecked(), true);
+  phase = 'mobile night mode';
+  await page.goto(origin + '/bots/smoke/m/night-mode');
+  await page.getByRole('combobox', { name: tr.connections.typeGroup, exact: true }).click();
+  await page.getByRole('option', { name: /Reading Club/ }).click();
+  const night = modulesTr['night-mode'].fields;
+  const start = page.getByLabel(night.startTime.label);
+  const end = page.getByLabel(night.endTime.label);
+  assert.equal(await start.inputValue(), '00:00');
+  assert.equal(await end.inputValue(), '07:00');
+  await start.fill('23:30');
+  await end.fill('06:45');
+  const saveNight = page.waitForResponse(
+    (r) => r.url().endsWith('/chat-settings/-10042/night-mode') && r.request().method() === 'PUT',
+  );
+  await page
+    .getByRole('button', { name: tr.ux.saveGroup.replace('{{name}}', 'Reading Club') })
+    .click();
+  assert.ok((await saveNight).ok());
+  await page.reload();
+  assert.equal(await start.inputValue(), '23:30');
+  assert.equal(await end.inputValue(), '06:45');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+  phase = 'chat-specific pins';
+  const connected = (await (await ctx.request.get(origin + root + '/connections')).json()).data;
+  const club = connected.find((row: { title: string }) => row.title === 'Reading Club');
+  const chatPath = '/bots/smoke/chats/' + club.id;
+  await page.goto(origin + chatPath);
+  await page.getByRole('button', { name: tr.nav.openMenu }).click();
+  const chatPin = drawer.getByRole('button', {
+    name: tr.nav.pin.replace('{{name}}', modulesTr['night-mode'].name),
+    exact: true,
+  });
+  await chatPin.waitFor();
+  assert.equal(await mobilePins.getByRole('link').count(), 3);
+  await chatPin.click();
+  await mobilePins.locator('a[href="' + chatPath + '/night-mode"]').click();
+  await page.waitForURL(origin + chatPath + '/night-mode');
+  await page.reload();
+  await page.getByRole('button', { name: tr.nav.openMenu }).click();
+  await mobilePins.locator('a[href="' + chatPath + '/night-mode"]').waitFor();
+  assert.equal(await nightLink.count(), 0);
+  phase = 'embedded settings keep a single guide';
+  await page.goto(origin + '/bots/smoke/m/reactions');
+  await page.getByRole('heading', { name: tr.engagement.reactionSummary }).waitFor();
+  const reactionGuide = page.locator('summary').filter({ hasText: modulesTr.reactions.name });
+  await reactionGuide.click();
+  await page
+    .locator('details[open]')
+    .getByText(modulesTr.reactions.fields.pointsPerReaction.help, { exact: true })
+    .waitFor();
+  assert.equal(await reactionGuide.count(), 1);
+  phase = 'mobile guide and sharing permissions';
+  await page.goto(origin + '/bots/smoke/m/locks');
+  const locks = modulesTr.locks;
+  const guide = page.locator('summary').filter({ hasText: locks.name });
+  const openGuide = page.locator('details[open]').filter({ has: guide });
+  await guide.click();
+  await openGuide.getByText(locks.docs.setup[0], { exact: true }).waitFor();
+  await openGuide.getByText(locks.fields.allowlist.help, { exact: true }).waitFor();
+  await openGuide.getByText(locks.docs.troubleshooting[0], { exact: true }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+  await guide.click();
+  await page.getByRole('combobox', { name: tr.connections.typeGroup, exact: true }).click();
+  await page.getByRole('option', { name: /Reading Club/ }).click();
+  const findType = page.getByRole('textbox', { name: locks.picker.search });
+  const pdf = page.getByRole('checkbox', { name: locks.types.document, exact: true });
+  const urlLock = page.getByRole('checkbox', { name: locks.types.url, exact: true });
+  await findType.fill('pdf');
+  assert.equal(await page.getByRole('checkbox').count(), 1);
+  await pdf.check();
+  await page.getByText(locks.picker.files).waitFor();
+  await findType.fill('missing-key');
+  await page.getByText(locks.picker.empty).waitFor();
+  await page.getByRole('button', { name: locks.picker.links }).click();
+  await findType.clear();
+  assert.equal(await page.getByRole('checkbox').count(), Object.keys(locks.types).length);
+  assert.ok(await urlLock.isChecked());
+  assert.ok(await pdf.isChecked());
+  const allow = page.getByRole('textbox', { name: locks.fields.allowlist.label });
+  await allow.fill('command:/id\nstickerpack:Pack');
+  async function saveLocks() {
+    const saved = page.waitForResponse(
+      (r) => r.url().endsWith('/chat-settings/-10042/locks') && r.request().method() === 'PUT',
+    );
+    await page
+      .getByRole('button', { name: tr.ux.saveGroup.replace('{{name}}', 'Reading Club') })
+      .click();
+    assert.ok((await saved).ok());
+  }
+  await saveLocks();
+  await page.goto(origin + chatPath + '/locks');
+  await guide.waitFor();
+  assert.ok(await pdf.isChecked());
+  assert.ok(await urlLock.isChecked());
+  assert.equal(await allow.inputValue(), 'command:/id\nstickerpack:pack');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+  const allTypes = page.getByRole('checkbox', { name: locks.types.all, exact: true });
+  await allTypes.check();
+  await page.getByText(locks.picker.all, { exact: true }).waitFor();
+  await allTypes.uncheck();
+  await pdf.uncheck();
+  assert.ok(await urlLock.isChecked());
+  await page.getByRole('button', { name: locks.picker.clear }).click();
+  await saveLocks();
+  await page.reload();
+  assert.equal(await urlLock.isChecked(), false);
+  assert.equal(await pdf.isChecked(), false);
+  assert.equal(await allow.inputValue(), 'command:/id\nstickerpack:pack');
+  phase = 'mobile group and channel scheduling';
+  const seed = new Database(dbPath);
+  try {
+    seed.exec(
+      "INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('smoke',-10093,'Club News','channel')",
+    );
+  } finally {
+    seed.close();
+  }
+  const targetShortcut = (name: string) => dialog.getByRole('button', { name, exact: true });
+  const selectedCount = (n: number) =>
+    dialog
+      .getByText(tr.connections.selectedTargets.replace('{{total}}', String(n)), { exact: true })
+      .waitFor();
+  await page.goto(origin + '/bots/smoke/m/scheduler');
+  await page.getByRole('button', { name: tr.ux.add.scheduler, exact: true }).click();
+  await dialog
+    .getByRole('combobox', { name: modulesTr.scheduler.fields.targetChatId.label })
+    .click();
+  assert.ok(await targetShortcut(tr.connections.selectAllChannels).isDisabled());
+  await page.getByRole('option', { name: /Reading Club/ }).click();
+  await page.keyboard.press('Escape');
+  await dialog
+    .getByRole('button', { name: tr.connections.approveSelect, disabled: false })
+    .first()
+    .click();
+  await dialog
+    .getByText(/Kanal · Club News · -10093/)
+    .first()
+    .waitFor();
+  await dialog
+    .getByLabel(modulesTr.scheduler.fields.messageText.label, { exact: true })
+    .fill('Merhaba');
+  await dialog.getByText(tr.common.plus1h, { exact: true }).click();
+  const scheduled = page.waitForResponse(
+    (r) => r.url().endsWith('/scheduler/posts') && r.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: tr.actions.save, exact: true }).click();
+  const queued = await scheduled;
+  assert.ok(queued.ok());
+  const targets = (await queued.json()).data.map(
+    (row: { targetChatId: string }) => row.targetChatId,
+  );
+  assert.deepEqual(targets.sort(), ['-10042', '-10093']);
+  await page.reload();
+  await page.getByRole('button', { name: tr.ux.add.scheduler, exact: true }).click();
+  await dialog
+    .getByRole('combobox', { name: modulesTr.scheduler.fields.targetChatId.label })
+    .click();
+  phase = 'channel-only scheduling after reload';
+  await page.getByRole('option', { name: /Kanal · Club News/ }).click();
+  await page.keyboard.press('Escape');
+  await dialog
+    .getByLabel(modulesTr.scheduler.fields.messageText.label, { exact: true })
+    .fill('Yalnızca kanal');
+  await dialog.getByText(tr.common.plus24h, { exact: true }).click();
+  const channelOnly = page.waitForResponse(
+    (r) => r.url().endsWith('/scheduler/posts') && r.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: tr.actions.save, exact: true }).click();
+  const channelResponse = await channelOnly;
+  assert.ok(channelResponse.ok());
+  const channelPosts = (await channelResponse.json()).data;
+  assert.equal(channelPosts.length, 1);
+  assert.equal(channelPosts[0].targetChatId, '-10093');
+  assert.equal(channelPosts[0].status, 'pending');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+
+  phase = 'mobile bulk scheduling for active groups, supergroups and channels';
+  const extra = new Database(dbPath);
+  try {
+    extra.exec(`INSERT INTO chat_connections(id,bot_id,chat_id,title,type,is_active) VALUES
+      ('writing','smoke','-77','Writing Club','group',1),
+      ('events','smoke','-10094','Club Events','channel',1),
+      ('archived','smoke','-10095','Archived','channel',0),
+      ('inactive','smoke','-78','Inactive','group',0);
+      INSERT INTO bot_groups(bot_id,chat_id,title,type) VALUES ('smoke',-10096,'Unapproved','channel');`);
+  } finally {
+    extra.close();
+  }
+  await page.reload();
+  await page.getByRole('button', { name: tr.ux.add.scheduler, exact: true }).click();
+  const allChats = targetShortcut(tr.connections.selectAll);
+  await selectedCount(0);
+  await allChats.click();
+  await selectedCount(4);
+  await targetShortcut(tr.connections.selectAllGroups).click();
+  await selectedCount(2);
+  await dialog.getByText(/Reading Club · -10042/).waitFor();
+  await dialog.getByText(/Writing Club · -77/).waitFor();
+  await targetShortcut(tr.connections.selectAllChannels).click();
+  await selectedCount(2);
+  await dialog.getByText(/Club News · -10093/).waitFor();
+  await dialog.getByText(/Club Events · -10094/).waitFor();
+  const targetsInput = dialog.getByRole('combobox', {
+    name: modulesTr.scheduler.fields.targetChatId.label,
+  });
+  await targetsInput.click();
+  await page.getByRole('option', { name: /Club Events/ }).click();
+  await page.keyboard.press('Escape');
+  await selectedCount(1);
+  await targetShortcut(tr.connections.clearTargets).click();
+  await selectedCount(0);
+  await allChats.click();
+  await allChats.click();
+  await selectedCount(4);
+  assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
+  await dialog
+    .getByLabel(modulesTr.scheduler.fields.messageText.label, { exact: true })
+    .fill('Toplu duyuru');
+  await dialog.getByText(tr.common.plus1h, { exact: true }).click();
+  const bulkRequest = page.waitForResponse(
+    (r) => r.url().endsWith('/scheduler/posts') && r.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: tr.actions.save, exact: true }).click();
+  const bulkResponse = await bulkRequest;
+  assert.ok(bulkResponse.ok());
+  const posts: {
+    targetChatId: string;
+    scheduledAt: string;
+    messageText: string;
+    status: string;
+  }[] = (await bulkResponse.json()).data;
+  assert.deepEqual(posts.map((p) => p.targetChatId).sort(), ['-10042', '-10093', '-10094', '-77']);
+  assert.ok(
+    posts.every(
+      (p) =>
+        p.status === 'pending' &&
+        p.messageText === 'Toplu duyuru' &&
+        p.scheduledAt === posts[0].scheduledAt &&
+        Date.parse(p.scheduledAt) > Date.now(),
+    ),
+  );
+  await dialog.waitFor({ state: 'hidden' });
+
+  phase = 'edit and cancel a mixed schedule on mobile';
+  const plan = page.getByRole('article').filter({ hasText: 'Toplu duyuru' });
+  await plan.getByRole('button', { name: tr.plans.edit, exact: true }).click();
+  await selectedCount(4);
+  await targetShortcut(tr.connections.selectAllChannels).click();
+  await selectedCount(2);
+  const editText = dialog.getByLabel(modulesTr.scheduler.fields.messageText.label, { exact: true });
+  await editText.fill('Toplu güncelleme');
+  await dialog.getByRole('button', { name: tr.buttons.addButton, exact: true }).click();
+  await dialog.getByLabel(tr.buttons.text, { exact: true }).fill('Program');
+  await dialog.getByLabel(tr.buttons.url, { exact: true }).fill('https://example.org/program');
+  await dialog.getByText(tr.common.plus24h, { exact: true }).click();
+  const saveEdit = () => dialog.getByRole('button', { name: tr.actions.save, exact: true }).click();
+  const batchResult = () =>
+    page.waitForResponse((r) => r.url().endsWith('/batch') && r.request().method() === 'POST');
+  const changedBatch = batchResult();
+  await saveEdit();
+  assert.ok((await changedBatch).ok());
+  const revised = page.getByRole('article').filter({ hasText: 'Toplu güncelleme' });
+  await revised.locator('summary').click();
+  assert.equal(await revised.getByRole('button', { name: tr.plans.editOne }).count(), 2);
+  await revised.getByRole('button', { name: tr.plans.editOne }).first().click();
+  assert.equal(await dialog.getByLabel(tr.buttons.text, { exact: true }).inputValue(), 'Program');
+  await editText.fill('Tek kanala özel');
+  await saveEdit();
+  await revised.getByText('Tek kanala özel', { exact: true }).first().waitFor();
+  const readPlan = async () =>
+    (
+      (await (await ctx.request.get(origin + root + '/scheduler/posts')).json()).data as {
+        status: string;
+        messageText: string;
+        scheduledAt: string;
+        batchId: string;
+        buttonsJson: string;
+      }[]
+    ).filter((p) => ['Tek kanala özel', 'Toplu güncelleme'].includes(p.messageText));
+  const afterEdit = await readPlan();
+  assert.equal(afterEdit.length, 2);
+  assert.ok(
+    afterEdit.every((p) => JSON.parse(p.buttonsJson)[0].url === 'https://example.org/program'),
+  );
+  assert.equal(afterEdit[0].batchId, afterEdit[1].batchId);
+  assert.ok(afterEdit.every((p) => Date.parse(p.scheduledAt) > Date.parse(posts[0].scheduledAt)));
+  await revised.getByRole('button', { name: tr.plans.cancel, exact: true }).click();
+  await dialog.getByRole('button', { name: tr.actions.cancel, exact: true }).click();
+  assert.ok((await readPlan()).every((p) => p.status === 'pending'));
+  await revised.getByRole('button', { name: tr.plans.cancel, exact: true }).click();
+  const cancelled = batchResult();
+  await dialog.getByRole('button', { name: tr.actions.confirm, exact: true }).click();
+  assert.ok((await cancelled).ok());
+  assert.ok((await readPlan()).every((p) => p.status === 'cancelled'));
+  await page.reload();
+  await revised.getByText('2 ' + tr.plans.cancelled, { exact: true }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
+
+  phase = 'retry confirmed failures and group legacy plans';
+  const batchSeed = new Database(dbPath);
+  try {
+    batchSeed.exec(`INSERT INTO scheduled_posts(id,bot_id,batch_id,target_chat_id,message_text,scheduled_at,status) VALUES
+      ('fail1','smoke','partial','-10093','Tekrar','2030-01-01T00:00:00Z','failed'),
+      ('fail2','smoke','partial','-10094','Tekrar','2030-01-01T00:00:00Z','done'),
+      ('fail3','smoke','partial','-77','Tekrar','2030-01-01T00:00:00Z','unconfirmed'),
+      ('old1','smoke',null,'-10093','Eski plan','2030-01-01T00:00:00Z','pending'),
+      ('old2','smoke',null,'-10094','Eski plan','2030-01-01T00:00:00Z','pending');`);
+  } finally {
+    batchSeed.close();
+  }
+  await page.reload();
+  const again = page.getByRole('article').filter({ hasText: 'Tekrar' });
+  const retried = batchResult();
+  await again.getByRole('button', { name: tr.plans.retry }).click();
+  assert.equal((await (await retried).json()).data.count, 1);
+  await again.getByText('1 ' + tr.plans.pending, { exact: true }).waitFor();
+  const oldPosts = page.getByRole('checkbox', { name: tr.plans.pick });
+  await oldPosts.first().check();
+  await oldPosts.last().check();
+  await page.getByRole('button', { name: tr.plans.merge }).click();
+  const merged = batchResult();
+  await dialog.getByRole('button', { name: tr.actions.confirm, exact: true }).click();
+  assert.equal((await (await merged).json()).data.count, 2);
+  await page
+    .getByRole('article')
+    .filter({ hasText: 'Eski plan' })
+    .getByRole('button', { name: tr.plans.edit, exact: true })
+    .waitFor();
+
+  for (const [moduleKey, shortcut, total] of [
+    ['paid-media', tr.connections.selectAll, 4],
+    ['message-score', tr.connections.selectAll, 4],
+    ['ai-assistant', tr.connections.selectAllGroups, 2],
+    ['giveaways', tr.connections.selectAllChannels, 2],
+  ] as const) {
+    phase = 'shared target shortcuts ' + moduleKey;
+    await page.goto(origin + '/bots/smoke/m/' + moduleKey);
+    if (moduleKey === 'giveaways')
+      await page.getByRole('button', { name: tr.ux.add.giveaways, exact: true }).click();
+    await page.getByRole('button', { name: shortcut, exact: true }).click();
+    await page
+      .getByText(tr.connections.selectedTargets.replace('{{total}}', String(total)), {
+        exact: true,
+      })
+      .first()
+      .waitFor();
+    if (total === 2)
+      assert.equal(
+        await page.getByRole('button', { name: tr.connections.selectAll, exact: true }).count(),
+        0,
+      );
+    if (moduleKey === 'paid-media') {
+      phase = 'paid media recovery skips a successful delivery';
+      const attempts: { chatId: string; requestId: string }[] = [];
+      await page.route('**/monetization/paid-media/send', async (route) => {
+        attempts.push(route.request().postDataJSON());
+        if (attempts.length === 2)
+          return route.fulfill({
+            status: 409,
+            json: { success: false, error: { code: 'CONFLICT', message: 'interrupted' } },
+          });
+        await route.fulfill({ json: { success: true, data: { ok: true } } });
+      });
+      await page
+        .getByLabel(tr.monetization.mediaUrl, { exact: true })
+        .fill('https://example.org/photo.jpg');
+      await page.getByRole('button', { name: tr.monetization.sendPaidMedia, exact: true }).click();
+      await page.getByRole('button', { name: tr.ux.retryRemaining, exact: true }).waitFor();
+      await page.reload();
+      await page.getByRole('button', { name: tr.ux.retryRemaining, exact: true }).click();
+      await page.getByText(tr.monetization.paidMediaSent, { exact: true }).first().waitFor();
+      assert.equal(attempts.length, 5);
+      assert.equal(attempts[1].requestId, attempts[2].requestId);
+      assert.equal(new Set(attempts.map((a) => a.chatId)).size, 4);
+      assert.equal(attempts.filter((a) => a.chatId === attempts[0].chatId).length, 1);
+    }
+    if (moduleKey === 'message-score') {
+      await page.getByRole('button', { name: tr.messageScore.saveAsSchedule }).click();
+      await targetShortcut(tr.connections.selectAllGroups).click();
+      await selectedCount(2);
+      const createdScore = page.waitForResponse(
+        (r) => r.url().endsWith('/message-score/schedules') && r.request().method() === 'POST',
+      );
+      await saveEdit();
+      const result = await createdScore;
+      assert.ok(result.ok());
+      assert.deepEqual(JSON.parse((await result.json()).data.chat_ids_json).sort(), [
+        '-10042',
+        '-77',
+      ]);
+    }
+    if (moduleKey === 'ai-assistant' || moduleKey === 'giveaways')
+      await page.getByRole('button', { name: tr.connections.clearTargets, exact: true }).click();
+  }
+
   phase = 'encrypted backup';
   const backup = await ctx.request.post(origin + '/api/backup');
   assert.ok(backup.ok(), 'Backup returned HTTP ' + backup.status());
@@ -358,7 +887,7 @@ try {
   assert.ok(bytes.length > 1000 && !bytes.includes(Buffer.from('SQLite format 3')));
   assert.equal(issues.length, 0, issues.join(', '));
   console.log(
-    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, Turkish mobile layout, chat approval and encrypted download.',
+    'Verified fresh and repeated migration, production boot, login, saved webhook, reload, rotation, A/B winner and resume, CSV download, payment review, signed Mini App forms and support, simulated invoice recovery, responsive bot cards, fixed workspace links, keyboard, search, compact rail, mobile and chat pins, Turkish mobile layout, chat approval, moderation settings, usage guides, lock presets and saved exceptions, night mode, mixed, channel-only and bulk scheduling, editing, cancellation, recovery, legacy grouping, cross-module shortcuts and encrypted download.',
   );
 } catch (error) {
   // Never echo generated keys, API bodies or DOM text.

@@ -1,3 +1,4 @@
+import { TargetShortcuts } from './TargetShortcuts';
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -455,42 +456,51 @@ export function ConnectionMultiSelect({
   }
 
   return (
-    <TextField
-      select
-      label={label}
-      size="small"
-      fullWidth
-      disabled={syncing}
-      value={currentValue}
-      onChange={(event) => onChange((event.target.value as unknown as string[]).map(String))}
-      helperText={helperText}
-      slotProps={{
-        select: {
-          multiple: true,
-          renderValue: (selected) => (
-            <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
-              {(selected as string[]).map((chatId) => (
-                <Chip
-                  key={chatId}
-                  size="small"
-                  label={optionByValue.get(chatId)?.label ?? chatId}
-                />
-              ))}
-            </Stack>
-          ),
-        },
-      }}
-    >
-      {loading ? (
-        <MenuItem disabled>{t('common.loading')}</MenuItem>
-      ) : (
-        options.map((option) => (
-          <MenuItem key={option.value} value={option.value}>
-            {option.label}
-          </MenuItem>
-        ))
-      )}
-    </TextField>
+    <Stack spacing={1.25} sx={{ minWidth: 0 }}>
+      <TargetShortcuts
+        types={types ?? ['group', 'supergroup', 'channel']}
+        connections={connections}
+        value={currentValue}
+        onChange={onChange}
+        disabled={syncing || loading}
+      />
+      <TextField
+        select
+        label={label}
+        size="small"
+        fullWidth
+        disabled={syncing}
+        value={currentValue}
+        onChange={(event) => onChange((event.target.value as unknown as string[]).map(String))}
+        helperText={helperText}
+        slotProps={{
+          select: {
+            multiple: true,
+            renderValue: (selected) => (
+              <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                {(selected as string[]).map((chatId) => (
+                  <Chip
+                    key={chatId}
+                    size="small"
+                    label={optionByValue.get(chatId)?.label ?? chatId}
+                  />
+                ))}
+              </Stack>
+            ),
+          },
+        }}
+      >
+        {loading ? (
+          <MenuItem disabled>{t('common.loading')}</MenuItem>
+        ) : (
+          options.map((option) => (
+            <MenuItem key={option.value} value={option.value}>
+              {option.label}
+            </MenuItem>
+          ))
+        )}
+      </TextField>
+    </Stack>
   );
 }
 

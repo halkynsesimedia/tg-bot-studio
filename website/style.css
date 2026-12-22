@@ -1023,6 +1023,10 @@ footer p {
 .step .module-index p {
   margin: 1px 0 0;
 }
+.lock-reference summary {
+  cursor: pointer;
+  font-weight: 600;
+}
 .module-fields {
   display: grid;
   gap: 13px;

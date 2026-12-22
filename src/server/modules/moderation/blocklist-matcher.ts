@@ -6,6 +6,32 @@
  * @module modules/moderation/blocklist-matcher
  */
 import type { Message, User } from 'grammy/types';
+import { RE2JS } from 're2js';
+
+// Configured patterns run against untrusted messages on the poller's thread.
+// Bound the cache and avoid backtracking for both regex and wildcard rules.
+const patterns = new Map<string, RE2JS | null>();
+function matches(source: string, text: string, flags = 'i'): boolean {
+  if (!source || !/^[gimsu]*$/.test(flags)) return false;
+  const key = flags + '/' + source;
+  let pattern = patterns.get(key);
+  if (pattern === undefined) {
+    try {
+      pattern = RE2JS.compile(
+        source,
+        (flags.includes('i') ? RE2JS.CASE_INSENSITIVE : 0) |
+          (flags.includes('m') ? RE2JS.MULTILINE : 0) |
+          (flags.includes('s') ? RE2JS.DOTALL : 0),
+      );
+    } catch {
+      // An invalid entry must not suppress other rules.
+      pattern = null;
+    }
+    if (patterns.size >= 256) patterns.delete(patterns.keys().next().value!);
+    patterns.set(key, pattern);
+  }
+  return pattern?.test(text) ?? false;
+}
 
 /** Result of a successful blocklist evaluation. */
 export interface BlocklistMatch {
@@ -23,11 +49,7 @@ export interface BlocklistMatch {
  */
 function wildcardIncludes(haystack: string, pattern: string): boolean {
   if (!/[*?\\]/.test(pattern)) return haystack.includes(pattern);
-  try {
-    return new RegExp(wildcardToRegexSource(pattern), 'i').test(haystack);
-  } catch {
-    return false;
-  }
+  return matches(wildcardToRegexSource(pattern), haystack);
 }
 
 /** Normalizes text: accent folding, whitespace collapse, lowercase. */
@@ -35,6 +57,8 @@ function normalize(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .replace(/[\u200b\ufeff]/g, '')
     .replace(/\s+/g, ' ')
     .toLowerCase();
 }
@@ -95,7 +119,7 @@ function parseCompactDuration(text: string): number | undefined {
 
 /** Splits `{action [duration]}` suffix off a trigger entry. */
 function parseEntry(raw: string): { body: string; action?: string; durationSeconds?: number } {
-  const match = raw.match(/\s*\{([a-z]+)(?:\s+([\dsmh]+))?\}\s*$/i);
+  const match = raw.match(/\s*\{([a-z]+)(?:\s+([\dsmhd]+))?\}\s*$/i);
   if (!match) return { body: raw.trim() };
   return {
     body: raw.slice(0, match.index).trim(),
@@ -141,14 +165,23 @@ export function matchBlocklist(
         : null;
 
   for (const raw of triggers) {
-    if (!raw || !raw.trim()) continue;
+    if (typeof raw !== 'string' || !raw.trim()) continue;
     const { body, action, durationSeconds } = parseEntry(raw);
     if (!body) continue;
+
+    // Regex rules operate on original content, including case and line breaks.
+    const slash = body.lastIndexOf('/');
+    if (body.startsWith('/') && slash > 0) {
+      if (text && matches(body.slice(1, slash), text, body.slice(slash + 1))) {
+        return { trigger: raw, action, durationSeconds };
+      }
+      continue;
+    }
 
     // Non-text trigger families.
     if (body.startsWith('file:')) {
       const pattern = body.slice('file:'.length);
-      if (fileName && new RegExp(`^${wildcardToRegexSource(pattern)}$`, 'i').test(fileName)) {
+      if (fileName && matches('^' + wildcardToRegexSource(pattern) + '$', fileName)) {
         return { trigger: raw, action, durationSeconds };
       }
       continue;
@@ -206,13 +239,12 @@ export function matchBlocklist(
 
     // Default: wildcard word/phrase match on normalized text.
     const source = wildcardToRegexSource(normalize(body));
-    if (!source) continue;
-    try {
-      if (new RegExp(`(^|\\s)${source}(\\s|$)`, 'i').test(normalized)) {
-        return { trigger: raw, action, durationSeconds };
-      }
-    } catch {
-      // Malformed wildcard entries are tolerated (reference-like leniency).
+    const boundary = '[^\\p{L}\\p{N}\\p{M}_]';
+    if (
+      normalized &&
+      matches('(^|' + boundary + ')' + source + '($|' + boundary + ')', normalized)
+    ) {
+      return { trigger: raw, action, durationSeconds };
     }
   }
   return null;

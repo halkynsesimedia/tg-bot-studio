@@ -1,3 +1,4 @@
+import { ScreenGuide } from '../components/ModuleGuide';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
@@ -161,6 +162,7 @@ export default function ConnectionSettingsPage(): React.ReactElement {
         }
       />
 
+      <ScreenGuide topic="chat" name={t('nav.chatOverview')} />
       <Card variant="outlined" sx={{ mb: 2 }}>
         <CardContent>
           <LiveTelegramProfile

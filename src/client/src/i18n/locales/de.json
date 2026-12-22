@@ -51,6 +51,8 @@
     "selectBotHint": "Wähle einen zu verwaltenden Bot",
     "noBots": "Keine Bots registriert",
     "allBots": "Alle Bots anzeigen",
+    "pin": "{{name}} im Arbeitsbereich anheften",
+    "unpin": "{{name}} vom Arbeitsbereich lösen",
     "workspace": "Arbeitsbereich",
     "categories": {
       "directory": "Verzeichnis & Inhalte",
@@ -108,7 +110,8 @@
     "paused": "Pausiert",
     "retrying": "Erneuter Versuch",
     "unconfirmed": "Zustellung vor erneutem Versand prüfen",
-    "sending": "Wird gesendet"
+    "sending": "Wird gesendet",
+    "cancelled": "Abgebrochen"
   },
   "bots": {
     "addTitle": "Bot hinzufügen",
@@ -168,7 +171,7 @@
     "moreActions": "Weitere Aktionen",
     "openTelegram": "In Telegram testen",
     "runtimeInfo": "Laufzeit-Details",
-    "timezoneDesc": "Geplante Sendungen, tägliche Zurücksetzungen und Ruhezeiten laufen nach dieser Zeitzone.",
+    "timezoneDesc": "Wiederkehrende Ranglisten verwenden diese Zeitzone. Der Nachtmodus nutzt die Gruppenzone, der Beitragseditor die Gerätezeit.",
     "quickAccess": "Schnellzugriff & Werkzeuge",
     "viewAllModules": "Alle Module anzeigen",
     "enabledModulesTitle": "Aktive Funktionen",
@@ -247,7 +250,15 @@
     "username": "Benutzername",
     "usernameOptional": "Benutzername (optional)",
     "usernamePlaceholder": "meinkanal",
-    "recordsAria": "Einträge von {{name}}"
+    "recordsAria": "Einträge von {{name}}",
+    "scheduleHint": "Die Schnellauswahl ersetzt die bisherige Liste. Danach kannst du einzelne Ziele hinzufügen oder entfernen. Der Bot braucht in jedem Kanal das Recht zum Veröffentlichen.",
+    "addChannel": "Kanal verbinden",
+    "approveSelect": "Bestätigen und auswählen",
+    "selectAll": "Alle auswählen",
+    "selectAllGroups": "Alle Gruppen auswählen",
+    "selectAllChannels": "Alle Kanäle auswählen",
+    "selectedTargets": "Ausgewählt ({{total}})",
+    "clearTargets": "Auswahl aufheben"
   },
   "help": {
     "open": "Dokumentation & Einrichtungsleitfaden",
@@ -256,7 +267,31 @@
     "placeholders": "Variablen & Platzhalter",
     "troubleshooting": "Fehlerbehebung & Ratenlimits",
     "escHint": "zum Schließen",
-    "placeholdersHint": "Klicke auf eine Variablenkarte, um sie zu kopieren. Platzhalter funktionieren in jedem Nachrichtenfeld dieses Moduls."
+    "placeholdersHint": "Klicke auf eine Variablenkarte, um sie zu kopieren. Platzhalter funktionieren in jedem Nachrichtenfeld dieses Moduls.",
+    "howTo": "Anleitung für {{name}}",
+    "fieldGuide": "Was gehört in welches Feld?",
+    "screens": {
+      "bots": [
+        "Status und Nachrichten der letzten 24 Stunden vergleichen. Botnamen zur Verwaltung öffnen.",
+        "Bot hinzufügen, Token von BotFather prüfen und speichern. Token geheim halten."
+      ],
+      "dashboard": [
+        "Botnamen und Status prüfen. Modul aktivieren und für Gruppenaufgaben die Chatverbindung bestätigen.",
+        "Pinnadel neben Funktion oder Suchtreffer erneut drücken, um die Verknüpfung zu lösen. Die Auswahl gilt in diesem Browser pro Bot und Chat."
+      ],
+      "features": [
+        "Nach Aufgabe suchen. Bei leerer Liste Kategorie und Status zurücksetzen.",
+        "Funktion öffnen, Anleitung folgen und speichern. Für Gruppen ein Ziel wählen. Anheften allein aktiviert kein Modul."
+      ],
+      "chat": [
+        "Chatnamen prüfen. Passendes Modul aus der Liste hinzufügen und aktivieren. Nur kompatible Funktionen erscheinen.",
+        "Modul öffnen und für den genannten Chat speichern. Bei fehlendem Chat Freigabe und Telegram-Rechte prüfen."
+      ],
+      "security": [
+        "Gerät, Browser und letzte Aktivität prüfen. Unbekannte Sitzungen beenden. Andere abmelden behält die aktuelle Sitzung.",
+        "Zum Wechsel bisherigen und neuen Admin-Schlüssel eingeben. Neuen Schlüssel sicher speichern und Ereignisprotokoll prüfen."
+      ]
+    }
   },
   "crud": {
     "moveUp": "Nach oben",
@@ -305,7 +340,16 @@
     "SCHEDULE_FUTURE": "Wähle ein Datum und eine Uhrzeit in der Zukunft.",
     "APP_NAME_REQUIRED": "Gib deiner App einen Namen.",
     "FORM_CHANGED": "Das Formular wurde in einem anderen Tab geändert. Öffne die neue Version oder behalte deinen Entwurf zum erneuten Speichern.",
-    "SESSION_KEY_UNAVAILABLE": "Sitzungsschlüssel fehlt. Stelle frühere Schlüssel wieder her oder verbinde die betroffenen Konten neu."
+    "SESSION_KEY_UNAVAILABLE": "Sitzungsschlüssel fehlt. Stelle frühere Schlüssel wieder her oder verbinde die betroffenen Konten neu.",
+    "MODERATION_DURATION": "Gib eine Dauer von 60 Sekunden bis 365 Tagen ein. 0 verwendet den Standardwert.",
+    "CHANNEL_LOOKUP": "Prüfe die Kanal-ID oder den Benutzernamen und den Bot-Zugriff.",
+    "CHANNEL_POST_RIGHTS": "Veröffentlichungsrechte konnten nicht bestätigt werden. Prüfe die Adminrechte des Bots.",
+    "NIGHT_SCHEDULE": "Wähle zwei unterschiedliche Zeiten und eine gültige Zeitzone.",
+    "NIGHT_GROUP": "Wähle eine aktive, bestätigte Gruppe.",
+    "NIGHT_RESTORE": "Rechte konnten nicht wiederhergestellt werden. Prüfe die Adminrechte des Bots.",
+    "FILTER_DOMAIN": "Gib pro Zeile eine Domain ohne Protokoll und Pfad ein.",
+    "PLAN_CHANGED": "Zustellung geändert. Aktualisiere die Liste und versuche es erneut.",
+    "PLAN_DUPLICATE": "Wähle einen Beitrag pro Chat. Bearbeitete Ziele können nicht erneut hinzugefügt werden."
   },
   "common": {
     "search": "Suche",
@@ -934,7 +978,9 @@
     "colBlockedAt": "Gesperrt am",
     "colActions": "Aktionen",
     "invalidTelegramId": "Gib eine numerische Telegram-ID ein.",
-    "blockHelp": "Sperrt den Benutzer studio-weit für diesen Bot: Private Nachrichten werden verworfen und Support-Abläufe bleiben versperrt."
+    "blockHelp": "Sperrt den Benutzer studio-weit für diesen Bot: Private Nachrichten werden verworfen und Support-Abläufe bleiben versperrt.",
+    "hint": "Wähle eine Gruppe. Der Bot muss Nachrichten löschen können. Admins und freigegebene Mitglieder sind ausgenommen.",
+    "off": "Der Filter ist für diesen Bot aus. Aktiviere ihn für die gespeicherten Gruppen."
   },
   "updates": {
     "title": "Software-Updates",
@@ -1350,6 +1396,22 @@
       "menuStyle": {
         "flat": "Eine Liste",
         "categorized": "Nach Überschriften gruppieren"
+      },
+      "blocklistMode": {
+        "nothing": "Keine Strafe",
+        "warn": "Verwarnen",
+        "kick": "Entfernen",
+        "ban": "Sperren",
+        "tban": "Zeitweise sperren",
+        "mute": "Stummschalten",
+        "tmute": "Zeitweise stummschalten"
+      },
+      "floodMode": {
+        "kick": "Entfernen",
+        "ban": "Sperren",
+        "tban": "Zeitweise sperren",
+        "mute": "Stummschalten",
+        "tmute": "Zeitweise stummschalten"
       }
     },
     "moreSettings": "Weitere Einstellungen",
@@ -1484,6 +1546,36 @@
     "historyResult": "{{checked}} Telegram-Transaktionen geprüft. {{imported}} Belege zur Prüfung hinzugefügt. Keine automatische Lieferung. Vor der Freigabe alle Seiten und Rückerstattungen prüfen.",
     "confirmHistory": "Prüfen Sie, dass Zahlung {{id}} weder erstattet noch anderweitig erfüllt wurde. Bei Übereinstimmung wird die Bestellung als bezahlt markiert und die Lieferung eingereiht. Fortfahren?",
     "refund": "Erstattung erfasst. Lieferung gesperrt."
+  },
+  "nightMode": {
+    "hint": "Der Bot muss Mitglieder einschränken dürfen. Die Zeiten gelten täglich. Danach werden die bisherigen Senderechte wiederhergestellt.",
+    "off": "Aktiviere den Nachtmodus für diesen Bot und speichere die Gruppenzeiten."
+  },
+  "plans": {
+    "search": "Beiträge, Chats oder Termine suchen",
+    "empty": "Keine passenden Beiträge",
+    "summary": "{{total}} Ziele · {{groups}} Gruppen · {{channels}} Kanäle",
+    "mixed": "Verschiedene Zeiten",
+    "done": "gesendet",
+    "pending": "ausstehend",
+    "failed": "fehlgeschlagen",
+    "unknown": "prüfen",
+    "sending": "im Versand",
+    "cancelled": "abgebrochen",
+    "edit": "Alle bearbeiten",
+    "editOne": "Diesen Chat bearbeiten",
+    "cancel": "Alle abbrechen",
+    "cancelOne": "Beitrag abbrechen",
+    "retry": "Fehlgeschlagene erneut versuchen",
+    "details": "Zustelldetails",
+    "legacy": "Wähle je Chat einen älteren ausstehenden Beitrag zur gemeinsamen Verwaltung.",
+    "pick": "Zum Gruppieren auswählen",
+    "merge": "Auswahl gruppieren",
+    "mergeHint": "{{total}} Beiträge gruppieren? Nachrichten und Zeiten bleiben erhalten. Jetzt wird nichts gesendet.",
+    "cancelHint": "{{total}} ausstehende Zustellungen abbrechen? Gesendete Nachrichten und Dateien bleiben in Telegram.",
+    "saved": "Änderungen gespeichert",
+    "editHint": "Nur ausstehende Ziele sind bearbeitbar. Geänderte Felder gelten für alle ausgewählten Chats. Andere Felder behalten individuelle Werte. Neue Chats übernehmen den angezeigten Beitrag. Entfernte Chats erhalten den ausstehenden Beitrag nicht.",
+    "scoreLimit": "Wähle höchstens 50 Ziele je Rangliste."
   },
   "youtubeRss": {
     "addChannel": "YouTube-Kanal hinzufügen",

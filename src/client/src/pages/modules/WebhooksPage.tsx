@@ -273,6 +273,7 @@ function HookSettings({
       <PageHeader
         title={module.name}
         subtitle={module.description}
+        guide={module}
         onDocs={() => openDocs(module)}
       />
       <Dialog open={!!issued} aria-labelledby="key-issued" maxWidth="sm">

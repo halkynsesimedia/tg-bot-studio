@@ -1,3 +1,4 @@
+import { NightModeService } from '../night-mode/night-mode.service';
 import {
   BadRequestException,
   Injectable,
@@ -114,6 +115,7 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
     private readonly connectionModel: ChatConnectionModel,
     private readonly prisma: PrismaService,
     private readonly pool: BotPoolService,
+    private readonly night: NightModeService,
   ) {
     this.ticker = setInterval(() => {
       void this.resolveAllUsernames().catch((error: Error) =>
@@ -142,6 +144,38 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
   async list(botId: string): Promise<ChatConnectionRow[]> {
     const list = await this.connectionModel.listConnections(botId);
     return list.map(toChatConnectionRow);
+  }
+
+  /** Explicit approval from the scheduler. Pin the verified channel ID even for public aliases. */
+  async connectChannel(botId: string, reference: unknown): Promise<ChatConnectionRow> {
+    const bot = this.pool.getBot(botId);
+    if (!bot)
+      throw new StudioException('BOT_NOT_RUNNING', 'Start the bot before connecting a channel');
+    const ref = normalizeChatId(reference);
+    const chat = await bot.api.getChat(ref).catch(() => null);
+    if (chat?.type !== 'channel' || !Number.isSafeInteger(chat.id) || chat.id >= 0)
+      throw new StudioException(
+        'CHANNEL_LOOKUP',
+        'Check the channel ID or username and bot access',
+      );
+    const member = await bot.api.getChatMember(chat.id, bot.botInfo.id).catch(() => null);
+    if (
+      member?.status !== 'creator' &&
+      !(member?.status === 'administrator' && member.can_post_messages)
+    )
+      throw new StudioException(
+        'CHANNEL_POST_RIGHTS',
+        'Could not verify permission to post in this channel',
+      );
+    const chatId = String(chat.id);
+    const existing = await this.connectionModel.findConnectionByChatId(botId, chatId);
+    if (existing?.isActive === 1) return toChatConnectionRow(existing);
+    return this.create(botId, {
+      chatId,
+      type: 'channel',
+      title: chat.title,
+      username: chat.username,
+    });
   }
 
   /**
@@ -221,14 +255,19 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
     const targetTitle =
       data.title === undefined ? existing.title : String(data.title).trim() || chatId;
 
-    const row = await this.connectionModel.updateConnection(id, {
-      chatId,
-      title: targetTitle,
-      type: targetType,
-      username,
-      isActive,
-    });
+    const change = () =>
+      this.connectionModel.updateConnection(id, {
+        chatId,
+        title: targetTitle,
+        type: targetType,
+        username,
+        isActive,
+      });
 
+    const row =
+      !isActive || existing.chatId !== chatId || existing.type !== targetType
+        ? await this.night.beforeDisconnect(botId, existing.chatId, change)
+        : await change();
     return toChatConnectionRow(row);
   }
 
@@ -236,8 +275,10 @@ export class ConnectionsService implements OnApplicationBootstrap, OnApplication
    * Deletes a connection.
    */
   async remove(botId: string, id: string): Promise<void> {
-    await this.getOrFail(botId, id);
-    await this.connectionModel.deleteConnection(id);
+    const row = await this.getOrFail(botId, id);
+    await this.night.beforeDisconnect(botId, row.chatId, () =>
+      this.connectionModel.deleteConnection(id),
+    );
   }
 
   discoveries(botId: string) {
