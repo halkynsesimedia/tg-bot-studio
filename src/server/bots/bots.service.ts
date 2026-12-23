@@ -8,6 +8,7 @@ import { BotPoolService } from '../bot-engine/bot-pool.service';
 import { ChatSettingsService } from '../bot-engine/chat-settings.service';
 import { findModule } from '../bot-engine/module-registry';
 import { callGetMe } from '../common/utils/telegram.util';
+import { callCloudLogOut, isLocalTelegramBotApi } from '../common/utils/telegram-api.util';
 import { AiAssistantService } from '../modules/ai-assistant/ai-assistant.service';
 import type { CreateBotDto, UpdateBotDto, UpdateModuleStateDto } from './dto/bots.dto';
 import { StudioException } from '../common/errors/studio-error';
@@ -103,13 +104,42 @@ export class BotsService {
    * @param {number} botId - Bot identifier.
    * @returns {Promise<{timezone: string}>} Effective settings.
    */
-  async getBotSettings(botId: string): Promise<{ timezone: string; allowedGroupId?: string }> {
+  async getBotSettings(
+    botId: string,
+  ): Promise<{ timezone: string; allowedGroupId?: string; localApi: boolean }> {
     const bot = await this.botModel.findById(botId);
     if (!bot) this.throwNotFound(botId);
     return {
       timezone: safeTimeZone(this.settings.getBotSetting(botId, 'timezone')),
       allowedGroupId: this.settings.getBotSetting(botId, 'allowed_group_id'),
+      localApi: isLocalTelegramBotApi(),
     };
+  }
+
+  /**
+   * Logs a registered bot out from Telegram's cloud Bot API so it can connect
+   * cleanly to the configured local telegram-bot-api server.
+   */
+  async cloudLogOut(id: string): Promise<{ ok: boolean; description?: string }> {
+    const bot = await this.botModel.findById(id);
+    if (!bot) this.throwNotFound(id);
+    if (!isLocalTelegramBotApi()) {
+      throw new BadRequestException('Studio is not configured with a local Telegram Bot API server');
+    }
+    const result = await callCloudLogOut(bot.token);
+    this.audit.log('bot.cloud_logout', {
+      botId: bot.id,
+      ok: result.ok,
+      description: result.description ?? null,
+    });
+    if (result.ok && bot.isActive === 1) {
+      await this.pool.restartBot(bot.id).catch((err: unknown) => {
+        this.logger.warn(
+          `Bot ${bot.id} restart after cloud logOut failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      });
+    }
+    return result;
   }
 
   /**
@@ -266,6 +296,9 @@ export class BotsService {
    */
   async create(dto: CreateBotDto): Promise<BotWithStatus> {
     this.assertNotOperatorToken(dto.token);
+    if (dto.logoutFromCloud && isLocalTelegramBotApi()) {
+      await callCloudLogOut(dto.token);
+    }
     const check = await callGetMe(dto.token);
     if (!check.ok || !check.bot) {
       throw new BadRequestException(

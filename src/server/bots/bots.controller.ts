@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { BotsService } from './bots.service';
 import { CreateBotDto, UpdateBotDto, UpdateModuleStateDto, ValidateTokenDto } from './dto/bots.dto';
 import { callGetMe } from '../common/utils/telegram.util';
+import { callCloudLogOut, isLocalTelegramBotApi } from '../common/utils/telegram-api.util';
 import { BotAvatarService } from './bot-avatar.service';
 
 /**
@@ -50,17 +51,32 @@ export class BotsController {
   }
 
   /**
+   * Reports whether Studio is connected to a self-hosted local Telegram Bot API server.
+   */
+  @Get('api-mode')
+  apiMode() {
+    return { localApi: isLocalTelegramBotApi() };
+  }
+
+  /**
    * Validates a BotFather token via Telegram getMe without persisting.
    * @param {ValidateTokenDto} body - Token to verify.
    * @returns {Promise<object>} Validation result with bot profile.
    */
   @Post('validate')
   async validate(@Body() body: ValidateTokenDto) {
+    let cloudLoggedOut = false;
+    if (body.logoutFromCloud && isLocalTelegramBotApi()) {
+      const logout = await callCloudLogOut(body.token);
+      cloudLoggedOut = logout.ok;
+    }
     const check = await callGetMe(body.token);
     return {
       ok: check.ok,
       bot: check.bot,
       description: check.description,
+      localApi: isLocalTelegramBotApi(),
+      cloudLoggedOut,
     };
   }
 
@@ -126,6 +142,15 @@ export class BotsController {
     @Body() body: { timezone?: string; allowedGroupId?: string | null },
   ) {
     return this.botsService.updateBotSettings(id, body);
+  }
+
+  /**
+   * Logs an existing bot out from Telegram Cloud Bot API so it can switch over
+   * to the configured local telegram-bot-api server, then restarts its poller.
+   */
+  @Post(':id/cloud-logout')
+  cloudLogOut(@Param('id') id: string) {
+    return this.botsService.cloudLogOut(id);
   }
 
   /**

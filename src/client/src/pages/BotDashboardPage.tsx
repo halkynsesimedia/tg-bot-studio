@@ -52,6 +52,7 @@ import GroupsIcon from '@mui/icons-material/Groups';
 import SupportAgentIcon from '@mui/icons-material/SupportAgent';
 import TuneIcon from '@mui/icons-material/Tune';
 import SecurityIcon from '@mui/icons-material/Security';
+import LogoutIcon from '@mui/icons-material/Logout';
 import { useTranslation } from 'react-i18next';
 import { BotPortrait } from '../components/BotPortrait';
 import { command, read } from '../services/query';
@@ -94,6 +95,7 @@ export default function BotDashboardPage(): React.ReactElement {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [cloudLogoutConfirmOpen, setCloudLogoutConfirmOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
@@ -128,9 +130,11 @@ export default function BotDashboardPage(): React.ReactElement {
   }>('/api/auth/security-status');
 
   const botIdNumber = bot?.id;
-  const { data: botSettings } = useResource<{ timezone: string; allowedGroupId?: string }>(
-    botIdNumber ? `/api/bots/${botIdNumber}/settings` : null,
-  );
+  const { data: botSettings } = useResource<{
+    timezone: string;
+    allowedGroupId?: string;
+    localApi?: boolean;
+  }>(botIdNumber ? `/api/bots/${botIdNumber}/settings` : null);
 
   const { data: moduleStates } = useResource<
     Array<{ key: string; name: string; isEnabled: boolean }>
@@ -683,6 +687,20 @@ export default function BotDashboardPage(): React.ReactElement {
                 <ListItemText>{t('actions.create', 'İçe Aktar')} (JSON)</ListItemText>
               </MenuItem>
 
+              {botSettings?.localApi && (
+                <MenuItem
+                  onClick={() => {
+                    setMenuAnchorEl(null);
+                    setCloudLogoutConfirmOpen(true);
+                  }}
+                >
+                  <ListItemIcon>
+                    <LogoutIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText>{t('bots.cloudLogoutAction')}</ListItemText>
+                </MenuItem>
+              )}
+
               <Divider />
 
               <MenuItem
@@ -995,6 +1013,31 @@ export default function BotDashboardPage(): React.ReactElement {
         message={t('bots.deleteMessage', { name: currentBot.name })}
         onConfirm={handleDeleteBot}
         onCancel={() => setDeleteConfirmOpen(false)}
+      />
+
+      {/* Cloud Bot API logOut Confirmation Dialog (Local Bot API migration) */}
+      <ConfirmDialog
+        open={cloudLogoutConfirmOpen}
+        title={t('bots.cloudLogoutTitle', { name: currentBot.name })}
+        message={t('bots.cloudLogoutMessage', { name: currentBot.name })}
+        onConfirm={async () => {
+          setCloudLogoutConfirmOpen(false);
+          try {
+            const res = await command<{ ok: boolean; description?: string }>(
+              `/api/bots/${currentBot.id}/cloud-logout`,
+              { method: 'POST' },
+            );
+            if (res.ok) {
+              showSuccess(t('bots.cloudLogoutSuccess', { name: currentBot.name }));
+              refresh();
+            } else {
+              showError(res.description || t('bots.cloudLogoutFailed'));
+            }
+          } catch (err) {
+            showError(localizedErrorMessage(err as Error));
+          }
+        }}
+        onCancel={() => setCloudLogoutConfirmOpen(false)}
       />
 
       <BotDiagnosticsDialog

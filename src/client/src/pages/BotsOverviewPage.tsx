@@ -9,10 +9,12 @@ import {
   Button,
   Card,
   CardActionArea,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   MenuItem,
   Stack,
   TextField,
@@ -30,7 +32,7 @@ import { alpha } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import { useTranslation } from 'react-i18next';
-import { command } from '../services/query';
+import { command, useResource } from '../services/query';
 import { useBots } from '../context/BotContext';
 import { useSnackbar } from '../context/SnackbarContext';
 import { BotPortrait } from '../components/BotPortrait';
@@ -300,6 +302,9 @@ function AddBotWizard({
   const [error, setError] = useState<string | null>(null);
   const [validated, setValidated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [logoutFromCloud, setLogoutFromCloud] = useState(false);
+  const { data: apiMode } = useResource<{ localApi: boolean }>(open ? '/api/bots/api-mode' : null);
+  const isLocalApi = Boolean(apiMode?.localApi);
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -316,11 +321,14 @@ function AddBotWizard({
         ok: boolean;
         bot?: { username: string };
         description?: string;
-      }>('/api/bots/validate', { method: 'POST', body: JSON.stringify({ token }) });
+      }>('/api/bots/validate', {
+        method: 'POST',
+        body: JSON.stringify({ token, logoutFromCloud: isLocalApi && logoutFromCloud }),
+      });
       if (result.ok && result.bot) {
         setValidated(`@${result.bot.username}`);
       } else {
-        setError(t('ux.keyRejected'));
+        setError(result.description || t('ux.keyRejected'));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('bots.validationFailed'));
@@ -341,7 +349,7 @@ function AddBotWizard({
     try {
       const created = await command<{ id: string }>('/api/bots', {
         method: 'POST',
-        body: JSON.stringify({ token, name }),
+        body: JSON.stringify({ token, name, logoutFromCloud: isLocalApi && logoutFromCloud }),
       });
       if (selectedPreset !== 'none') {
         // Bot creation succeeds even when the preset fails; surface the
@@ -407,6 +415,26 @@ function AddBotWizard({
             fullWidth
             helperText={t('bots.tokenHint')}
           />
+          {isLocalApi && (
+            <Box>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    size="small"
+                    disabled={busy}
+                    checked={logoutFromCloud}
+                    onChange={(e) => setLogoutFromCloud(e.target.checked)}
+                  />
+                }
+                label={
+                  <Typography variant="body2">{t('bots.cloudLogoutCheckbox')}</Typography>
+                }
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', pl: 3.5 }}>
+                {t('bots.cloudLogoutCheckboxHint')}
+              </Typography>
+            </Box>
+          )}
           <Button
             variant="outlined"
             onClick={() => void validateToken()}

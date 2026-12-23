@@ -20,6 +20,14 @@ export class CreateBotDto {
   @IsString()
   @MaxLength(120)
   name?: string;
+
+  /**
+   * When true and Studio is connected to a local telegram-bot-api server,
+   * logs the bot out from the Telegram Cloud API before connecting locally.
+   */
+  @IsOptional()
+  @IsBoolean()
+  logoutFromCloud?: boolean;
 }
 
 /**
@@ -55,6 +63,14 @@ export class ValidateTokenDto {
   @IsString()
   @MinLength(10)
   token!: string;
+
+  /**
+   * When true and Studio is connected to a local telegram-bot-api server,
+   * logs the bot out from the Telegram Cloud API before calling getMe.
+   */
+  @IsOptional()
+  @IsBoolean()
+  logoutFromCloud?: boolean;
 }
 
 /**
