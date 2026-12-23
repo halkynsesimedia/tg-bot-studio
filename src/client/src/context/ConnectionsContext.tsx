@@ -1,13 +1,5 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { apiFetch } from '../services/api';
+import React, { createContext, useCallback, useContext, useMemo } from 'react';
+import { useResource, read } from '../services/query';
 import { useAuth } from './AuthContext';
 import { useBots } from './BotContext';
 
@@ -49,7 +41,7 @@ interface ConnectionsContextValue {
   connections: ChatConnection[];
   loading: boolean;
   loadError: boolean;
-  refresh: (targetBotId?: string) => Promise<ChatConnection[]>;
+  refresh: (targetBotId?: string) => Promise<ChatConnection[] | null>;
 }
 
 const ConnectionsContext = createContext<ConnectionsContextValue>({
@@ -73,62 +65,21 @@ export function ConnectionsProvider({
 }): React.ReactElement {
   const { authenticated } = useAuth();
   const { activeBot } = useBots();
-  const [connections, setConnections] = useState<ChatConnection[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const [loadError, setLoadError] = useState(false);
-  const seq = useRef(0);
-  const fetchConnections = useCallback((targetBotId: string) => {
-    const request = ++seq.current;
-    setLoading(true);
-    setLoadError(false);
-    return apiFetch<ChatConnection[]>(`/api/bots/${targetBotId}/connections`)
-      .then((rows) => {
-        if (request !== seq.current) return rows;
-        setConnections(rows);
-        setLoading(false);
-        return rows;
-      })
-      .catch(() => {
-        if (request !== seq.current) return [];
-        setLoadError(true);
-        setConnections([]);
-        setLoading(false);
-        return [];
-      });
-  }, []);
-
-  const refresh = useCallback(
-    (targetBotId?: string) => {
-      const id = targetBotId || activeBot?.id;
-      if (!id) {
-        setConnections([]);
-        setLoading(false);
-        return Promise.resolve([]);
-      }
-      return fetchConnections(id);
-    },
-    [activeBot?.id, fetchConnections],
+  const botId = activeBot?.id;
+  const { data, loading, error } = useResource<ChatConnection[]>(
+    authenticated && botId ? `/api/bots/${botId}/connections` : null,
   );
-
-  useEffect(() => {
-    if (!authenticated) {
-      seq.current++;
-      setConnections([]);
-      setLoading(false);
-      setLoadError(false);
-      return;
-    }
-    if (activeBot?.id) {
-      void fetchConnections(activeBot.id);
-    } else {
-      seq.current++;
-      setLoadError(false);
-      setConnections([]);
-      setLoading(false);
-    }
-  }, [authenticated, activeBot?.id, fetchConnections]);
-
+  const connections = useMemo(() => data ?? [], [data]);
+  const loadError = !!error;
+  const refresh = useCallback(
+    async (targetBotId?: string) => {
+      const id = targetBotId ?? botId;
+      if (!id || id !== botId) return [];
+      // Query retains the last successful rows and exposes refresh failures separately.
+      return read<ChatConnection[]>(`/api/bots/${id}/connections`).catch(() => null);
+    },
+    [botId],
+  );
   const value = useMemo(
     () => ({ connections, loading, refresh, loadError }),
     [connections, loading, refresh, loadError],

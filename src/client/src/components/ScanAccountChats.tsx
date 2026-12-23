@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Divider, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { useApi } from '../hooks/useApi';
+import { useResource } from '../services/query';
 import { TelegramProfileSummary, type TelegramProfile } from './TelegramProfileSummary';
 
 interface ScanChatsPage {
@@ -21,7 +21,7 @@ export default function ScanAccountChats({
 }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(0);
-  const { data, loading, error, reload } = useApi<ScanChatsPage>(
+  const { data, loading, error, reload } = useResource<ScanChatsPage>(
     `/api/bots/${botId}/scan-accounts/${accountId}/chats?page=${page}`,
   );
   const current = !error && data?.page === page ? data : null;

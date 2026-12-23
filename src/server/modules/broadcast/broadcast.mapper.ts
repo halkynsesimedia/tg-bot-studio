@@ -3,7 +3,11 @@ import { hasAudiencePlan } from './broadcast-ab.util';
 import type { BroadcastRow } from './broadcast.entity';
 
 export function toBroadcastRow(b: Broadcast & { _count?: { uncertain: number } }): BroadcastRow {
+  const content = b.contentJson ? JSON.parse(b.contentJson) : null;
   return {
+    scheduledAt: b.scheduledAt,
+    contentKind:
+      content?.extra?.kind ?? content?.files?.[0]?.kind ?? (b.mediaUrl ? 'photo' : 'text'),
     id: b.id,
     bot_id: b.botId,
     target_type: b.targetType,

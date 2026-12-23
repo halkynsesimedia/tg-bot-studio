@@ -21,7 +21,7 @@ import SupportAgentIcon from '@mui/icons-material/SupportAgent';
 import RocketLaunchIcon from '@mui/icons-material/RocketLaunch';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { command } from '../services/query';
 import { useLocalizedModules } from '../registry/localize';
 
 interface BotPresetsDialogProps {
@@ -80,7 +80,7 @@ export default function BotPresetsDialog({
     setError(null);
     setSuccessMsg(null);
     try {
-      const result = await apiFetch<{ chatScopedModules?: string[] }>(
+      const result = await command<{ chatScopedModules?: string[] }>(
         `/api/bots/${botId}/presets/${presetKey}`,
         {
           method: 'POST',

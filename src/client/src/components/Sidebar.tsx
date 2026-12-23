@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { SidebarFooter } from './sidebar/SidebarFooter';
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
+import React, { useEffect, useRef } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
   Button,
-  Divider,
   IconButton,
   InputBase,
   List,
@@ -15,24 +16,17 @@ import {
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
-import { UI_LANGUAGES, ensureLanguage } from '../i18n';
-import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
-import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
-import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
-import LanguageIcon from '@mui/icons-material/Language';
+
 import AppsIcon from '@mui/icons-material/Apps';
 import SpaceDashboardOutlinedIcon from '@mui/icons-material/SpaceDashboardOutlined';
 import ExtensionOutlinedIcon from '@mui/icons-material/ExtensionOutlined';
-import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
+
 import SearchIcon from '@mui/icons-material/Search';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import CloseIcon from '@mui/icons-material/Close';
 import AutoAwesomeMosaicOutlinedIcon from '@mui/icons-material/AutoAwesomeMosaicOutlined';
-import KeyboardDoubleArrowLeftIcon from '@mui/icons-material/KeyboardDoubleArrowLeft';
-import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
 import { useBots } from '../context/BotContext';
-import { useAuth } from '../context/AuthContext';
-import { useThemeMode } from '../theme';
+
 import { featurePath, groupFeatures, matchesFeature } from '../registry/featureNavigation';
 import { useRegistrationFeature, useLocalizedModules } from '../registry/localize';
 import { openSimulator } from '../utils/simulatorBus';
@@ -52,7 +46,8 @@ import { useConnections } from '../context/ConnectionsContext';
 import ChatAvatar from './ChatAvatar';
 import { useWorkspacePins } from './sidebar/workspacePins';
 import { moduleIcon } from './ModuleIcons';
-import { StudioUpdates } from './sidebar/StudioUpdates';
+
+const querySchema = z.object({ query: z.string() });
 
 /**
  * Sidebar props.
@@ -90,16 +85,15 @@ export default function Sidebar({
   onNavigate,
   enableShortcut = false,
 }: SidebarProps): React.ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const theme = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const { activeBot } = useBots();
-  const { logout } = useAuth();
-  const { mode, toggle: toggleTheme } = useThemeMode();
+
   const localizedModules = useLocalizedModules();
   const miniApps = useRegistrationFeature();
-  const [editorMode, setEditorMode] = useState<boolean>(() => {
+  const [editorMode, setEditorMode] = React.useState<boolean>(() => {
     try {
       return localStorage.getItem('studio_editor_mode') === '1';
     } catch {
@@ -123,34 +117,15 @@ export default function Sidebar({
     const base = [
       ...localizedModules,
       miniApps,
-      { key: 'quick-reply', name: t('guide.reply'), description: '' },
       { key: 'mini-app-list', name: t('nav.miniApps'), description: '' },
     ];
     const filtered = editorMode ? base.filter((m) => EDITORIAL_MODULE_KEYS.has(m.key)) : base;
     return groupFeatures(filtered);
   }, [localizedModules, miniApps, t, editorMode]);
-  const [query, setQuery] = useState('');
+  const queryFormState = useStudioForm(() => ({ query: '' }), querySchema);
+  const [query, setQuery] = useFormField(queryFormState, 'query');
   const searchRef = useRef<HTMLInputElement>(null);
   const focusAfterExpand = useRef(false);
-
-  const currentLang = i18n.language || 'en';
-  const currentLanguageMeta =
-    UI_LANGUAGES.find((language) => language.code === currentLang) ?? UI_LANGUAGES[0];
-  // Tooltip must hide while the language dropdown is open (MUI tooltips
-  // render above menus and would otherwise overlap the option list).
-  const [languageTipHover, setLanguageTipHover] = useState(false);
-  const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
-
-  /**
-   * Applies a dashboard language choice.
-   * @param {string} code - Language code from UI_LANGUAGES.
-   * @returns {void}
-   */
-  function selectLanguage(code: string): void {
-    // Load the catalogs first so the UI never renders raw keys mid-switch.
-    void ensureLanguage(code).then(() => i18n.changeLanguage(code));
-    localStorage.setItem('studio_language', code);
-  }
 
   const pathname = location.pathname;
   const parts = pathname.split('/').filter(Boolean);
@@ -159,11 +134,9 @@ export default function Sidebar({
       ? new URLSearchParams(location.search).get('create') === 'form'
         ? 'mini-apps'
         : 'mini-app-list'
-      : parts[2] === 'reply'
-        ? 'quick-reply'
-        : parts[0] === 'bots' && parts[2] === 'm'
-          ? (parts[3] ?? null)
-          : null;
+      : parts[0] === 'bots' && parts[2] === 'm'
+        ? (parts[3] ?? null)
+        : null;
   const botBase = activeBot ? `/bots/${activeBot.id}` : null;
   const workspace = useChatWorkspace();
   const { connections } = useConnections();
@@ -243,8 +216,6 @@ export default function Sidebar({
       }
     }
   }
-
-  const dark = theme.palette.mode === 'dark';
 
   return (
     <Box
@@ -643,276 +614,11 @@ export default function Sidebar({
         )}
       </Box>
 
-      {/* Footer */}
-      <Box
-        sx={{
-          flexShrink: 0,
-          px: 1.5,
-          py: 1.25,
-          borderTop: '1px solid',
-          borderColor: 'divider',
-          bgcolor: alpha(theme.palette.text.primary, dark ? 0.02 : 0.015),
-        }}
-      >
-        <List dense disablePadding aria-label={t('nav.account')}>
-          <NavItem
-            to="/security"
-            icon={<ShieldOutlinedIcon />}
-            label={t('nav.security')}
-            selected={pathname === '/security'}
-            collapsed={collapsed}
-            onNavigate={onNavigate}
-          />
-          <StudioUpdates collapsed={collapsed} />
-        </List>
-        <Divider sx={{ my: 1 }} />
-
-        {collapsed ? (
-          <Stack
-            spacing={0.75}
-            sx={{
-              alignItems: 'center',
-            }}
-          >
-            <RailTooltip collapsed={true} title={t('nav.expandSidebar')}>
-              <IconButton
-                size="small"
-                onClick={onToggleCollapsed}
-                aria-label={t('nav.expandSidebar')}
-                sx={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: '8px',
-                  border: '1px solid',
-                  borderColor: 'divider',
-                }}
-              >
-                <LanguageIcon sx={{ fontSize: 18 }} />
-              </IconButton>
-            </RailTooltip>
-
-            <RailTooltip
-              collapsed={true}
-              title={mode === 'dark' ? t('nav.lightMode') : t('nav.darkMode')}
-            >
-              <IconButton
-                size="small"
-                onClick={toggleTheme}
-                aria-label={t('nav.toggleTheme')}
-                sx={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: '8px',
-                  border: '1px solid',
-                  borderColor: 'divider',
-                }}
-              >
-                {mode === 'dark' ? (
-                  <LightModeOutlinedIcon sx={{ fontSize: 18 }} />
-                ) : (
-                  <DarkModeOutlinedIcon sx={{ fontSize: 18 }} />
-                )}
-              </IconButton>
-            </RailTooltip>
-
-            <RailTooltip collapsed={true} title={t('nav.signOut')}>
-              <IconButton
-                size="small"
-                onClick={logout}
-                aria-label={t('nav.signOut')}
-                sx={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: '8px',
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  '&:hover': {
-                    color: 'error.main',
-                    borderColor: 'error.main',
-                    bgcolor: alpha(theme.palette.error.main, 0.08),
-                  },
-                }}
-              >
-                <LogoutOutlinedIcon sx={{ fontSize: 18 }} />
-              </IconButton>
-            </RailTooltip>
-
-            {onToggleCollapsed && (
-              <RailTooltip collapsed={true} title={t('nav.expandSidebar')}>
-                <IconButton
-                  size="small"
-                  onClick={onToggleCollapsed}
-                  aria-label={t('nav.expandSidebar')}
-                  sx={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: '8px',
-                    border: '1px solid',
-                    borderColor: 'divider',
-                  }}
-                >
-                  <KeyboardDoubleArrowRightIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </RailTooltip>
-            )}
-          </Stack>
-        ) : (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 0.75,
-            }}
-          >
-            <Stack
-              direction="row"
-              spacing={0.75}
-              sx={{
-                alignItems: 'center',
-              }}
-            >
-              {/* Language select */}
-              <Tooltip
-                title={t('nav.language')}
-                arrow
-                disableInteractive
-                open={languageTipHover && !languageMenuOpen}
-              >
-                <span
-                  onMouseEnter={() => setLanguageTipHover(true)}
-                  onMouseLeave={() => setLanguageTipHover(false)}
-                  style={{ display: 'inline-flex' }}
-                >
-                  <Select
-                    size="small"
-                    value={currentLanguageMeta.code}
-                    onChange={(event) => selectLanguage(String(event.target.value))}
-                    onOpen={() => {
-                      setLanguageTipHover(false);
-                      setLanguageMenuOpen(true);
-                    }}
-                    onClose={() => {
-                      setLanguageTipHover(false);
-                      setLanguageMenuOpen(false);
-                    }}
-                    inputProps={{ 'aria-label': t('nav.language') }}
-                    sx={(th) => ({
-                      height: 34,
-                      minWidth: 104,
-                      borderRadius: '8px',
-                      border: '1px solid',
-                      borderColor: 'divider',
-                      color: 'text.secondary',
-                      bgcolor: alpha(th.palette.text.primary, 0.02),
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      '& .MuiOutlinedInput-notchedOutline': { border: 'none' },
-                      '&:hover': {
-                        color: 'text.primary',
-                        bgcolor: alpha(th.palette.text.primary, 0.06),
-                      },
-                      '& .MuiSelect-select': {
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.75,
-                        py: 0.625,
-                      },
-                    })}
-                  >
-                    {UI_LANGUAGES.map((language) => (
-                      <MenuItem key={language.code} value={language.code} dense>
-                        {language.native}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </span>
-              </Tooltip>
-
-              {/* Theme toggle */}
-              <Tooltip title={mode === 'dark' ? t('nav.lightMode') : t('nav.darkMode')} arrow>
-                <IconButton
-                  size="small"
-                  onClick={toggleTheme}
-                  aria-label={t('nav.toggleTheme')}
-                  sx={(th) => ({
-                    width: 34,
-                    height: 34,
-                    borderRadius: '8px',
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    color: 'text.secondary',
-                    bgcolor: alpha(th.palette.text.primary, 0.02),
-                    '&:hover': {
-                      color: 'text.primary',
-                      borderColor: alpha(th.palette.text.primary, 0.2),
-                      bgcolor: alpha(th.palette.text.primary, 0.06),
-                    },
-                  })}
-                >
-                  {mode === 'dark' ? (
-                    <LightModeOutlinedIcon sx={{ fontSize: 18 }} />
-                  ) : (
-                    <DarkModeOutlinedIcon sx={{ fontSize: 18 }} />
-                  )}
-                </IconButton>
-              </Tooltip>
-
-              {/* Sign out */}
-              <Tooltip title={t('nav.signOut')} arrow>
-                <IconButton
-                  size="small"
-                  onClick={logout}
-                  aria-label={t('nav.signOut')}
-                  sx={(th) => ({
-                    width: 34,
-                    height: 34,
-                    borderRadius: '8px',
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    color: 'text.secondary',
-                    bgcolor: alpha(th.palette.text.primary, 0.02),
-                    '&:hover': {
-                      color: 'error.main',
-                      borderColor: 'error.main',
-                      bgcolor: alpha(th.palette.error.main, 0.08),
-                    },
-                  })}
-                >
-                  <LogoutOutlinedIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
-            </Stack>
-
-            {/* Collapse rail toggle */}
-            {onToggleCollapsed && (
-              <Tooltip title={t('nav.collapseSidebar')} arrow>
-                <IconButton
-                  size="small"
-                  onClick={onToggleCollapsed}
-                  aria-label={t('nav.collapseSidebar')}
-                  sx={(th) => ({
-                    width: 34,
-                    height: 34,
-                    borderRadius: '8px',
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    color: 'text.secondary',
-                    bgcolor: alpha(th.palette.text.primary, 0.02),
-                    '&:hover': {
-                      color: 'text.primary',
-                      borderColor: alpha(th.palette.text.primary, 0.2),
-                      bgcolor: alpha(th.palette.text.primary, 0.06),
-                    },
-                  })}
-                >
-                  <KeyboardDoubleArrowLeftIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
-            )}
-          </Box>
-        )}
-      </Box>
+      <SidebarFooter
+        collapsed={collapsed}
+        onToggleCollapsed={onToggleCollapsed}
+        onNavigate={onNavigate}
+      />
     </Box>
   );
 }

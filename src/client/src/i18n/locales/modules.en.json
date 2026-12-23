@@ -13,14 +13,16 @@
         "Add the bot to the target group or channel as an administrator (posting rights are enough for channels).",
         "Add the bot to a group or channel in Telegram. Select Find my groups, check the chat ID and approve the connection.",
         "Reference the same list from the Scheduler, Support Desk, Giveaways, VIP Subscriptions, Paid Media, and Webhooks modules.",
-        "Forum-enabled supergroups additionally unlock the Support Desk and Topics modules."
+        "Forum-enabled supergroups additionally unlock the Support Desk and Topics modules.",
+        "Open Telegram tools in an active numeric chat. Choose a recent message or enter its ID to reply, edit, pin or delete. Review the target and rights before managing members, invites and topics."
       ],
       "troubleshooting": [
         "A numeric chat id is required for private chats; @usernames only work for public channels and groups.",
         "Sync only knows chats where the bot received at least one update (my_chat_member events).",
         "Disabling or deleting a connection stops the bot in that chat without removing it from Telegram.",
         "Discovery needs the bot to receive at least one update from a chat; channels need posting rights, groups only membership."
-      ]
+      ],
+      "example": "Approve a test group and check the Welcome picker. A second group still awaiting approval should be unavailable."
     },
     "searchTerms": "Chat Connections"
   },
@@ -33,7 +35,8 @@
         "Flat style renders one button list; categorized style groups destinations by type with section headers in the message text.",
         "Button layout is controlled per row (1-4 columns) and users can re-open the menu anytime with /menu.",
         "Click counters quantify engagement per menu item when tracking is enabled.",
-        "The Start Menu owns /start whenever enabled — the Autoresponder default /start message steps aside while drip auto-subscribe still enrolls silently."
+        "The Start Menu owns /start whenever enabled — the Autoresponder default /start message steps aside while drip auto-subscribe still enrolls silently.",
+        "Set both the button and instructions to open a contact page in private chats. Enable Support separately to receive messages."
       ],
       "setup": [
         "In Telegram, create a chat folder and use its share link (t.me/addlist/...) as a menu item of type folder.",
@@ -48,7 +51,8 @@
         "Telegram caches inline keyboards briefly; edits apply to newly sent menus.",
         "When both this module and Custom Commands define a /start reply, the Start Menu takes priority.",
         "If the menu does not render for a user, check that no autoresponder command rule also claims /start with a different payload."
-      ]
+      ],
+      "example": "Enter “Hello {first_name}”, add two links and send /start privately. Check the greeting, button order and destinations."
     },
     "fields": {
       "menuStyle": {
@@ -94,6 +98,22 @@
       "orderIndex": {
         "label": "Order",
         "help": "Lower numbers appear first."
+      },
+      "contactLabel": {
+        "label": "Contact button",
+        "help": "Set both the button and instructions to open a contact page in private chats. Enable Support separately to receive messages."
+      },
+      "contactText": {
+        "label": "Contact instructions",
+        "help": "Shown when a user opens the contact page."
+      },
+      "backLabel": {
+        "label": "Back button",
+        "help": "Returns to the main menu."
+      },
+      "linkIcons": {
+        "label": "Show link icons",
+        "help": "Add a folder, channel or group icon to each button."
       }
     },
     "columns": {
@@ -122,13 +142,15 @@
         "All destinations share one scheduled time. The bot checks every 30 seconds and sends in sequence, so delivery times may differ.",
         "For a new post, confirm Send now to queue it immediately. Only pending posts can be edited.",
         "Open Delivery details to change one chat. Edit all updates pending destinations only. You can add or remove chats, replace files and buttons, or change the time. Cancel all stops queued deliveries, including queued follow-up messages.",
-        "Retry failed skips sent and uncertain deliveries. If files arrived, only the rejected follow-up is retried. Check uncertain deliveries in Telegram. To group older pending posts, select one per chat and choose Group selected."
+        "Retry failed skips sent and uncertain deliveries. If files arrived, only the rejected follow-up is retried. Check uncertain deliveries in Telegram. To group older pending posts, select one per chat and choose Group selected.",
+        "Posts from Telegram tools use the reviewed content without the scheduler watermark. Cancel and recreate a pending post to change it. Check delivery in Telegram before retrying."
       ],
       "troubleshooting": [
         "Check the failed destination’s posting rights and whether its attachment can be sent.",
         "Times are stored and compared in UTC ISO format.",
         "If the bot was offline, check pending posts before scheduling another copy."
-      ]
+      ],
+      "example": "Schedule one post for two test channels. Edit only the second delivery and check that the first text and both send times stayed intact."
     },
     "fields": {
       "watermarkText": {
@@ -171,30 +193,35 @@
   },
   "support": {
     "name": "Support Desk (Livegram)",
-    "description": "Per-user forum topics in an admin supergroup with two-way relay.",
+    "description": "Support accepts a staff forum or a private staff group with group replies enabled.",
     "docs": {
       "overview": [
-        "Every user message opens a dedicated forum topic in your admin supergroup.",
-        "Admins reply inside the topic; the bot relays the answer to the user.",
+        "Forum topics are the default. Switch on group replies for a regular group.",
+        "Use a private group with trusted staff only. Every member can reply to a card or attachment and use /ban, /unban and /info. Other messages stay in the group.",
         "Quick commands: /ban, /unban, /info while replying in a topic.",
         "When enabled, Support owns private chats: the AI Assistant stands down while autoresponder keyword rules keep answering."
       ],
       "setup": [
-        "Create a supergroup, enable Topics in its settings, and add the bot as an admin.",
+        "With group replies on, select a connected private group. Reply to a mapped message. No topics are created. Forum topics are the default. Switch on group replies for a regular group.",
         "Copy the supergroup id into the configuration and save.",
-        "Users message the bot directly; topics appear automatically.",
-        "AI escalations land here automatically — keep the module enabled (even without AI) to receive human-handoff tickets."
+        "Support accepts a staff forum or a private staff group with group replies enabled.",
+        "AI escalations land here automatically — keep the module enabled (even without AI) to receive human-handoff tickets.",
+        "Awaiting reply lists chats with new messages since the last staff reply. Click the count to filter. Reading or reacting keeps them open.",
+        "Use the reply arrow to quote a message. Attach a file or GIF, choose the type or group up to 10 compatible items. Options includes silent delivery, spoilers, link buttons, location and polls. Or choose an asset from the bot’s media library.",
+        "Open Telegram tools beside the recipient for more formats and scheduling. A delivered reply updates this thread. Only the regular reply editor mirrors to the staff topic."
       ],
       "troubleshooting": [
         "Topic creation requires the bot to be an administrator with can_manage_topics.",
         "The auto-reply is throttled per user to avoid spamming receipts.",
-        "Topics only appear in the configured forum supergroup; regular groups cannot host topics."
-      ]
+        "Topics only appear in the configured forum supergroup; regular groups cannot host topics.",
+        "The message menu can edit or delete panel replies in the private chat, subject to Telegram limits. Staff copies stay unchanged. Older attachments may lack previews. Reattach expired uploads."
+      ],
+      "example": "Send a photo privately. In group reply mode, reply to the photo and confirm the sender receives one answer. A separate staff message should stay in the group."
     },
     "fields": {
       "adminChatId": {
-        "label": "Admin supergroup",
-        "help": "Forum-enabled admin group; manage the list in Chat Connections"
+        "label": "Staff group",
+        "help": "Forum topics are the default. Switch on group replies for a regular group."
       },
       "welcomeText": {
         "label": "Auto-reply text",
@@ -203,6 +230,14 @@
       "autoReplyThrottleMinutes": {
         "label": "Auto-reply throttle (minutes)",
         "help": "Minutes to wait before replying automatically to the same person again."
+      },
+      "groupReplies": {
+        "label": "Reply in the staff group",
+        "help": "Use a private group with trusted staff only. Every member can reply to a card or attachment and use /ban, /unban and /info. Other messages stay in the group."
+      },
+      "replyLanguage": {
+        "label": "Reply language (en or tr)",
+        "help": "Choose English or Turkish for direct group replies."
       }
     },
     "searchTerms": "Support Desk (Livegram)"
@@ -226,7 +261,8 @@
         "Business message APIs evolve; replies are sent through the raw Bot API surface.",
         "If replies fail, verify the connection is still active in Telegram settings.",
         "Only text auto-replies are sent today; media and buttons in business replies are not supported."
-      ]
+      ],
+      "example": "Ask the connected business about opening hours from an allowed chat. Confirm which account answered and where the reply arrived."
     },
     "fields": {
       "connectionId": {
@@ -260,7 +296,8 @@
         "Users who blocked the bot are unsubscribed automatically on delivery failure.",
         "delayMinutes counts from the previous step, not from subscription.",
         "Campaigns are bot-scoped: cloning a bot copies campaign shells, not drip subscribers."
-      ]
+      ],
+      "example": "Send a welcome on enrollment and a handbook 60 minutes later. Enroll a new test account and check the delivery order."
     },
     "fields": {
       "subscribeOnStart": {
@@ -285,7 +322,7 @@
   },
   "broadcast": {
     "name": "Send an announcement",
-    "description": "Send a broadcast message to all subscribers or a selected audience.",
+    "description": "Send or schedule text, media and polls for all subscribers or a filtered audience.",
     "docs": {
       "overview": [
         "Send announcements to everyone, a language segment, or recently active users.",
@@ -294,16 +331,17 @@
         "Audience filters read the subscriber profiles the engine records — language and recent activity come straight from CRM data."
       ],
       "setup": [
-        "Grow the audience first: every user who messages the bot is recorded.",
-        "Compose the broadcast, choose a target filter, and queue it.",
-        "Monitor progress in the history table.",
-        "Tag users in the CRM first if you plan to hand-pick segments manually via CSV export."
+        "Start the bot and check that members have already interacted with it in private chat.",
+        "Select a message type. Attach, drop or paste a file, choose a library asset or enter a URL or Telegram file ID. A caption is optional. For live photos add the video first and the still photo second.",
+        "Use Buttons and keyboard for links, callbacks, Mini Apps, copy buttons and replies. Delivery options control sound, forwarding, effects and link previews. For quizzes number correct answers from 1. A Stars price locks photos and videos for each recipient.",
+        "Choose all subscribers, language or recent activity. Review freezes the audience. Leave time blank for immediate delivery or set a local time. Check each A/B version and confirm. You can cancel a pending delivery in History."
       ],
       "troubleshooting": [
-        "Telegram limits broadcasts to ~30 messages per second; the engine paces below that.",
-        "Users who blocked the bot count as failures and are skipped in spirit by future targeting.",
+        "Albums accept 2–10 photos and videos, files only or audio only, without keyboards. Captions allow 1,024 characters. Send stickers and video notes without text. Use HTTPS for Mini Apps.",
+        "Keep Studio and the bot running. Overdue scheduled jobs are checked after restart. If the bot is offline at delivery, start it and resume the interrupted job. Check uncertain deliveries before retrying.",
         "Broadcasts target private-chat subscribers; posting into groups is the Scheduler’s job."
-      ]
+      ],
+      "example": "For a dry run attach a GIF, choose members active in the last seven days, review the count and cancel."
     },
     "searchTerms": "Send an announcement bulk message notify everyone"
   },
@@ -320,19 +358,21 @@
       "setup": [
         "No setup required; profiles accumulate as the bot runs.",
         "Use tags as broadcast filters and segmentation hooks.",
-        "Tags are organizational today — broadcast targeting uses language and activity, not tags."
+        "Tags are organizational today — broadcast targeting uses language and activity, not tags.",
+        "Open Telegram tools on a subscriber to compose a private message or schedule one. The user must have started the bot. Use Support for ticket replies."
       ],
       "troubleshooting": [
         "Search matches username, name, and Telegram id.",
         "Points shown here feed the referral and gamification modules.",
         "Deleted profiles reappear automatically when the user messages the bot again."
-      ]
+      ],
+      "example": "Give a test member a Workshop tag and a note. Filter by the tag and reopen the profile to check the note belongs to the right person."
     },
     "searchTerms": "Audience CRM subscriber list audience"
   },
   "welcome": {
     "name": "Group Welcome & Goodbye",
-    "description": "Media greetings with buttons, goodbyes, clean-welcome, and service cleanup.",
+    "description": "Choose separate message types, media, buttons and delivery options for joins and departures.",
     "fields": {
       "welcomeEnabled": {
         "label": "Welcome messages enabled",
@@ -352,11 +392,11 @@
       },
       "mediaUrl": {
         "label": "Welcome media",
-        "help": "Photo, video or GIF sent with the greeting — upload a file, paste a URL / file_id, or pick from the media library"
+        "help": "Select files from the library or use a URL or Telegram file_id. Choose the send type for each upload."
       },
       "buttonsJson": {
         "label": "Welcome buttons",
-        "help": "Inline buttons under the greeting (URL, callback, Web App, copy text)"
+        "help": "Add links, callbacks or copy buttons. Albums cannot include buttons."
       },
       "goodbyeEnabled": {
         "label": "Goodbye messages enabled",
@@ -368,7 +408,7 @@
       },
       "goodbyeMediaUrl": {
         "label": "Goodbye media",
-        "help": "Media sent with the goodbye message"
+        "help": "Select files from the library or use a URL or Telegram file_id. Choose the send type for each upload."
       },
       "deleteServiceMessages": {
         "label": "Delete join service messages",
@@ -381,26 +421,27 @@
     },
     "docs": {
       "overview": [
-        "Greets new members with templates, media and inline buttons.",
-        "Goodbye messages and clean-welcome keep exactly one greeting visible.",
-        "Join/leave service messages are removed automatically.",
+        "Choose separate message types, media, buttons and delivery options for joins and departures.",
+        "Choose whether each greeting replaces the last one. Goodbyes have a separate switch.",
+        "You can remove join and leave notices independently.",
         "Runs on every join in groups; enable Captcha alongside — the captcha challenge is a separate message from the greeting."
       ],
       "setup": [
         "Add the bot as a group administrator with delete permissions.",
         "Save a per-chat entry for the group below — enabling the module alone keeps it idle in that chat.",
         "Compose templates with placeholders such as {mention} and {group_name}.",
-        "Attach media (file upload, URL or file_id) and build the buttons visually.",
+        "Pick a message type separately for each event. Try a welcome quiz and a farewell sticker. Configure buttons and delivery options, then save for this group.",
         "Keep the greeting short when Captcha is enabled so both messages stay readable in busy chats."
       ],
       "troubleshooting": [
         "Joins are detected from both service messages and chat_member updates, so greetings still fire when the group hides join messages.",
         "Goodbyes also fire on kicks and bans, which never produce a leave service message.",
-        "Templates are sent as HTML; invalid markup (a raw < or &) falls back to plain text and logs a server-side warning.",
-        "Media greetings (uploads, URLs, file_ids) fall back to text when they cannot be sent.",
+        "Use plain text, HTML, MarkdownV2 or rich messages. Stickers, video notes and polls have no caption. Replace previous greeting removes every item in the previous album.",
+        "Albums accept 2–10 photos and videos, audio only or documents only. Remove keyboards and check the bot’s sending rights.",
         "Auto-delete accepts 15 seconds up to one hour.",
         "Does not fire in channels; welcomes are group/supergroup only."
-      ]
+      ],
+      "example": "Set a named greeting with a 60-second lifetime in one test group. On joining, expect one greeting. Check the greeting and Telegram’s join notice separately after a minute."
     },
     "searchTerms": "Group Welcome & Goodbye welcome new members greeting"
   },
@@ -449,7 +490,8 @@
         "pm-math falls back to a group button when the user never started the bot.",
         "Join-request integration needs chat_join_request updates (enabled).",
         "Approved users are not exempt: every new member solves the captcha exactly once per group."
-      ]
+      ],
+      "example": "Enable a button challenge in a test group. Join as a new member, press the button and try posting. Check the timeout action before using it in a real group."
     },
     "searchTerms": "Captcha Gatekeeper"
   },
@@ -472,7 +514,8 @@
         "Regex entries use the /pattern/flags form, e.g. /\\bfree crypto\\b/i.",
         "Flood windows are per user per group and held in memory.",
         "Admins and approved users are always exempt from blocklist, link and flood checks."
-      ]
+      ],
+      "example": "Block a unique phrase in a test group. As a regular member, send a normal message and then the phrase. Only the latter should trigger the filter."
     },
     "fields": {
       "blockedWords": {
@@ -549,17 +592,18 @@
         "Required channels are picked from Chat Connections; membership checks need bot admin rights in those channels."
       ],
       "setup": [
-        "Add the bot as an administrator in every required channel.",
-        "Create the giveaway with channel ids and an end time.",
-        "Announce /giveaway in your community to start collecting participants.",
-        "Announce with Broadcast right after creating a giveaway for maximum participation.",
-        "Select all channels replaces the required list with active channels. Remove exceptions before saving. Members need to join every required channel."
+        "Enable the feature and save Message winners to notify winners privately and post a summary to required channels.",
+        "Choose Create giveaway. Enter the title, prize delivery details and number of winners.",
+        "Select required channels if needed. Select all replaces the list with active channels. Entrants must belong to every selected channel.",
+        "Choose a future end time for an automatic draw. Leaving it blank schedules no draw. Save and check the time in the list.",
+        "Share /giveaway and explain the join button. Optionally announce via Broadcast. Check the participant count in the list."
       ],
       "troubleshooting": [
         "Verification fails when the bot cannot see the channel member list.",
-        "Draws run every 60 seconds after ends_at passes.",
+        "Expired draws are checked every minute. If no announcement arrives, check bot status, notification settings and channel posting rights.",
         "Point rewards are not part of giveaways — winners are drawn, not scored."
-      ]
+      ],
+      "example": "For two books, choose 2 winners, one required test channel and a future end time. Join via /giveaway. Joining twice with the same account should leave the count unchanged. Two winners require at least two distinct entrants."
     },
     "fields": {
       "announceWinners": {
@@ -614,7 +658,8 @@
         "Self-referrals and repeat attributions are ignored.",
         "The referrer must already be a known subscriber when the invitee arrives.",
         "Referral points cannot be reversed automatically; adjust points in the CRM if needed."
-      ]
+      ],
+      "example": "Set a 25-point reward. Open the referral link with a new account and start the bot. Check the referrer’s score and /top."
     },
     "fields": {
       "pointsPerReferral": {
@@ -646,7 +691,8 @@
         "Polls must be non-anonymous for scoring; the module enforces this.",
         "Reactions analytics live in the same engagement tab.",
         "Quiz polls need no extra rights beyond the bot being able to send polls in the group."
-      ]
+      ],
+      "example": "Create a question with one correct answer worth 10 points. Submit different answers from two test accounts and compare their scores."
     },
     "fields": {},
     "searchTerms": "Quizzes & Polls"
@@ -669,7 +715,8 @@
         "Anonymous reactor identities cannot be attributed and are skipped.",
         "Emoji-only reactions are counted; paid and custom reactions are ignored.",
         "Reactions on posts older than the bot’s subscription are not retroactive."
-      ]
+      ],
+      "example": "React to a new post with 👍 and check the reaction summary. Compare anonymous counts separately from points awarded to identifiable members."
     },
     "fields": {
       "pointsPerReaction": {
@@ -704,7 +751,8 @@
         "Sending fails with 403 when the bot is not a member of the target chat or lacks posting rights.",
         "Scheduled times use UTC; daily/weekly runs fire at the configured HH:mm.",
         "Scheduled leaderboards use the bot’s configured timezone from Bot settings."
-      ]
+      ],
+      "example": "Give replies twice the weight of messages. Post a message and a reply outside the cooldown and compare changes in the same group and ranking period."
     },
     "fields": {
       "messageWeight": {
@@ -744,7 +792,8 @@
         "Provider errors surface in the chat as a temporary-unavailable notice.",
         "Voice transcription needs an OpenAI-compatible /audio/transcriptions endpoint; OpenRouter does not expose one, so set transcriptionModel against a compatible provider (OpenAI, Groq, local Whisper).",
         "Knowledge retrieval and tool context run in private chats only; group messages are not answered."
-      ]
+      ],
+      "example": "Assign a sample document to one group. Mention the bot and ask for one fact from it. Repeat in a different group to check document scope."
     },
     "fields": {
       "provider": {
@@ -920,15 +969,16 @@
         "Rules can run in groups too — scope each rule to private, group, or both, and pin it to one chat if needed."
       ],
       "setup": [
-        "Create rules; commands must start with /, keywords must not. Comma-separate several triggers (/price, /pricing, fiyat) so one rule answers them all.",
-        "Photo URLs and inline buttons are optional enhancements.",
-        "Keyword matches temporarily pause the AI Assistant for that message to prevent double answers."
+        "Choose Quick reply. Enter the entire message to match and the text the bot should send.",
+        "Save and test here creates a real rule and enables the module if needed. Only the test runs in the simulator.",
+        "Choose Add rule for multiple triggers, chat scope, media or buttons. Separate triggers with commas, for example /price, /pricing."
       ],
       "troubleshooting": [
         "When the Start Menu module owns /start, its menu takes precedence.",
         "Keyword rules also pause AI assistant replies to avoid double answers.",
         "Hashtag notes (#faq) and prefix/exact modes work on every chat surface the rule is scoped to."
-      ]
+      ],
+      "example": "Add a private /guide rule with a link. Try the command and a similar phrase in the simulator. With exact matching only the command should trigger it."
     },
     "fields": {
       "startMessage": {
@@ -982,7 +1032,7 @@
       "is_active": "Active",
       "delete_previous_response": "Clean Prev"
     },
-    "searchTerms": "Commands & Auto-Responder automatic reply answer a question"
+    "searchTerms": "Commands & Auto-Responder automatic reply answer a question Quick reply Create an automatic reply"
   },
   "paid-media": {
     "name": "Paid Media Paywall",
@@ -1003,7 +1053,8 @@
         "Requires a Bot API version supporting sendPaidMedia.",
         "Media must be publicly reachable URLs.",
         "Stars revenue settles in the bot owner’s Fragment payout, not in the studio."
-      ]
+      ],
+      "example": "Choose the channel and Stars price for a recording. Verify file and price before publishing. Prepare any free teaser as a separate post."
     },
     "fields": {
       "starCount": {
@@ -1035,7 +1086,8 @@
         "The channel must allow the bot to manage invite links.",
         "If a DM fails, share the invitation privately with the recipient.",
         "If the bot is offline, check the membership again after reconnecting."
-      ]
+      ],
+      "example": "Verify the channel and Stars price on a 30-day invite. Check delivery and active membership separately."
     },
     "fields": {
       "channelChatId": {
@@ -1069,7 +1121,8 @@
         "Empty event lists subscribe an endpoint to every event.",
         "Failed deliveries are logged in the delivery log tab.",
         "Inbound hooks bypass the JWT guard by design — keep hook ids unguessable."
-      ]
+      ],
+      "example": "Submit a test form once. Compare the receiver’s form_submitted event with delivery status in Studio. Check for prior processing before retrying."
     },
     "searchTerms": "Webhooks Hub"
   },
@@ -1095,7 +1148,8 @@
         "Mini App API calls are validated with initData HMAC-SHA256 signatures tied to the owning bot token.",
         "The Webview template cannot frame sites that send X-Frame-Options or CSP frame-ancestors restrictions.",
         "Spin and loyalty data are per bot — cloning copies app shells, not player data."
-      ]
+      ],
+      "example": "Add a name and session choice to a registration form. Open it in Telegram, submit a sample and check both fields on the same response in Studio."
     },
     "searchTerms": "Mini App Studio registration form sign up application RSVP"
   },
@@ -1147,7 +1201,8 @@
         "Purges only reach messages younger than 48 hours (Telegram limitation).",
         "Warnings persist in the database; /resetwarn clears a user entirely.",
         "Commands respect Telegram admin rights, not studio roles: an admin without restrict rights cannot ban."
-      ]
+      ],
+      "example": "Warn a test member, clear the warning and compare the current count with both actions in the configured admin log."
     },
     "searchTerms": "Group Moderation Commands"
   },
@@ -1186,7 +1241,8 @@
         "Admins cannot be reported.",
         "Anonymous admins are trusted with full non-owner rights.",
         "/echo requires change-info rights because it posts as the bot."
-      ]
+      ],
+      "example": "Disable public /id in one test group. Try the command as a member in two groups to verify the change is local."
     },
     "searchTerms": "Group Admin Tools"
   },
@@ -1228,7 +1284,8 @@
         "If a message remains, check the group, deletion rights and sender exemptions.",
         "Use the spam filter for domain restrictions. Here a URL substring match exempts the entire message.",
         "Grouped media counts per item; the album lock catches media groups even when single types pass."
-      ]
+      ],
+      "example": "Lock polls and stickers. Put stickerpack:WorkshopPack on its own allowlist line. As a member try that pack and another. Only the listed pack should pass."
     },
     "searchTerms": "Chat Locks",
     "types": {
@@ -1324,7 +1381,8 @@
         "Raid state lives in memory; a restart disarms active raid mode.",
         "CAPTCHAs or join requests prevent spam-joining entirely.",
         "Other bots joining the group are never banned by AntiRaid."
-      ]
+      ],
+      "example": "Set a join threshold and protection duration for a test group. Check that ordinary joins stay below the threshold and admission returns to normal after protection ends."
     },
     "searchTerms": "AntiRaid"
   },
@@ -1361,7 +1419,8 @@
         "Empty rules text makes /rules reply \"no rules set\".",
         "The deep link only works with a public bot username.",
         "Rules text supports the same HTML subset as every messaging module."
-      ]
+      ],
+      "example": "Add two rules to a group. Put the rules link in its welcome message. Open it as a new member and verify the group and current text."
     },
     "searchTerms": "Group Rules"
   },
@@ -1394,7 +1453,8 @@
         "Log channels must be channels; groups cannot receive logs.",
         "Removing the bot from the channel silently stops logging.",
         "Log messages respect Telegram rate limits; bursts are retried by the auto-retry layer."
-      ]
+      ],
+      "example": "Route a test warning to a private staff channel. Check the source group and action in the entry and verify who can read the channel."
     },
     "searchTerms": "Admin Log Channel"
   },
@@ -1431,7 +1491,8 @@
         "Commands are removed with a short delay so they still execute.",
         "Bot-message cleanup needs no extra rights beyond sending.",
         "cleanCommand only matches this bot’s known command classes, not other bots’ commands."
-      ]
+      ],
+      "example": "Select only join and leave notices. On a test join check that the service message disappears. Check the bot’s own greeting separately."
     },
     "searchTerms": "Message Cleaning"
   },
@@ -1460,7 +1521,8 @@
         "These commands only work in forum topics.",
         "Deleting a topic removes its messages permanently.",
         "Topic management checks the manage-topics right, the same right the Support Desk needs to create topics."
-      ]
+      ],
+      "example": "Create a Questions topic in a forum. Route a supported bot action there and check the destination thread of the next message."
     },
     "searchTerms": "Forum Topic Management"
   },
@@ -1498,7 +1560,8 @@
         "Passive enforcement needs the chat_member update (already enabled).",
         "/leavefed keeps past bans in place until unbanned.",
         "Cross-bot enforcement needs each bot online; offline bots apply bans lazily when they next see the user."
-      ]
+      ],
+      "example": "Connect two test groups to one federation. Before adding a ban, inspect membership and the shared list. Confirm the scope with your team."
     },
     "searchTerms": "Ban Federations"
   },
@@ -1527,7 +1590,8 @@
         "Supported languages: English, Turkish, German, Russian, Spanish, Azerbaijani, Arabic, French, Italian, Portuguese, Ukrainian, Persian, Indonesian, Uzbek.",
         "Private chats default to English.",
         "A language change takes effect on the next message (short cache window)."
-      ]
+      ],
+      "example": "Set one group to Turkish. Compare a built-in command in two groups. Edit your custom welcome separately since authored text stays as written."
     },
     "searchTerms": "Bot Reply Language"
   },
@@ -1560,29 +1624,31 @@
         "The acting bot still needs its own Telegram admin rights.",
         "Reviews live in memory and are dropped on restart.",
         "Bot senders still need their own Telegram admin rights for restrict-capable commands."
-      ]
+      ],
+      "example": "Submit a test request from a permitted automation bot. Have a Telegram administrator check the destination and action. Compare status before and after review."
     },
     "searchTerms": "Bot-to-Bot Commands"
   },
   "media-library": {
     "name": "Shared Media Library",
-    "description": "Reusable URL and Telegram file_id assets with a one-click picker in every media composer.",
+    "description": "Organize files for this bot and reuse them across the panel.",
     "docs": {
       "overview": [
-        "Save reusable media once (URL or Telegram file_id) and pick it from a library everywhere.",
-        "The picker is wired into broadcast, welcome, drip, flow, and autoresponder composers.",
-        "Assets are per bot; tags keep growing libraries searchable."
+        "Completed attachment uploads stay in the library even when you discard a draft.",
+        "Store any file type, a public URL or a Telegram file ID. Each bot has a separate library.",
+        "Search by name, folder or tag and filter by type, source and favorites."
       ],
       "setup": [
-        "Enable the module, then open Shared Media Library from the sidebar.",
-        "Add an asset: name it, choose URL or file_id, set the media kind.",
-        "Press \"Library\" next to any media field in the studio to pick it."
+        "Open the media library from a media field. Choose files, drop them or paste them to upload.",
+        "Select one file or several where supported. Check their order and confirm with Use selection.",
+        "Open details to preview or rename a file. Select multiple items to set their folder or replace their tags."
       ],
       "troubleshooting": [
-        "Telegram file_id values are only valid for the bot that sent/received the file.",
-        "URL assets must be reachable by Telegram servers (public https).",
-        "Expired file_ids fail silently — re-add the asset with a fresh id."
-      ]
+        "If an item is unavailable, check the current bot, field type and selection limit.",
+        "Telegram must be able to fetch URLs. File IDs belong to one bot. Delivery limits can be lower than the 512 MB upload limit.",
+        "Removing a library entry preserves uploaded files used by saved messages. Check unsaved drafts before removing files."
+      ],
+      "example": "Register a sample PDF. Find it in the media picker of a draft announcement and check its name and type before sending."
     },
     "searchTerms": "Shared Media Library"
   },
@@ -1652,7 +1718,8 @@
         "In basic (non-supergroup) groups message links do not exist; the bot re-sends the file itself when fallbackCopy is on.",
         "Too chatty? Raise the cooldowns or turn off the built-in triggers and keep only /ara.",
         "Backfill says the account is not a member: the chosen scan account must be a member of that group."
-      ]
+      ],
+      "example": "Upload workshop-guide.pdf and search with /find workshop. Open the matching result and verify its name and contents."
     },
     "searchTerms": "Group File Search"
   },
@@ -1674,7 +1741,8 @@
         "\"Unexpected thing happened\" means inline mode is not enabled via @BotFather.",
         "AI answers need the ai-assistant module enabled with a working API key.",
         "Inline results are cached per user — lower cache seconds while tuning."
-      ]
+      ],
+      "example": "Save “Workshop dates”. In a test chat type your bot’s @username followed by dates. Check the result title and the text inserted when you select it."
     },
     "searchTerms": "Inline Mode Answers"
   },
@@ -1698,7 +1766,8 @@
         "Flow triggers only start in private chats.",
         "Editing a flow resets active sessions so users restart on the new graph.",
         "Delay nodes resume within ~30 seconds of the scheduled time."
-      ]
+      ],
+      "example": "Start with /register and ask for a topic. Give each of two choices a different link. Restart the private simulation for each path and verify its final link."
     },
     "searchTerms": "Visual Flow Builder workflow ask a question conversation"
   },
@@ -1710,11 +1779,15 @@
         "Review, correct or remove the assistant’s saved name preferences and facts about a member."
       ],
       "setup": [
-        "Enable member memory in the AI assistant. Find the chat and user IDs, edit one fact per line and save."
+        "Enable member memory in the AI assistant. Find the chat and user IDs, edit one fact per line and save.",
+        "Limit the preferred name to 40 characters. Keep up to 12 facts with at most 120 characters per line.",
+        "Verify the chat and member before deleting. Deleting in Studio removes just that group profile."
       ],
       "troubleshooting": [
-        "Send /me in the selected group. Start the bot privately to receive the result. In that group /forget clears your profile and also your AI chat history and game memory for this bot."
-      ]
+        "Send /me in the selected group. Start the bot privately to receive the result. In that group /forget clears your profile and also your AI chat history and game memory for this bot.",
+        "If deleted facts return, check whether automatic memory is still enabled in that group."
+      ],
+      "example": "Compare the chat IDs for a member in two groups. Correct the preferred name in one, remove an outdated fact and reopen both records to check the scope."
     },
     "fields": {
       "address_as": {
@@ -1745,11 +1818,15 @@
         "Members unlock achievements as they reach configurable thresholds."
       ],
       "setup": [
-        "Connect a group, enable the module, and create achievements from the chat workspace."
+        "Connect a group, enable the module, and create achievements from the chat workspace.",
+        "Enter a title, description, condition and threshold. For a rating goal enable Social rating in the same group.",
+        "Configure the notice and its button. Save the group’s Mini App link and try /profile or /achievements in the group."
       ],
       "troubleshooting": [
-        "Check the selected group, achievement threshold and announcement permissions."
-      ]
+        "Check the selected group, achievement threshold and announcement permissions.",
+        "If the collection is empty, check the Mini App targets the same chat and the member has joined it."
+      ],
+      "example": "Create a Conversation Starter award for 25 messages. Enable unlock notices and follow test member progress. At the threshold check the collection and announcement."
     },
     "fields": {
       "notifyUnlock": {
@@ -1787,11 +1864,15 @@
         "A member can award one point per message by replying with gratitude or reacting."
       ],
       "setup": [
-        "Enable the module in a group and configure gratitude phrases and the reaction emoji."
+        "Enable the module in a group and configure gratitude phrases and the reaction emoji.",
+        "Set the award message and deletion delay. Decide whether to announce points awarded for reactions.",
+        "Use /rating for your balance and /toprating for standings. Authorized moderators can reply with /minus and reverse a penalty with /undo_minus."
       ],
       "troubleshooting": [
-        "Repeated gratitude and self-awards are ignored."
-      ]
+        "Repeated gratitude and self-awards are ignored.",
+        "For missing reaction points, check the emoji and whether the bot can identify the reacting member."
+      ],
+      "example": "Enable “thanks”. Reply to another member’s message with that word. Check the author’s score. Repeating thanks on the same message should not add another point."
     },
     "fields": {
       "reactionEmoji": {
@@ -1872,11 +1953,14 @@
       ],
       "setup": [
         "Choose when this group closes and reopens each day. The interval can cross midnight.",
-        "Grant the bot permission to restrict members. Hours repeat daily. Previous sending permissions are restored when the interval ends."
+        "Grant the bot permission to restrict members. Hours repeat daily. Previous sending permissions are restored when the interval ends.",
+        "Choose different start and end times. Check the time zone. Saving within quiet hours can close the group on the next check."
       ],
       "troubleshooting": [
-        "Keep the bot online as an administrator. It checks the schedule again after a restart."
-      ]
+        "Keep the bot online as an administrator. It checks the schedule again after a restart.",
+        "Checks run every 15 seconds. If posting stays locked, restore restriction rights and keep the bot in the group until permissions return."
+      ],
+      "example": "Set 23:30–06:45 in Europe/Istanbul. Try posting after midnight as a regular member. Check that the previous permissions return on the first check after opening."
     }
   },
   "youtube-rss": {
@@ -1899,7 +1983,8 @@
         "If @handle resolution fails, paste the channel UC... ID directly (found in YouTube channel Share -> Copy channel ID).",
         "Make sure you have started a private chat with the bot (/start) if you set your personal Telegram ID as the notification chat.",
         "Use the manual check or test latest draft button on any channel to verify alerts and templates outside the active hours window."
-      ]
+      ],
+      "example": "Add a channel by @handle, set active hours to 18:00–23:59 in Europe/Istanbul, pick your target Telegram channel, and create a test draft from the latest upload to verify the template."
     }
   }
 }

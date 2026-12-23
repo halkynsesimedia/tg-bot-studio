@@ -45,6 +45,7 @@ export async function changeBatch(
   const source = await tx.scheduledPost.findFirst({ where: { botId, id } });
   if (!source) throw new NotFoundException('Missing schedule');
   if (action === 'merge') {
+    if (source.telegramJson) throw new ConflictException('Chat messages cannot be merged');
     if (!Array.isArray(expected) || expected.length < 2 || !expected.some((row) => row?.id === id))
       throw new BadRequestException('Select pending posts');
     const ids = expected.map((row) => String(row?.id));
@@ -52,6 +53,8 @@ export async function changeBatch(
       where: { botId, id: { in: ids }, batchId: null, status: 'pending' },
     });
     checkSnapshot(rows, expected);
+    if (rows.some((row) => row.telegramJson))
+      throw new ConflictException('Chat messages cannot be merged');
     if (new Set(rows.map((row) => row.targetChatId)).size !== rows.length)
       throw new StudioException('PLAN_DUPLICATE', 'Select one post per chat.');
     return tx.scheduledPost.updateMany({
@@ -62,6 +65,8 @@ export async function changeBatch(
   const scope = source.batchId ? { botId, batchId: source.batchId } : { botId, id };
   const rows = await tx.scheduledPost.findMany({ where: scope });
   checkSnapshot(rows, expected);
+  if (action === 'edit' && rows.some((row) => row.telegramJson))
+    throw new ConflictException('Cancel the chat message and create another');
   if (action === 'cancel') {
     return tx.scheduledPost.updateMany({
       where: { ...scope, status: { in: ['pending', 'partial_retry'] } },

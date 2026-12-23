@@ -1,3 +1,5 @@
+import { TelegramTools } from './telegram/TelegramTools';
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { ScreenGuide } from '../components/ModuleGuide';
 import React, { useMemo, useState } from 'react';
 import {
@@ -24,13 +26,15 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { LiveTelegramProfile } from '../components/TelegramProfileSummary';
-import PageHeader from '../components/PageHeader';
-import { LoadingState } from '../components/Feedback';
+import PageHeader from '../components/ui/PageHeader';
+import { LoadingState } from '../components/ui/Feedback';
 import { ChatModuleConfigsSection } from '../components/ChatModuleConfigsSection';
 import { useConnections } from '../context/ConnectionsContext';
 import { useLocalizedModules } from '../registry/localize';
-import { apiFetch } from '../services/api';
+import { command } from '../services/query';
 import { localizedErrorMessage } from '../utils/errors';
+
+const editorFormSchema = z.object({ form: z.record(z.string(), z.unknown()).nullable() });
 
 /**
  * Maps a connection type onto its chip color.
@@ -70,13 +74,19 @@ export default function ConnectionSettingsPage(): React.ReactElement {
   const [editError, setEditError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<{
-    title: string;
-    type: string;
-    chatId: string;
-    username: string;
-    isActive: boolean;
-  } | null>(null);
+  const editorForm = useStudioForm(
+    () => ({
+      form: null as {
+        title: string;
+        type: string;
+        chatId: string;
+        username: string;
+        isActive: boolean;
+      } | null,
+    }),
+    editorFormSchema,
+  );
+  const [form, setForm] = useFormField(editorForm, 'form');
 
   const connection = useMemo(
     () => connections.find((row) => row.id === connectionIdStr),
@@ -118,7 +128,7 @@ export default function ConnectionSettingsPage(): React.ReactElement {
     setSaving(true);
     setEditError(null);
     try {
-      await apiFetch(`/api/bots/${activeBotIdStr}/connections/${connection.id}`, {
+      await command(`/api/bots/${activeBotIdStr}/connections/${connection.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           title: form.title,
@@ -128,9 +138,9 @@ export default function ConnectionSettingsPage(): React.ReactElement {
           isActive: form.isActive,
         }),
       });
-      await refresh(activeBotIdStr);
+      const fresh = await refresh(activeBotIdStr);
       setEditDialogOpen(false);
-      setStatus(t('common.saved'));
+      setStatus(fresh ? t('common.saved') : t('studio.savedRefreshFailed'));
     } catch (err: unknown) {
       setEditError(localizedErrorMessage(err as Error));
     } finally {
@@ -173,11 +183,34 @@ export default function ConnectionSettingsPage(): React.ReactElement {
             kind={connection.type}
             expanded
           />
+          {Boolean(connection.is_active ?? connection.isActive) && (
+            <TelegramTools
+              botId={activeBotIdStr}
+              target={activeChatId}
+              title={connection.title}
+              type={connection.type}
+            />
+          )}
         </CardContent>
       </Card>
 
       {status && (
-        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setStatus(null)}>
+        <Alert
+          severity={status === t('common.saved') ? 'success' : 'warning'}
+          action={
+            status !== t('common.saved') ? (
+              <Button
+                onClick={async () => {
+                  if (await refresh()) setStatus(null);
+                }}
+              >
+                {t('actions.refresh')}
+              </Button>
+            ) : undefined
+          }
+          sx={{ mb: 2 }}
+          onClose={() => setStatus(null)}
+        >
           {status}
         </Alert>
       )}

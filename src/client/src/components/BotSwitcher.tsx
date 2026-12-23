@@ -14,7 +14,7 @@ import StatusDot from './StatusDot';
  * @returns {React.ReactElement} The switcher control.
  */
 export default function BotSwitcher(): React.ReactElement {
-  const { bots, activeBot, setActiveBotId } = useBots();
+  const { bots, activeBot } = useBots();
   const navigate = useNavigate();
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const open = Boolean(anchor);
@@ -25,7 +25,6 @@ export default function BotSwitcher(): React.ReactElement {
    * @returns {void}
    */
   function select(botId: string): void {
-    setActiveBotId(botId);
     handleClose();
     navigate(`/bots/${botId}`);
   }

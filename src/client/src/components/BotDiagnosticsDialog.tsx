@@ -21,7 +21,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { read } from '../services/query';
 import { localizedErrorMessage } from '../utils/errors';
 
 interface DiagnosticCheck {
@@ -65,7 +65,7 @@ export default function BotDiagnosticsDialog({
     if (!botId) return;
     setLoading(true);
     setError(null);
-    apiFetch<DiagnosticReport>(`/api/bots/${botId}/diagnostics`)
+    read<DiagnosticReport>(`/api/bots/${botId}/diagnostics`)
       .then(setReport)
       .catch((err: Error) => setError(localizedErrorMessage(err)))
       .finally(() => setLoading(false));

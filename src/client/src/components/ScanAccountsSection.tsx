@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -30,12 +31,14 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import PersonSearchIcon from '@mui/icons-material/PersonSearch';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
 import { LiveTelegramProfile } from './TelegramProfileSummary';
 import ScanAccountChats from './ScanAccountChats';
-import ConfirmDialog from './ConfirmDialog';
+import ConfirmDialog from './ui/ConfirmDialog';
 import ScanAccountWizardDialog from './ScanAccountWizardDialog';
 import { localizedErrorMessage } from '../utils/errors';
+
+const renameValueSchema = z.object({ renameValue: z.string() });
 
 /** Scan account row as returned by the API. */
 interface ScanAccountRow {
@@ -72,14 +75,15 @@ export default function ScanAccountsSection({ botId }: { botId: string }): React
   const [openChatsFor, setOpenChatsFor] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [renaming, setRenaming] = useState<ScanAccountRow | null>(null);
-  const [renameValue, setRenameValue] = useState('');
+  const renameValueFormState = useStudioForm(() => ({ renameValue: '' }), renameValueSchema);
+  const [renameValue, setRenameValue] = useFormField(renameValueFormState, 'renameValue');
   const [deleting, setDeleting] = useState<ScanAccountRow | null>(null);
 
   /**
    * Reloads the account list.
    */
   const refresh = useCallback((): void => {
-    apiFetch<ScanAccountRow[]>(`/api/bots/${botId}/scan-accounts`)
+    read<ScanAccountRow[]>(`/api/bots/${botId}/scan-accounts`)
       .then(setRows)
       .catch((err: Error) => setError(localizedErrorMessage(err)))
       .finally(() => setLoading(false));
@@ -95,7 +99,7 @@ export default function ScanAccountsSection({ botId }: { botId: string }): React
    */
   function submitRename(): void {
     if (!renaming) return;
-    apiFetch(`/api/bots/${botId}/scan-accounts/${renaming.id}`, {
+    command(`/api/bots/${botId}/scan-accounts/${renaming.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ label: renameValue }),
     })
@@ -111,7 +115,7 @@ export default function ScanAccountsSection({ botId }: { botId: string }): React
    */
   function confirmDelete(): void {
     if (!deleting) return;
-    apiFetch(`/api/bots/${botId}/scan-accounts/${deleting.id}`, { method: 'DELETE' })
+    command(`/api/bots/${botId}/scan-accounts/${deleting.id}`, { method: 'DELETE' })
       .then(() => {
         setDeleting(null);
         refresh();

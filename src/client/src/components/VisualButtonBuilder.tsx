@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -24,6 +25,12 @@ import TouchAppIcon from '@mui/icons-material/TouchApp';
 import LanguageIcon from '@mui/icons-material/Language';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { useTranslation } from 'react-i18next';
+
+const buttonsSchema = z.object({
+  buttons: z.array(z.unknown()),
+  rowSizes: z.array(z.number().int()).nullable(),
+  jsonText: z.string(),
+});
 
 /** Telegram hard limit for inline keyboard buttons per message. */
 const MAX_TOTAL_BUTTONS = 100;
@@ -256,6 +263,7 @@ const validateCard = (card: TelegramButtonCard): FieldIssue | null => {
 };
 
 interface VisualButtonBuilderProps {
+  allowWebApp?: boolean;
   value: string;
   onChange: (jsonValue: string) => void;
   label?: string;
@@ -269,6 +277,7 @@ interface VisualButtonBuilderProps {
  * properties across visual <-> JSON round-trips.
  */
 export default function VisualButtonBuilder({
+  allowWebApp = true,
   value,
   onChange,
   label,
@@ -276,9 +285,17 @@ export default function VisualButtonBuilder({
 }: VisualButtonBuilderProps): React.ReactElement {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'visual' | 'json'>('visual');
-  const [buttons, setButtons] = useState<TelegramButtonCard[]>([]);
-  const [rowSizes, setRowSizes] = useState<number[] | null>(null);
-  const [jsonText, setJsonText] = useState(value || '');
+  const buttonsFormState = useStudioForm(
+    () => ({
+      buttons: [] as TelegramButtonCard[],
+      rowSizes: null as number[] | null,
+      jsonText: value || '',
+    }),
+    buttonsSchema,
+  );
+  const [buttons, setButtons] = useFormField(buttonsFormState, 'buttons');
+  const [rowSizes, setRowSizes] = useFormField(buttonsFormState, 'rowSizes');
+  const [jsonText, setJsonText] = useFormField(buttonsFormState, 'jsonText');
   const [jsonError, setJsonError] = useState<string | null>(null);
   // Echo guard: skip re-parsing values this component emitted itself so
   // in-progress edits (e.g. invalid extra JSON) are never clobbered.
@@ -301,7 +318,7 @@ export default function VisualButtonBuilder({
     setButtons(result.cards);
     setRowSizes(result.rowSizes);
     setJsonError(null);
-  }, [value, t]);
+  }, [setButtons, setJsonText, setRowSizes, value, t]);
 
   const updateButtons = (next: TelegramButtonCard[]) => {
     setButtons(next);
@@ -422,6 +439,8 @@ export default function VisualButtonBuilder({
         sx={{
           justifyContent: 'space-between',
           alignItems: 'center',
+          flexWrap: 'wrap',
+          rowGap: 1,
           mb: 1.5,
         }}
       >
@@ -444,7 +463,10 @@ export default function VisualButtonBuilder({
         <Tabs
           value={tab}
           onChange={(_, v) => setTab(v)}
+          variant="scrollable"
+          scrollButtons={false}
           sx={{
+            maxWidth: '100%',
             minHeight: 32,
             '& .MuiTab-root': { minHeight: 32, py: 0.5, px: 1.5, fontSize: '0.75rem' },
           }}
@@ -539,7 +561,10 @@ export default function VisualButtonBuilder({
                       onChange={(_, v) => v && patchCard(idx, { type: v as TelegramButtonType })}
                       sx={{ flexWrap: 'wrap' }}
                     >
-                      {TYPE_OPTIONS.map((option) => (
+                      {TYPE_OPTIONS.filter(
+                        (option) =>
+                          allowWebApp || option.value !== 'webapp' || btn.type === 'webapp',
+                      ).map((option) => (
                         <ToggleButton
                           key={option.value}
                           value={option.value}

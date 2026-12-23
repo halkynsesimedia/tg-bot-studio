@@ -1,6 +1,8 @@
 /** Client-facing media asset row. */
 export interface MediaAssetRow {
   id: string;
+  folder: string | null;
+  favorite: boolean;
   botId: string;
   name: string;
   source: string;

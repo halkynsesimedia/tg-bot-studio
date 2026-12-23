@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import ModuleGuide from '../components/ModuleGuide';
+import React from 'react';
 import {
   Alert,
   Box,
@@ -7,55 +8,37 @@ import {
   CardContent,
   Chip,
   Divider,
-  Paper,
   Stack,
   Switch,
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { apiFetch } from '../services/api';
-import PageHeader from '../components/PageHeader';
+
+import PageHeader from '../components/ui/PageHeader';
 import AiKnowledgeDocsManager from '../components/AiKnowledgeDocsManager';
 import FederationManager from '../components/FederationManager';
 import BlockedUsersManager from '../components/BlockedUsersManager';
 import FileIndexSection from '../components/FileIndexSection';
 import BackfillSection from '../components/BackfillSection';
-import { LoadingState } from '../components/Feedback';
-import { ConfigFieldInput } from '../components/ConfigFieldInput';
+import { LoadingState } from '../components/ui/Feedback';
+import { ConfigFieldInput, ConfigSwitchGroup } from '../components/ConfigFieldInput';
 import { ChatModuleConfigsSection } from '../components/ChatModuleConfigsSection';
-import { useSnackbar } from '../context/SnackbarContext';
-import { useModuleDocs } from '../context/ModuleDocsContext';
+
 import type { ModuleEntry } from '../registry/modules';
-import { localizedErrorMessage } from '../utils/errors';
 
-/**
- * Effective module state from the modules API.
- * @interface ModuleState
- * @property {string} key - Module registry key.
- * @property {boolean} isEnabled - Runtime toggle state.
- * @property {Record<string, unknown>} config - Effective configuration.
- */
-interface ModuleState {
-  key: string;
-  isEnabled: boolean;
-  config: Record<string, unknown>;
-}
-
-/** Structural value equality for dirty-state tracking. */
-function sameConfig(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
+import { useModuleEditor } from '../hooks/useModuleEditor';
 /**
  * The module's enable toggle with a clear status chip — shared by the
  * embedded and standalone page headers.
  */
 function EnabledToggle({
+  pending,
   enabled,
   onChange,
   label,
 }: {
+  pending: boolean;
   enabled: boolean;
   onChange: (next: boolean) => void;
   label: string;
@@ -76,6 +59,7 @@ function EnabledToggle({
         label={enabled ? t('status.enabled') : t('status.disabled')}
       />
       <Switch
+        disabled={pending}
         checked={enabled}
         onChange={(event) => onChange(event.target.checked)}
         slotProps={{
@@ -88,7 +72,7 @@ function EnabledToggle({
 
 /**
  * Generic configuration page rendered for `config`-type modules. Switch
- * fields render as a compact settings list, editor widgets below it, and a
+ * fields render as a shared settings list, editor widgets below it, and a
  * sticky-feeling action bar tracks unsaved changes with explicit
  * save/discard. Chat-scoped modules show the per-chat master-detail editor
  * instead of bot-level fields. Documentation dialog stays in the header.
@@ -108,38 +92,33 @@ export default function ModuleConfigPage({
   embedded?: boolean;
 }): React.ReactElement {
   const { t } = useTranslation();
-  const { showSuccess, showError } = useSnackbar();
-  const { openDocs } = useModuleDocs();
-  const [state, setState] = useState<ModuleState | null>(null);
-  const [baseline, setBaseline] = useState<Record<string, unknown>>({});
-  const [pendingUploads, setPendingUploads] = useState(0);
-  const [status, setStatus] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    apiFetch<Array<{ key: string; isEnabled: boolean; config: Record<string, unknown> }>>(
-      `/api/bots/${botId}/modules`,
-    )
-      .then((modules) => {
-        const found = modules.find((entry) => entry.key === module.key);
-        setState({
-          key: module.key,
-          isEnabled: found?.isEnabled ?? false,
-          config: found?.config ?? {},
-        });
-        setBaseline(found?.config ?? {});
-      })
-      .catch((err: Error) => setError(localizedErrorMessage(err)));
-  }, [botId, module.key]);
-
+  const {
+    state,
+    status,
+    error,
+    pending,
+    dirty,
+    pendingUploads,
+    setPendingUploads,
+    reload,
+    setConfig,
+    handleToggle,
+    save,
+    discard,
+  } = useModuleEditor(botId, module.key);
   if (!state) {
     return (
       <Box>
         {!embedded && (
-          <PageHeader title={module.name} guide={module} onDocs={() => openDocs(module)} />
+          <PageHeader
+            title={module.name}
+            guide={module && <ModuleGuide entry={module} key={module.key} />}
+          />
         )}
         {error ? (
-          <Alert severity="error">{error}</Alert>
+          <Alert action={<Button onClick={reload}>{t('actions.refresh')}</Button>} severity="error">
+            {error}
+          </Alert>
         ) : (
           <LoadingState label={t('common.loading')} />
         )}
@@ -161,78 +140,6 @@ export default function ModuleConfigPage({
     module.key === 'ai-assistant' ? allFields.filter((f) => primaryAI.includes(f.key)) : allFields;
   const switchFields = fields.filter((field) => field.type === 'switch');
   const contentFields = fields.filter((field) => field.type !== 'switch');
-  const dirty = !sameConfig(state.config, baseline);
-
-  /**
-   * Updates one config value locally.
-   * @param {string} key - Config key.
-   * @param {unknown} value - New value.
-   * @returns {void}
-   */
-  function setConfig(key: string, value: unknown): void {
-    setState((current) =>
-      current ? { ...current, config: { ...current.config, [key]: value } } : current,
-    );
-    setStatus(null);
-  }
-
-  /**
-   * Toggles the module enabled state for this bot and hot-reloads.
-   * @param {boolean} enabled - Target state.
-   * @returns {void}
-   */
-  function handleToggle(enabled: boolean): void {
-    if (!state) return;
-    const previous = state.isEnabled;
-    setState((current) => (current ? { ...current, isEnabled: enabled } : current));
-    apiFetch(`/api/bots/${botId}/modules/${module.key}`, {
-      method: 'PUT',
-      body: JSON.stringify({ isEnabled: enabled, config: state.config }),
-    })
-      .then(() => {
-        showSuccess(enabled ? t('status.enabled') : t('status.disabled'));
-      })
-      .catch((err: Error) => {
-        setState((current) => (current ? { ...current, isEnabled: previous } : current));
-        showError(localizedErrorMessage(err));
-      });
-  }
-
-  /**
-   * Persists the module state and hot-reloads the bot.
-   * @returns {void}
-   */
-  function save(): void {
-    if (pendingUploads) return;
-    const snapshot = state;
-    if (!snapshot) return;
-    setStatus(null);
-    setError(null);
-    apiFetch(`/api/bots/${botId}/modules/${module.key}`, {
-      method: 'PUT',
-      body: JSON.stringify({ isEnabled: snapshot.isEnabled, config: snapshot.config }),
-    })
-      .then(() => {
-        setBaseline({ ...snapshot.config });
-        const msg = t('modules.configSaved') || 'Module configuration saved';
-        setStatus(msg);
-        showSuccess(msg);
-      })
-      .catch((err: Error) => {
-        setError(localizedErrorMessage(err));
-        showError(localizedErrorMessage(err));
-      });
-  }
-
-  /**
-   * Reverts unsaved edits back to the last saved configuration.
-   * @returns {void}
-   */
-  function discard(): void {
-    setState((current) => (current ? { ...current, config: { ...baseline } } : current));
-    setStatus(null);
-  }
-
   const actionBar = (
     <Stack
       direction="row"
@@ -244,11 +151,16 @@ export default function ModuleConfigPage({
       }}
     >
       {dirty && <Chip size="small" color="warning" label={t('modules.unsavedChanges')} />}
-      <Button variant="contained" onClick={save} disabled={!dirty || pendingUploads > 0}>
+      <Button
+        variant="contained"
+        onClick={() => void save()}
+        loading={pending}
+        disabled={pending || !dirty || pendingUploads > 0}
+      >
         {t('actions.save')}
       </Button>
       {dirty && (
-        <Button variant="text" onClick={discard}>
+        <Button variant="text" disabled={pending} onClick={discard}>
           {t('actions.discard')}
         </Button>
       )}
@@ -277,27 +189,45 @@ export default function ModuleConfigPage({
               {module.description}
             </Typography>
           </Box>
-          <EnabledToggle enabled={state.isEnabled} onChange={handleToggle} label={module.name} />
+          <EnabledToggle
+            pending={pending}
+            enabled={state.isEnabled}
+            onChange={handleToggle}
+            label={module.name}
+          />
         </Stack>
       ) : (
         <PageHeader
           title={module.name}
           subtitle={module.description}
-          guide={module}
-          onDocs={() => openDocs(module)}
+          guide={module && <ModuleGuide entry={module} key={module.key} />}
           actions={
-            <EnabledToggle enabled={state.isEnabled} onChange={handleToggle} label={module.name} />
+            <EnabledToggle
+              pending={pending}
+              enabled={state.isEnabled}
+              onChange={handleToggle}
+              label={module.name}
+            />
           }
         />
       )}
 
+      {dirty && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          {t('studio.switchHint')}
+        </Typography>
+      )}
       {status && (
         <Alert severity="success" sx={{ mb: 2 }}>
           {status}
         </Alert>
       )}
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <Alert
+          action={<Button onClick={reload}>{t('actions.refresh')}</Button>}
+          severity="error"
+          sx={{ mb: 2 }}
+        >
           {error}
         </Alert>
       )}
@@ -313,7 +243,9 @@ export default function ModuleConfigPage({
             sx={{ mb: 2 }}
             action={
               module.key === 'welcome' && !state.isEnabled ? (
-                <Button onClick={() => handleToggle(true)}>{t('guide.enableWelcome')}</Button>
+                <Button disabled={pending} onClick={() => handleToggle(true)}>
+                  {t('guide.enableWelcome')}
+                </Button>
               ) : undefined
             }
           >
@@ -332,21 +264,12 @@ export default function ModuleConfigPage({
           <CardContent>
             <Stack spacing={2.5}>
               {module.key === 'business' && <Typography>{module.docs.setup[0]}</Typography>}
-              {switchFields.length > 0 && (
-                <Paper variant="outlined" sx={{ px: 2, py: 0.5 }}>
-                  {switchFields.map((field, index) => (
-                    <React.Fragment key={field.key}>
-                      {index > 0 && <Divider />}
-                      <ConfigFieldInput
-                        botId={botId}
-                        field={field}
-                        value={state.config[field.key]}
-                        onChange={(value) => setConfig(field.key, value)}
-                      />
-                    </React.Fragment>
-                  ))}
-                </Paper>
-              )}
+              <ConfigSwitchGroup
+                botId={botId}
+                fields={switchFields}
+                values={state.config}
+                onChange={setConfig}
+              />
 
               {module.key === 'ai-assistant' && (
                 <details>

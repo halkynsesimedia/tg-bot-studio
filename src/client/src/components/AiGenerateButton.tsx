@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useState } from 'react';
 import {
   Button,
@@ -13,9 +14,11 @@ import {
 } from '@mui/material';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { command } from '../services/query';
 import { useSnackbar } from '../context/SnackbarContext';
 import { localizedErrorMessage } from '../utils/errors';
+
+const briefSchema = z.object({ brief: z.string() });
 
 /** Kinds whose result is a JSON document (array or object). */
 const JSON_KINDS = new Set(['autoresponder', 'drip-steps', 'buttons']);
@@ -64,13 +67,14 @@ export default function AiGenerateButton({
   const { t, i18n } = useTranslation();
   const { showError } = useSnackbar();
   const [open, setOpen] = useState(false);
-  const [brief, setBrief] = useState('');
+  const briefFormState = useStudioForm(() => ({ brief: '' }), briefSchema);
+  const [brief, setBrief] = useFormField(briefFormState, 'brief');
   const [busy, setBusy] = useState(false);
 
   const generate = async (): Promise<void> => {
     setBusy(true);
     try {
-      const res = await apiFetch<{ result: string }>(`/api/bots/${botId}/ai-assistant/generate`, {
+      const res = await command<{ result: string }>(`/api/bots/${botId}/ai-assistant/generate`, {
         method: 'POST',
         body: JSON.stringify({
           kind,

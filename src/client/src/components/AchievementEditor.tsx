@@ -1,3 +1,9 @@
+import { webpPreview } from './media/webpPreview';
+import { apiBlob } from '../services/api';
+import { runCommand } from '../services/query';
+import MediaPicker from './MediaPicker';
+import { attachment, type Asset } from './media/model';
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import {
@@ -11,7 +17,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
+
+const draftSchema = z.object({ draft: z.record(z.string(), z.unknown()).nullable() });
 
 interface Item {
   id?: string;
@@ -27,35 +35,39 @@ interface Catalog {
 }
 const blank = (): Item => ({ title: '', description: '', kind: 'rating', threshold: 1, icon: '' });
 
-async function readIcon(file: File) {
+async function readIcon(file: Blob) {
   if (!['image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)
     throw Error('Choose a PNG or WebP file up to 5 MB');
-  const img = await createImageBitmap(file);
-  try {
-    const canvas = document.createElement('canvas'),
-      scale = Math.min(1, 192 / Math.max(img.width, img.height));
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw Error('Could not process the image');
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/webp', 0.9);
-  } finally {
-    img.close();
-  }
+  return webpPreview(file, 192);
 }
 export default function AchievementEditor({ bot, chat }: { bot: string; chat: string }) {
   const { t } = useTranslation();
   const conditionLabel = (key: string) =>
     t(`achievements.conditions.${key}`, { defaultValue: key });
+  const [picker, setPicker] = useState(false);
+  async function choose(file: Asset) {
+    setBusy(true);
+    try {
+      const icon = await runCommand(async (signal) =>
+        readIcon(await apiBlob(attachment(file).src!, signal)),
+      );
+      setDraft((d) => (d ? { ...d, icon } : null));
+      setError('');
+    } catch {
+      setError(t('files.icon'));
+    } finally {
+      setBusy(false);
+    }
+  }
   const path = '/api/bots/' + bot + '/chat-achievements/' + chat;
+  const draftFormState = useStudioForm(() => ({ draft: null as Item | null }), draftSchema);
   const [data, setData] = useState<Catalog | null>(null),
-    [draft, setDraft] = useState<Item | null>(null),
+    [draft, setDraft] = useFormField(draftFormState, 'draft'),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
-    apiFetch<Catalog>(path)
+    read<Catalog>(path)
       .then((x) => {
         if (active) setData(x);
       })
@@ -71,11 +83,11 @@ export default function AchievementEditor({ bot, chat }: { bot: string; chat: st
     setBusy(true);
     setError('');
     try {
-      await apiFetch(path + (draft.id ? '/' + draft.id : ''), {
+      await command(path + (draft.id ? '/' + draft.id : ''), {
         method: remove ? 'DELETE' : draft.id ? 'PUT' : 'POST',
         ...(remove ? {} : { body: JSON.stringify(draft) }),
       });
-      setData(await apiFetch<Catalog>(path));
+      setData(await read<Catalog>(path));
       setDraft(null);
     } catch (e) {
       setError((e as Error).message);
@@ -146,28 +158,21 @@ export default function AchievementEditor({ bot, chat }: { bot: string; chat: st
               {draft.icon && (
                 <img src={draft.icon} width={68} height={68} alt={t('achievements.previewIcon')} />
               )}
-              <Button component="label" disabled={busy}>
+              <Button disabled={busy} onClick={() => setPicker(true)}>
                 {t('achievements.uploadIcon')}
-                <input
-                  hidden
-                  type="file"
-                  accept="image/png,image/webp"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (!f) return;
-                    setBusy(true);
-                    try {
-                      const icon = await readIcon(f);
-                      setDraft((d) => (d ? { ...d, icon } : null));
-                      setError('');
-                    } catch (err) {
-                      setError((err as Error).message);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                />
               </Button>
+              <MediaPicker
+                botId={bot}
+                open={picker}
+                onClose={() => setPicker(false)}
+                localOnly
+                hint={t('files.icon')}
+                allowed={(f) =>
+                  ['image/png', 'image/webp'].includes(f.mimeType ?? '') &&
+                  (f.fileSize ?? 0) <= 5 * 1024 * 1024
+                }
+                onPick={(files) => void choose(files[0])}
+              />
               <Stack direction="row" spacing={1}>
                 <Button
                   disabled={busy || !draft.title.trim() || draft.threshold < 1}

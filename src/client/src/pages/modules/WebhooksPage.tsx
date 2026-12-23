@@ -1,4 +1,7 @@
-import { useApi } from '../../hooks/useApi';
+import { useSearchParams } from 'react-router-dom';
+import ModuleGuide from '../../components/ModuleGuide';
+import { useStudioForm, useFormField, z } from '../../hooks/useStudioForm';
+import { useResource } from '../../services/query';
 import React, { useState } from 'react';
 import {
   Alert,
@@ -30,17 +33,27 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../services/api';
-import PageHeader from '../../components/PageHeader';
-import ConfirmDialog from '../../components/ConfirmDialog';
-import DataTable, { type Column } from '../../components/DataTable';
+import { command } from '../../services/query';
+import PageHeader from '../../components/ui/PageHeader';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
+import DataTable, { type Column } from '../../components/ui/DataTable';
 import { useSnackbar } from '../../context/SnackbarContext';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import { ConnectionSelect, NoConnectionsNotice } from '../../components/ConnectionSelect';
 import { useConnections } from '../../context/ConnectionsContext';
 import type { ModuleEntry } from '../../registry/modules';
 import { formatDateTime } from '../../utils/format';
 import { localizedErrorMessage } from '../../utils/errors';
+
+const failedOnlySchema = z.object({ failedOnly: z.boolean() });
+const outFormMethodsSchema = z.object({
+  outForm: z.object({ url: z.string().trim().min(1), secret: z.string(), events: z.string() }),
+});
+const inFormMethodsSchema = z.object({
+  inForm: z.object({
+    targetChatId: z.union([z.number(), z.string().min(1)]),
+    template: z.string().min(1),
+  }),
+});
 
 /**
  * Outgoing webhook endpoint row.
@@ -106,19 +119,44 @@ function HookSettings({
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
   const { connections, loading: connectionsLoading } = useConnections();
-  const [tab, setTab] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const tabs = ['outgoing', 'inbound', 'deliveries'];
+  const tab = Math.max(0, tabs.indexOf(params.get('tab') ?? ''));
+  function setTab(index: number) {
+    const next = new URLSearchParams(params);
+    next.delete('page');
+    if (index) next.set('tab', tabs[index]);
+    else next.delete('tab');
+    setParams(next);
+  }
+
   const [issued, setIssued] = useState<{ secret: string; id: string } | null>(null);
   const [rotating, setRotating] = useState<{ kind: 'inbound' | 'endpoints'; id: string } | null>(
     null,
   );
-  const [failedOnly, setFailedOnly] = useState(false);
-  const [page, setPage] = useState(0);
+  const failedOnlyFormState = useStudioForm(() => ({ failedOnly: false }), failedOnlySchema);
+  const [failedOnly, setFailedOnly] = useFormField(failedOnlyFormState, 'failedOnly');
+  const page =
+    tab === 2 ? z.coerce.number().int().min(0).max(100000).catch(0).parse(params.get('page')) : 0;
+  function setPage(index: number) {
+    const next = new URLSearchParams(params);
+    if (index) next.set('page', String(index));
+    else next.delete('page');
+    setParams(next, { replace: true });
+  }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { openDocs } = useModuleDocs();
 
-  const [outForm, setOutForm] = useState({ url: '', secret: '', events: '' });
-  const [inForm, setInForm] = useState({ targetChatId: '', template: 'Event: {payload.event}' });
+  const outFormMethods = useStudioForm(
+    () => ({ outForm: { url: '', secret: '', events: '' } }),
+    outFormMethodsSchema,
+  );
+  const [outForm, setOutForm] = useFormField(outFormMethods, 'outForm');
+  const inFormMethods = useStudioForm(
+    () => ({ inForm: { targetChatId: '', template: 'Event: {payload.event}' } }),
+    inFormMethodsSchema,
+  );
+  const [inForm, setInForm] = useFormField(inFormMethods, 'inForm');
 
   const [deletingEndpoint, setDeletingEndpoint] = useState<WebhookEndpoint | null>(null);
   const [deletingInbound, setDeletingInbound] = useState<InboundHook | null>(null);
@@ -140,13 +178,13 @@ function HookSettings({
     setOutForm({ ...outForm, events: updated.join(', ') });
   }
 
-  const deliveries = useApi<DeliveryLog[]>(
+  const deliveries = useResource<DeliveryLog[]>(
     tab === 2 ? `/api/bots/${botId}/webhooks/log?failed=${failedOnly ? 1 : 0}&page=${page}` : null,
   );
   const log = deliveries.data ?? [];
-  const incoming = useApi<InboundHook[]>(`/api/bots/${botId}/webhooks/inbound`, [botId]);
+  const incoming = useResource<InboundHook[]>(`/api/bots/${botId}/webhooks/inbound`);
   const inbound = incoming.data ?? [];
-  const outgoing = useApi<WebhookEndpoint[]>(`/api/bots/${botId}/webhooks/endpoints`, [botId]);
+  const outgoing = useResource<WebhookEndpoint[]>(`/api/bots/${botId}/webhooks/endpoints`);
   const endpoints = outgoing.data ?? [];
   const queryState = [outgoing, incoming, deliveries][tab];
   const reload = () => {
@@ -166,14 +204,15 @@ function HookSettings({
     if (saving) return;
     setError(null);
     setSaving(true);
-    apiFetch<{ secret: string; id: string }>(`/api/bots/${botId}/webhooks/endpoints`, {
+    command<{ secret: string; id: string }>(`/api/bots/${botId}/webhooks/endpoints`, {
       method: 'POST',
       body: JSON.stringify({ url: outForm.url, secret: outForm.secret, events }),
     })
       .then((result) => {
         setIssued({ id: result.id, secret: result.secret });
         showSuccess(t('webhooks.endpointCreated'));
-        setOutForm({ url: '', secret: '', events: '' });
+        if (JSON.stringify(outFormMethods.getValues('outForm')) === JSON.stringify(outForm))
+          outFormMethods.reset();
         reload();
       })
       .catch((err: Error) => {
@@ -191,7 +230,7 @@ function HookSettings({
     if (saving) return;
     setError(null);
     setSaving(true);
-    apiFetch<{ secret: string; hookId: string }>(`/api/bots/${botId}/webhooks/inbound`, {
+    command<{ secret: string; hookId: string }>(`/api/bots/${botId}/webhooks/inbound`, {
       method: 'POST',
       body: JSON.stringify({
         targetChatId: inForm.targetChatId,
@@ -201,7 +240,8 @@ function HookSettings({
       .then((result) => {
         setIssued({ id: result.hookId, secret: result.secret });
         showSuccess(t('webhooks.inboundCreated'));
-        setInForm({ targetChatId: '', template: 'Event: {payload.event}' });
+        if (JSON.stringify(inFormMethods.getValues('inForm')) === JSON.stringify(inForm))
+          inFormMethods.reset();
         reload();
       })
       .catch((err: Error) => {
@@ -218,7 +258,7 @@ function HookSettings({
     const { kind, id } = rotating;
     setRotating(null);
     try {
-      const { secret } = await apiFetch<{ secret: string }>(
+      const { secret } = await command<{ secret: string }>(
         `/api/bots/${botId}/webhooks/${kind}/${id}/rotate`,
         { method: 'POST' },
       );
@@ -232,7 +272,7 @@ function HookSettings({
   }
   async function retry(id: string) {
     try {
-      await apiFetch(`/api/bots/${botId}/webhooks/log/${id}/retry`, { method: 'POST' });
+      await command(`/api/bots/${botId}/webhooks/log/${id}/retry`, { method: 'POST' });
       deliveries.reload();
     } catch (err) {
       showError(localizedErrorMessage(err));
@@ -248,7 +288,7 @@ function HookSettings({
   }
   function confirmDeleteEndpoint(): void {
     if (!deletingEndpoint) return;
-    apiFetch(`/api/bots/${botId}/webhooks/endpoints/${deletingEndpoint.id}`, { method: 'DELETE' })
+    command(`/api/bots/${botId}/webhooks/endpoints/${deletingEndpoint.id}`, { method: 'DELETE' })
       .then(() => {
         showSuccess(t('webhooks.endpointDeleted'));
         setDeletingEndpoint(null);
@@ -259,7 +299,7 @@ function HookSettings({
 
   function confirmDeleteInbound(): void {
     if (!deletingInbound) return;
-    apiFetch(`/api/bots/${botId}/webhooks/inbound/${deletingInbound.hookId}`, { method: 'DELETE' })
+    command(`/api/bots/${botId}/webhooks/inbound/${deletingInbound.hookId}`, { method: 'DELETE' })
       .then(() => {
         showSuccess(t('webhooks.inboundDeleted'));
         setDeletingInbound(null);
@@ -273,8 +313,7 @@ function HookSettings({
       <PageHeader
         title={module.name}
         subtitle={module.description}
-        guide={module}
-        onDocs={() => openDocs(module)}
+        guide={module && <ModuleGuide entry={module} key={module.key} />}
       />
       <Dialog open={!!issued} aria-labelledby="key-issued" maxWidth="sm">
         <DialogTitle id="key-issued">{t('webhooks.keyOnce')}</DialogTitle>

@@ -99,14 +99,17 @@ export class AutoresponderService {
   async create(botId: string, data: Record<string, unknown>): Promise<AutoresponderRow> {
     const rawChatId = data.chatId !== undefined ? data.chatId : data.chat_id;
     const { mediaBuffer, mediaMime, mediaFileName } = parseMediaPayload(data);
-    const albumFiles = await this.uploads.resolveAlbum(data.albumFiles);
+    const albumFiles = await this.uploads.resolveAlbum(data.albumFiles, undefined, botId);
     const hasAlbum = Boolean(albumFiles?.length);
     const mediaUrl = data.mediaUrl ?? data.media_url;
     const uploadId =
       typeof data.mediaUploadId === 'string'
         ? data.mediaUploadId
         : getUploadId(typeof mediaUrl === 'string' ? mediaUrl : null);
-    const upload = !hasAlbum && uploadId ? await this.uploads.claimAttachment(uploadId) : undefined;
+    const upload =
+      !hasAlbum && uploadId
+        ? await this.uploads.claimAttachment(uploadId, undefined, botId)
+        : undefined;
     const item = await this.autoresponderModel.create({
       botId,
       command:
@@ -164,14 +167,17 @@ export class AutoresponderService {
     const existing = await this.findOne(botId, id);
     const rawChatId = data.chatId !== undefined ? data.chatId : data.chat_id;
     const { mediaBuffer, mediaMime, mediaFileName } = parseMediaPayload(data);
-    const albumFiles = await this.uploads.resolveAlbum(data.albumFiles);
+    const albumFiles = await this.uploads.resolveAlbum(data.albumFiles, undefined, botId);
     const hasAlbum = Boolean(albumFiles?.length);
     const mediaUrl = data.mediaUrl ?? data.media_url;
     const uploadId =
       typeof data.mediaUploadId === 'string'
         ? data.mediaUploadId
         : getUploadId(typeof mediaUrl === 'string' ? mediaUrl : null);
-    const upload = !hasAlbum && uploadId ? await this.uploads.claimAttachment(uploadId) : undefined;
+    const upload =
+      !hasAlbum && uploadId
+        ? await this.uploads.claimAttachment(uploadId, undefined, botId)
+        : undefined;
     const updated = await this.autoresponderModel.update(id, {
       command:
         data.command !== undefined

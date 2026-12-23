@@ -1,16 +1,17 @@
+import { replyPath } from '../registry/featureNavigation';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Box, Alert, Button, Card, IconButton, Tooltip, Stack, Typography } from '@mui/material';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useBots } from '../context/BotContext';
-import { useApi } from '../hooks/useApi';
+import { useResource } from '../services/query';
 
 export default function OnboardingChecklist({ onAdd }: { onAdd: () => void }) {
   const { t } = useTranslation();
   const { activeBot } = useBots();
-  const security = useApi<{ isDefaultMasterKey: boolean }>('/api/auth/security-status');
+  const security = useResource<{ isDefaultMasterKey: boolean }>('/api/auth/security-status');
   const dismissKey = activeBot ? 'studio-guide-dismissed-' + activeBot.id : 'onboarding_dismissed';
   const [dismissedKey, setDismissedKey] = useState('');
   const dismissed = dismissedKey === dismissKey || localStorage.getItem(dismissKey) === '1';
@@ -76,11 +77,7 @@ export default function OnboardingChecklist({ onAdd }: { onAdd: () => void }) {
               </IconButton>
             </Tooltip>
             {activeBot ? (
-              <Button
-                component={Link}
-                to={`/bots/${activeBot.id}/reply${rule ? '?rule=' + encodeURIComponent(rule) : ''}`}
-                variant="outlined"
-              >
+              <Button component={Link} to={replyPath(activeBot.id, rule)} variant="outlined">
                 {t(rule ? 'guide.retest' : 'guide.reply')}
               </Button>
             ) : (

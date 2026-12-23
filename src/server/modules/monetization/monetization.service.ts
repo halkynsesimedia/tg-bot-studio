@@ -5,6 +5,7 @@ import {
   NotFoundException,
   OnApplicationShutdown,
 } from '@nestjs/common';
+import { getUploadId, UploadsService } from '../../uploads/uploads.service';
 import type { VipSubscription } from '@prisma/client';
 import { DeliveryReceiptsService } from '../../database/delivery-receipts.service';
 import { PrismaService } from '../../database/prisma.service';
@@ -41,6 +42,7 @@ export class MonetizationService implements OnApplicationShutdown {
     private readonly prisma: PrismaService,
     private readonly pool: BotPoolService,
     private readonly receipts: DeliveryReceiptsService,
+    private readonly uploads?: UploadsService,
   ) {
     this.ticker = setInterval(() => {
       void this.reconcileDue().catch(() => this.logger.error('VIP reconciliation failed'));
@@ -79,12 +81,25 @@ export class MonetizationService implements OnApplicationShutdown {
       parse_mode: 'HTML',
     };
 
+    const id = getUploadId(String(data.mediaUrl ?? ''));
+    const file = id ? await this.uploads?.requireComplete(id) : undefined;
+    if (
+      id &&
+      (!file ||
+        file.purpose !== 'attachment' ||
+        (file.libraryBotId && file.libraryBotId !== botId) ||
+        !['photo', 'video'].includes(mediaType))
+    )
+      throw new BadRequestException('Invalid paid media');
+    const input = file ? this.uploads?.inputFile(file) : undefined;
     return this.receipts.send(botId, 'paid-media', data.requestId, params, async () => {
       const result = (await (
         bot.api.raw as unknown as {
           sendPaidMedia: (params: Record<string, unknown>) => Promise<{ message_id: number }>;
         }
-      ).sendPaidMedia(params)) as { message_id: number };
+      ).sendPaidMedia(
+        input ? { ...params, media: [{ type: mediaType, media: input }] } : params,
+      )) as { message_id: number };
       return { messageId: result.message_id };
     });
   }

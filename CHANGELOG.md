@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.0.15
+
+### Group Welcome & Goodbye
+
+- Compose separate welcome and goodbye messages for each group. Use formatted text, media library files and albums, voice and video notes, stickers, live photos, paid media, polls and quizzes, locations, venues, contacts, dice, games, widgets and copied or forwarded channel posts.
+- Configure keyboards, delivery options and forum topics separately. The panel checks message and keyboard combinations before saving. Previous templates and attachments continue to work without a database migration.
+- Replace or automatically delete every item in a welcome album. Use /welcome and /goodbye to post the configured messages for a group.
+
+## 1.0.14
+
+### Dashboard and notifications
+
+- Open Notifications from the sidebar to review chat approvals, support messages, new sign-ins, delivery results, payments and system alerts. Opening the list clears the unread count for the current session. Select a notification to open its source.
+- Use the refreshed light and dark themes, bot avatars, responsive navigation and translated guides. Create quick replies inside Commands & Auto-Responder. Existing quick reply links still work.
+- The dashboard uses shared query, form and validation services. The documentation gallery now generates WebP screenshots and thumbnails.
+
+### Support, messages and files
+
+- Find unanswered conversations first, reply to individual messages and send attachments from the support inbox.
+- Compose announcements, review destinations and use Telegram tools from connected chats. Available actions depend on the chat type and the bot’s Telegram permissions.
+- Select one or more files from the shared media library, upload new files, and organize or reuse them across bots.
+
+### Upgrade
+
+- Back up the database, uploads and keys before upgrading. Install from the matching lockfile and apply the bundled SQLite migrations before starting the server.
+- The migration indexes eligible existing uploads without duplicating their contents. Check a previously saved attachment and the bots that use it after upgrading.
+- The initial inbox includes pending chat approvals, unanswered support conversations and Stars payments awaiting review. Opening it does not approve chats, send replies or release payments.
+
 ## 1.0.13
 
 ### Manage scheduled posts together

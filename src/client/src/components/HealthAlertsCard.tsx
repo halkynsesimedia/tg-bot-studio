@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Box,
@@ -15,11 +16,13 @@ import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import SendIcon from '@mui/icons-material/Send';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
 import { ConnectionSelect } from './ConnectionSelect';
 import { useSnackbar } from '../context/SnackbarContext';
 import { localizedErrorMessage } from '../utils/errors';
 import { formatDateTime } from '../utils/format';
+
+const settingsSchema = z.object({ settings: z.record(z.string(), z.unknown()).nullable() });
 
 /** Alert settings payload. */
 interface AlertSettings {
@@ -47,18 +50,22 @@ interface HealthEventRow {
 export default function HealthAlertsCard({ botId }: { botId: string }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const [settings, setSettings] = useState<AlertSettings | null>(null);
+  const settingsFormState = useStudioForm(
+    () => ({ settings: null as AlertSettings | null }),
+    settingsSchema,
+  );
+  const [settings, setSettings] = useFormField(settingsFormState, 'settings');
   const [events, setEvents] = useState<HealthEventRow[]>([]);
   const [testing, setTesting] = useState(false);
 
   const reload = useCallback((): void => {
-    apiFetch<AlertSettings>(`/api/bots/${botId}/health/alerts`)
+    read<AlertSettings>(`/api/bots/${botId}/health/alerts`)
       .then(setSettings)
       .catch(() => undefined);
-    apiFetch<HealthEventRow[]>(`/api/bots/${botId}/health/events`)
+    read<HealthEventRow[]>(`/api/bots/${botId}/health/events`)
       .then(setEvents)
       .catch(() => undefined);
-  }, [botId]);
+  }, [setSettings, botId]);
 
   useEffect(() => {
     reload();
@@ -70,7 +77,7 @@ export default function HealthAlertsCard({ botId }: { botId: string }): React.Re
    */
   function save(next: AlertSettings): void {
     setSettings(next);
-    apiFetch(`/api/bots/${botId}/health/alerts`, {
+    command(`/api/bots/${botId}/health/alerts`, {
       method: 'PUT',
       body: JSON.stringify(next),
     })
@@ -84,7 +91,7 @@ export default function HealthAlertsCard({ botId }: { botId: string }): React.Re
    */
   function sendTest(): void {
     setTesting(true);
-    apiFetch<{ delivered: boolean; detail: string }>(`/api/bots/${botId}/health/alerts/test`, {
+    command<{ delivered: boolean; detail: string }>(`/api/bots/${botId}/health/alerts/test`, {
       method: 'POST',
     })
       .then((result) => {
@@ -99,7 +106,7 @@ export default function HealthAlertsCard({ botId }: { botId: string }): React.Re
     level === 'failed' ? 'error' : level === 'recovering' ? 'warning' : 'success';
 
   return (
-    <Card sx={{ mb: 3, borderRadius: 3 }}>
+    <Card sx={{ mb: 3 }}>
       <CardContent>
         <Stack
           direction="row"
@@ -160,7 +167,7 @@ export default function HealthAlertsCard({ botId }: { botId: string }): React.Re
                 helperText={t('health.alertChatIdHelp')}
                 botId={botId}
               />
-              <Box>
+              <Box sx={{ flexShrink: 0 }}>
                 <Button size="small" variant="contained" onClick={() => save(settings)}>
                   {t('actions.save')}
                 </Button>

@@ -1,4 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { getUploadId, UploadsService } from '../../uploads/uploads.service';
+import { detectMediaKind, mediaKinds } from '../../common/utils/media-kinds';
+import { sendMedia } from '../../common/utils/send-media';
 import type { Bot } from 'grammy';
 import { InlineKeyboard } from 'grammy';
 import { BotModuleHandler, type ModuleRuntimeContext } from '../../bot-engine/bot-module-handler';
@@ -41,6 +44,7 @@ export class FlowsRuntime extends BotModuleHandler implements OnModuleDestroy {
     private readonly flowModel: FlowModel,
     private readonly prisma: PrismaService,
     registry: ModuleHandlerRegistry,
+    private readonly uploads?: UploadsService,
   ) {
     super();
     registry.register(this);
@@ -297,10 +301,28 @@ export class FlowsRuntime extends BotModuleHandler implements OnModuleDestroy {
         const text = renderTemplate(node.text ?? '', context);
         const buttons = node.buttons ?? [];
         if (node.type === 'message') {
-          await this.sendFlowMessage(bot, telegramId, text, node.mediaUrl, flowId, node, buttons);
+          await this.sendFlowMessage(
+            bot,
+            telegramId,
+            text,
+            node.mediaUrl,
+            flowId,
+            node,
+            buttons,
+            botId,
+          );
           currentNodeId = node.next;
         } else {
-          await this.sendFlowMessage(bot, telegramId, text, node.mediaUrl, flowId, node, buttons);
+          await this.sendFlowMessage(
+            bot,
+            telegramId,
+            text,
+            node.mediaUrl,
+            flowId,
+            node,
+            buttons,
+            botId,
+          );
           await this.flowModel.saveState({
             botId,
             flowId,
@@ -364,6 +386,7 @@ export class FlowsRuntime extends BotModuleHandler implements OnModuleDestroy {
     flowId: string,
     node: FlowNode,
     buttons: Array<{ text: string; url?: string; next?: string }>,
+    botId: string,
   ): Promise<void> {
     let markup: InlineKeyboard | undefined;
     if (buttons.length > 0) {
@@ -386,6 +409,39 @@ export class FlowsRuntime extends BotModuleHandler implements OnModuleDestroy {
     const media = (mediaUrl ?? '').trim();
     try {
       if (media) {
+        const id = getUploadId(media);
+        const file = id ? await this.uploads?.requireComplete(id) : undefined;
+        if (
+          id &&
+          (!file ||
+            file.purpose !== 'attachment' ||
+            (file.libraryBotId && file.libraryBotId !== botId))
+        )
+          throw new Error('Invalid attachment');
+        const kind =
+          mediaKinds.find((k) => k === node.mediaKind) ??
+          (file && detectMediaKind(file.fileName, file.mime, file.size));
+        if (kind && kind !== 'live_photo') {
+          const input = file ? this.uploads!.inputFile(file) : media;
+          const separate =
+            !!text && (text.length > 1024 || kind === 'sticker' || kind === 'video_note');
+          await sendMedia(
+            bot.api,
+            telegramId,
+            [{ kind, input }],
+            separate ? '' : text,
+            { reply_markup: separate ? undefined : markup },
+            false,
+            false,
+            'HTML',
+          );
+          if (separate)
+            await bot.api.sendMessage(telegramId, text, {
+              parse_mode: 'HTML',
+              reply_markup: markup,
+            });
+          return;
+        }
         const isVideo = /\.(mp4|mov|webm)(\?|$)/i.test(media);
         if (isVideo) {
           await bot.api.sendVideo(telegramId, media, {

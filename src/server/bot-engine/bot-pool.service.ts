@@ -1,3 +1,4 @@
+import { watchMessages } from '../modules/connections/telegram-recent';
 import { attachChatApproval } from './chat-approval';
 import { CaptchaRuntime } from '../modules/moderation/captcha.runtime';
 import { replyInCommandThread } from './reply-in-command-thread';
@@ -159,6 +160,22 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
   private createRuntimeBot(row: BotRow): Bot {
     const bot = createTelegramBot(row.token);
     attachChatApproval(bot, row.id, this.chatConnectionModel);
+    watchMessages(bot, async (chatId, title) => {
+      try {
+        const connection = await this.chatConnectionModel.findConnectionByChatId(row.id, chatId);
+        if (connection?.isActive === 1)
+          await this.prisma.studioNotification.create({
+            data: {
+              botId: row.id,
+              kind: 'joinRequest',
+              ref: connection.id,
+              detail: title.slice(0, 96),
+            },
+          });
+      } catch {
+        this.logger.warn('Could not record join request notification');
+      }
+    });
     return bot;
   }
 

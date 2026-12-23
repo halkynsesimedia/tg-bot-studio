@@ -1,3 +1,5 @@
+import { recordRuntimeNotice } from '../notifications/runtime';
+import { PrismaService } from '../database/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -33,6 +35,7 @@ function isNewerVersion(latest: string, current: string): boolean {
 
 @Injectable()
 export class UpdatesService {
+  constructor(private readonly db?: PrismaService) {}
   private cached?: UpdateStatus;
   private inFlight?: Promise<UpdateStatus>;
 
@@ -47,6 +50,8 @@ export class UpdatesService {
 
     this.inFlight = this.checkLatest()
       .then((result) => {
+        if (this.db && result.status === 'available' && result.latestVersion)
+          void recordRuntimeNotice(this.db, 'updateAvailable', null, result.latestVersion);
         this.cached = result;
         return result;
       })

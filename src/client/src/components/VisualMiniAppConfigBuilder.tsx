@@ -1,3 +1,5 @@
+import ProductImage from './media/ProductImage';
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { operationId } from '../utils/operationId';
 import React, { useEffect, useState } from 'react';
 import {
@@ -21,25 +23,33 @@ import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
 import CodeIcon from '@mui/icons-material/Code';
 import { useTranslation } from 'react-i18next';
 
+const jsonTextSchema = z.object({ jsonText: z.string() });
+
 interface VisualMiniAppConfigBuilderProps {
+  botId: string;
   templateType: string;
   config: Record<string, unknown>;
   onChange: (newConfig: Record<string, unknown>) => void;
 }
 
 export default function VisualMiniAppConfigBuilder({
+  botId,
   templateType,
   config,
   onChange,
 }: VisualMiniAppConfigBuilderProps): React.ReactElement {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'visual' | 'json'>('visual');
-  const [jsonText, setJsonText] = useState(JSON.stringify(config, null, 2));
+  const jsonTextFormState = useStudioForm(
+    () => ({ jsonText: JSON.stringify(config, null, 2) }),
+    jsonTextSchema,
+  );
+  const [jsonText, setJsonText] = useFormField(jsonTextFormState, 'jsonText');
   const [jsonError, setJsonError] = useState<string | null>(null);
 
   useEffect(() => {
     setJsonText(JSON.stringify(config, null, 2));
-  }, [config]);
+  }, [setJsonText, config]);
 
   const handleJsonBlur = (val: string) => {
     try {
@@ -189,7 +199,7 @@ export default function VisualMiniAppConfigBuilder({
               </Typography>
               {products.map((prod, idx) => (
                 <Paper
-                  key={idx}
+                  key={String(prod.id ?? idx)}
                   variant="outlined"
                   sx={{ p: 1.5, borderRadius: 2, bgcolor: 'background.default' }}
                 >
@@ -222,14 +232,11 @@ export default function VisualMiniAppConfigBuilder({
                         </IconButton>
                       </Tooltip>
                     </Stack>
-                    <Stack direction="row" spacing={1}>
-                      <TextField
-                        size="small"
-                        label={t('visual.imageUrl')}
-                        placeholder="https://..."
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                      <ProductImage
+                        botId={botId}
                         value={String(prod.imageUrl ?? '')}
-                        onChange={(e) => updateProductField(idx, 'imageUrl', e.target.value)}
-                        sx={{ flex: 1 }}
+                        onChange={(url) => updateProductField(idx, 'imageUrl', url)}
                       />
                       <TextField
                         size="small"

@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useEffect, useState } from 'react';
 import {
   Box,
@@ -18,9 +19,11 @@ import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import PersonSearchIcon from '@mui/icons-material/PersonSearch';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { read } from '../services/query';
 import { parseUsersPage } from '../utils/usersPage';
 import { formatDateTime } from '../utils/format';
+
+const searchInputSchema = z.object({ searchInput: z.string() });
 
 /** Page size requested from the server per load (page 1 + "load more"). */
 const PAGE_SIZE = 50;
@@ -65,7 +68,8 @@ export default function UserPicker({
 }): React.ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [searchInput, setSearchInput] = useState('');
+  const searchInputFormState = useStudioForm(() => ({ searchInput: '' }), searchInputSchema);
+  const [searchInput, setSearchInput] = useFormField(searchInputFormState, 'searchInput');
   const [search, setSearch] = useState('');
   const [users, setUsers] = useState<CrmUser[] | null>(null);
   const [page, setPage] = useState(1);
@@ -90,7 +94,7 @@ export default function UserPicker({
     setLoading(true);
     const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
     if (search) params.set('search', search);
-    apiFetch<unknown>(`/api/bots/${botId}/users?${params.toString()}`)
+    read<unknown>(`/api/bots/${botId}/users?${params.toString()}`)
       .then((payload) => {
         if (cancelled) return;
         const result = parseUsersPage<CrmUser>(payload, page, PAGE_SIZE);

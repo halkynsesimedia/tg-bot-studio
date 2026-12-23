@@ -42,15 +42,16 @@ export const commerceGuides = {
   },
   'media-library': {
     prerequisites:
-      'Use an accessible media URL or a Telegram file_id from the same bot. Match the asset type to what the composer accepts.',
+      'Select the bot that will use the files. Uploads accept any nonempty file type up to 512 MB per batch. Delivery is subject to Telegram limits and the destination field.',
     setup: [
-      'Open Shared Media Library and add an asset. Enter a name, media kind and source, then add tags if needed.',
-      'Open a supported composer and choose its media library picker. Select the asset and check the preview.',
-      'Use the composer’s test or preview flow to confirm that the chosen attachment renders.',
+      'Open Shared Media Library or use Media library in an editor. Upload, drop or paste files, or register a public URL or a Telegram file ID with the correct media type.',
+      'Search names, folders and tags. Filter by source or type, switch to list view or show only favorites. Open details to preview, download or rename an upload.',
+      'Select a single item or multiple compatible items for an album. Check the order, then click Use selection. The field determines the selection limit.',
     ],
     operation: [
-      'Assets are scoped to the current bot. Reuse them from supported broadcast, welcome, drip, flow and autoresponder editors.',
-      'A Telegram file_id is specific to the bot. URL assets require reachability from Telegram at send time.',
+      'Completed uploads remain available even if you discard the draft. Reusing a file does not upload it again. Administrative imports stay separate.',
+      'Select multiple files to move them to a folder or replace tags. Removing library entries leaves stored attachments available to existing saved posts. Check unsaved drafts before removal.',
+      'For shop products, choose a public photo URL or an uploaded JPEG, PNG or WebP up to 10 MB. Save the product configuration to show a WebP copy up to 480 pixels in the shop. The original stays in the library. A Telegram file_id is specific to the bot. URL assets require reachability from Telegram at send time.',
     ],
     example:
       'Register a workshop handbook and choose it from the media picker when preparing the next announcement.',

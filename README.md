@@ -16,7 +16,7 @@ A self-hosted web application for managing multiple Telegram bots and Telegram M
 | --------- | ----------------------------------------------------------------------- |
 | Backend   | NestJS 12, grammY (multi-bot long-polling pool), class-validator        |
 | Database  | SQLite via Prisma 7 (WAL mode) at `data/studio.sqlite`, versioned `prisma/migrations` |
-| Dashboard | React 19, Vite, Material UI v9, React Router v7, i18next (English, Turkish, German & Russian) |
+| Dashboard | React 19, Vite, Material UI v9, React Router v7, TanStack Query, React Hook Form, Zod, i18next (English, Turkish, German & Russian) |
 | Mini Apps | React + Vite shell with the official Telegram WebApp SDK                |
 | Runtime   | Bun (`oven/bun:1.5.0` on Debian in Docker)                                     |
 
@@ -28,7 +28,7 @@ All Bots, Overview and Modules stay in the sidebar workspace. To add a shortcut,
 
 ## In-app guides and chat locks
 
-Expand the usage guide on a feature page to see setup instructions, field examples and troubleshooting. Group editors also show the guide when opened from a chat.
+Choose **How to use** below a feature title or **Usage guide** in the catalog. The dialog includes a worked example, setup steps, field explanations where available, variables and troubleshooting. Group editors open the same guide. Close it with Escape or the close button to return to your draft.
 
 Open Chat Locks, select an approved group and choose one or more content types. Search for a label or a code such as `document`. Presets add to your selection. Leave the allowlist blank unless you need exceptions. Each line, such as `command:/id`, exempts the entire matching message from these locks. Save for the group. The bot needs permission to delete messages.
 
@@ -121,8 +121,12 @@ Before upgrading an existing installation, read the [recovery and migration guid
 ## Automation & Content Features
 
 - **Visual flow builder**: multi-step conversation trees (message, input, condition, delay, tag nodes) triggered by commands, keywords, or `/start`, with persistent per-user sessions, inline-button navigation, and sandbox testing through the real middleware chain.
+- **[Group Welcome & Goodbye](https://sametcn99.github.io/tg-bot-studio/#screen/welcome)** lets each group choose separate messages for arrivals and departures. Send formatted text, files, albums, quizzes, locations and other Telegram messages with independent keyboards and topic routing. Cleanup covers the whole welcome album.
+- **[Notifications](https://sametcn99.github.io/tg-bot-studio/#screen/notifications)** collects pending chat approvals, join requests, support messages, sign-ins, delivery results, moderation alerts, bot health, backup failures, Studio updates, Mini App and payment events across bots. The sidebar bell turns amber for unread activity. Opening the list clears this session’s count. Select an event to open the relevant page and take action.
+- **Telegram tools** let you compose, schedule and manage messages from active chats, subscriber records and support threads. Review the destination before changing members, permissions, topics or invite links. Recent previews are held in memory for the running bot.
+- **Subscriber announcements** support direct uploads, albums, GIFs, voice and video messages, polls, quizzes, keyboards and Stars-locked photos or videos. Review fixes the audience. Choose a local send time or leave it blank for immediate dispatch.
 - **Broadcast A/B experiments**: up to 3 variants sent to a deterministic test split, per-variant click-through tracking via redirect links, and one-click winner roll-out to the remaining audience.
-- **Shared media library**: reusable URL / Telegram file_id assets with a picker wired into the broadcast, welcome, flow, and autoresponder composers.
+- **Shared media library** stores completed attachment uploads per bot, including documents, archives and code. Reuse one or more files from media fields, organize them with folders, tags and favorites, or register URLs and Telegram file IDs.
 - **Group file search**: indexes files shared in targeted groups and auto-answers "X var mı?" / "does anyone have X?" questions with a mention and t.me links; `/ara` and `/find` search on demand.
 - **Inline mode**: answer `@bot <query>` searches in any chat with saved quick answers, optionally routed through the AI assistant (requires `/setinline` in @BotFather).
 - **AI translation**: translate any studio text (welcome templates, rules, broadcasts) into a subset of the 14 supported bot languages in one provider call, then apply the result to the field.
@@ -170,6 +174,8 @@ tg-bot-studio/
         ├── templates/          # Bot template gallery (save/apply export bundles)
         └── modules/            # Isolated feature modules (38 toggleable)
 ```
+
+See the [dashboard architecture guide](src/client/ARCHITECTURE.md) for route ownership, forms, query keys and the local browser checks.
 
 ## Module Catalog
 
@@ -257,9 +263,11 @@ Test commands (`/start`, `/help`, etc.), interactive inline buttons, and AI assi
 
 Manage and reply to customer tickets directly from the web dashboard. Features canned replies and an AI Copilot that drafts contextual answers based on conversation history.
 
+Support uses forum topics by default. For a private staff group, enable group replies and choose English or Turkish. Every member can reply to cards and attachments and run support commands. Only connect a trusted team. Reply mappings expire with support history. The Start Menu can show a contact button when both its label and instructions are filled.
+
 ## Documentation
 
-- Placeholder dictionary (`{first_name}`, `{user_id}`, `{mention}`, `{group_name}`, ...) is available inside every module's help dialog with one-click copy.
+- Placeholder dictionary (`{first_name}`, `{user_id}`, `{mention}`, `{group_name}`, ...) is available in each module’s usage guide with one-click copy.
 - Telegram rate limit guidance (429 backoff) and required bot permissions are documented per module in the dashboard.
 - Four interface languages (English, Turkish, German, Russian) switchable instantly from the top navigation bar; bots themselves reply in any of 14 languages, settable per group.
 - API reference lives at `/api/docs` (OpenAPI/Swagger UI) on any running instance.
@@ -270,353 +278,365 @@ Manage and reply to customer tickets directly from the web dashboard. Features c
 
 Open a section to view the running interfaces with fictional English-language records. Select an image on GitHub to inspect it at full size.
 
-To rebuild the captures, install dependencies, run `bunx playwright install chromium`, then run `bun run docs:capture`. Set `CHROMIUM_PATH` to use an existing Chromium executable. The capture uses the built clients with local fixtures. It needs no database, bot token or Telegram account. Run `bun run docs:dev` to preview the documentation site or `bun run docs:build` to build it in `dist/pages`.
+To rebuild the captures, install dependencies, run `bunx playwright install chromium`, then run `bun run docs:capture`. Set `CHROMIUM_PATH` to use an existing Chromium executable. The capture uses the built clients with local fixtures. It generates full WebP screenshots in `website/public/screens/` and smaller WebP thumbnails in `preview/`. Pages taller than 16,383 pixels are scaled proportionally to fit the WebP size limit. It needs no database, bot token or Telegram account. Run `bun run docs:dev` to preview the documentation site or `bun run docs:build` to build it in `dist/pages`.
 
 The documentation takes visual cues from Telegram’s public website and developer guides. Telegram Bot Studio is an independent project. [Telegram website](https://telegram.org/) · [Telegram developer guides](https://core.telegram.org/bots)
 
 <!-- studio-gallery:start -->
 <details>
-<summary>Studio workspace (24)</summary>
+<summary>Studio workspace (26)</summary>
 
 #### Bot fleet
 
-Compare bot status, subscribers and daily activity across the workspace.
+Bot cards show the Telegram profile photo when available, or a bot icon otherwise. Compare status, subscribers and daily activity.
 
-![Bot fleet](website/public/screens/fleet.jpg)
+![Bot fleet](website/public/screens/fleet.webp)
 
 #### Bot dashboard
 
 Open one bot to see its activity, health, enabled features and operational settings.
 
-![Bot dashboard](website/public/screens/dashboard.jpg)
+![Bot dashboard](website/public/screens/dashboard.webp)
 
 #### Studio sign-in
 
 Use the installation’s master key to start an operator session.
 
-![Studio sign-in](website/public/screens/login.jpg)
+![Studio sign-in](website/public/screens/login.webp)
 
 #### Feature catalog
 
 Find a module by task and enable it for the selected bot.
 
-![Feature catalog](website/public/screens/features.jpg)
+![Feature catalog](website/public/screens/features.webp)
 
 #### Quick reply editor
 
-Pair a trigger with a reply and preview it before saving.
+Save a full-message rule and test it within Commands & Auto-Responder.
 
-![Quick reply editor](website/public/screens/quick-reply.jpg)
+![Quick reply editor](website/public/screens/quick-reply.webp)
+
+#### Notifications
+
+Review new sign-ins, chat approvals, support, deliveries, payments and bot health. Select an event to open its source.
+
+![Notifications](website/public/screens/notifications.webp)
 
 #### Security & sessions
 
 Rotate the master key, review sign-ins and revoke individual sessions.
 
-![Security & sessions](website/public/screens/security.jpg)
+![Security & sessions](website/public/screens/security.webp)
 
 #### Mini App Studio
 
 Choose a template, edit its configuration and publish a member-facing app.
 
-![Mini App Studio](website/public/screens/mini-studio.jpg)
+![Mini App Studio](website/public/screens/mini-studio.webp)
 
 #### Registration form builder
 
 Define a registration form and preview the member experience.
 
-![Registration form builder](website/public/screens/form-builder.jpg)
+![Registration form builder](website/public/screens/form-builder.webp)
 
 #### Chat workspace
 
 See the features active in a single group.
 
-![Chat workspace](website/public/screens/chat.jpg)
+![Chat workspace](website/public/screens/chat.webp)
+
+#### Telegram tools
+
+Compose a reply, manage members or change the selected chat.
+
+![Telegram tools](website/public/screens/telegram-tools.webp)
 
 #### Chat module catalog
 
 Choose features to activate for a specific chat.
 
-![Chat module catalog](website/public/screens/chat-add.jpg)
+![Chat module catalog](website/public/screens/chat-add.webp)
 
 #### Connection settings
 
 Review the connected chat and manage its settings.
 
-![Connection settings](website/public/screens/chat-settings.jpg)
+![Connection settings](website/public/screens/chat-settings.webp)
 
 #### Chat achievement editor
 
 Define milestones and thresholds for a particular community.
 
-![Chat achievement editor](website/public/screens/award-editor.jpg)
+![Chat achievement editor](website/public/screens/award-editor.webp)
 
 #### Telegram operator
 
 Manage a bot through the private operator Mini App on a phone.
 
-![Telegram operator](website/public/screens/operator.jpg)
+![Telegram operator](website/public/screens/operator.webp)
 
 #### Conversation canvas
 
 Follow a conversation through its trigger, messages and input steps.
 
-![Conversation canvas](website/public/screens/flow-canvas.jpg)
+![Conversation canvas](website/public/screens/flow-canvas.webp)
 
 #### Add a bot
 
 Register a BotFather bot in the workspace.
 
-![Add a bot](website/public/screens/add-bot.jpg)
+![Add a bot](website/public/screens/add-bot.webp)
 
 #### Bot diagnostics
 
 Check runtime health and review the results of individual checks.
 
-![Bot diagnostics](website/public/screens/diagnostics.jpg)
+![Bot diagnostics](website/public/screens/diagnostics.webp)
 
 #### Starter presets
 
 Apply a preset to configure a set of related features.
 
-![Starter presets](website/public/screens/presets.jpg)
+![Starter presets](website/public/screens/presets.webp)
 
 #### Bot simulator
 
 Follow a simulated conversation before trying it in a live chat.
 
-![Bot simulator](website/public/screens/simulator.jpg)
+![Bot simulator](website/public/screens/simulator.webp)
 
 #### Template gallery
 
 Reuse a saved bot configuration across the fleet.
 
-![Template gallery](website/public/screens/bot-templates.jpg)
+![Template gallery](website/public/screens/bot-templates.webp)
 
 #### Clone a bot
 
 Copy an existing configuration to a newly registered bot.
 
-![Clone a bot](website/public/screens/clone.jpg)
+![Clone a bot](website/public/screens/clone.webp)
 
 #### Form configuration
 
 Edit form fields and review responses alongside the preview.
 
-![Form configuration](website/public/screens/mini-form.jpg)
+![Form configuration](website/public/screens/mini-form.webp)
 
 #### Shop configuration
 
 Manage products, prices and orders alongside the member preview.
 
-![Shop configuration](website/public/screens/mini-shop.jpg)
+![Shop configuration](website/public/screens/mini-shop.webp)
 
 #### Operator navigation
 
 Search modules and open a favorite from the mobile operator menu.
 
-![Operator navigation](website/public/screens/operator-menu.jpg)
+![Operator navigation](website/public/screens/operator-menu.webp)
 
 #### Operator preferences
 
 Adjust the mobile layout for your own operator account.
 
-![Operator preferences](website/public/screens/operator-preferences.jpg)
+![Operator preferences](website/public/screens/operator-preferences.webp)
 
 </details>
 
 <details>
-<summary>Messaging & automation (15)</summary>
-
-#### Module help
-
-Access the setup guide from inside the Studio.
-
-![Module help](website/public/screens/module-help.jpg)
+<summary>Messaging & automation (14)</summary>
 
 #### Scheduled post editor
 
 Choose recipients, compose a post and schedule its delivery.
 
-![Scheduled post editor](website/public/screens/schedule-editor.jpg)
+![Scheduled post editor](website/public/screens/schedule-editor.webp)
 
 #### Drip sequence editor
 
 Arrange timed messages in a campaign.
 
-![Drip sequence editor](website/public/screens/drip-editor.jpg)
+![Drip sequence editor](website/public/screens/drip-editor.webp)
 
 #### Start menu editor
 
 Create a destination and choose where it appears in the menu.
 
-![Start menu editor](website/public/screens/menu-editor.jpg)
+![Start menu editor](website/public/screens/menu-editor.webp)
 
 #### Announcement review
 
 Check the message and audience size before confirming delivery.
 
-![Announcement review](website/public/screens/broadcast-review.jpg)
+![Announcement review](website/public/screens/broadcast-review.webp)
 
 #### Start Menu
 
 Unified /start menu: chat folder (addlist), channel, group, and web buttons with sections, layout control, click analytics, and /menu re-open.
 
-![Start Menu](website/public/screens/start-menu.jpg)
+![Start Menu](website/public/screens/start-menu.webp)
 
 #### Channel Post Scheduler
 
 Schedule a post for one or more groups and channels.
 
-![Channel Post Scheduler](website/public/screens/scheduler.jpg)
+![Channel Post Scheduler](website/public/screens/scheduler.webp)
 
 #### Support Desk (Livegram)
 
-Per-user forum topics in an admin supergroup with two-way relay.
+Support accepts a staff forum or a private staff group with group replies enabled.
 
-![Support Desk (Livegram)](website/public/screens/support.jpg)
+![Support Desk (Livegram)](website/public/screens/support.webp)
 
 #### Business Secretary
 
 Auto-answers clients writing to a Telegram Business account.
 
-![Business Secretary](website/public/screens/business.jpg)
+![Business Secretary](website/public/screens/business.webp)
 
 #### Drip Sequences
 
 Timed multi-step sequences such as onboarding journeys.
 
-![Drip Sequences](website/public/screens/drip.jpg)
+![Drip Sequences](website/public/screens/drip.webp)
 
 #### Send an announcement
 
-Send a broadcast message to all subscribers or a selected audience.
+Send or schedule text, media and polls for all subscribers or a filtered audience.
 
-![Send an announcement](website/public/screens/broadcast.jpg)
+![Send an announcement](website/public/screens/broadcast.webp)
 
 #### AI Assistant
 
 24/7 AI answering via OpenAI, Gemini, or any OpenAI-compatible URL (OpenRouter, DeepSeek, Ollama…).
 
-![AI Assistant](website/public/screens/ai-assistant.jpg)
+![AI Assistant](website/public/screens/ai-assistant.webp)
 
 #### Commands & Auto-Responder
 
 Custom /commands and keyword triggers with media.
 
-![Commands & Auto-Responder](website/public/screens/autoresponder.jpg)
+![Commands & Auto-Responder](website/public/screens/autoresponder.webp)
 
 #### Inline Mode Answers
 
 Answer @bot queries in any chat with saved quick answers or AI-generated replies.
 
-![Inline Mode Answers](website/public/screens/inline-mode.jpg)
+![Inline Mode Answers](website/public/screens/inline-mode.webp)
 
 #### Visual Flow Builder
 
 Multi-step conversation trees with message, input, condition, delay, and tag nodes.
 
-![Visual Flow Builder](website/public/screens/flows.jpg)
+![Visual Flow Builder](website/public/screens/flows.webp)
 
 </details>
 
 <details>
-<summary>People & community (16)</summary>
+<summary>People & community (17)</summary>
+
+#### Module usage guide
+
+Open the guide to see a worked example, setup steps, fields, variables and troubleshooting.
+
+![Module usage guide](website/public/screens/module-help.webp)
 
 #### Giveaway editor
 
 Choose a prize, entry requirements and a closing time.
 
-![Giveaway editor](website/public/screens/giveaway-editor.jpg)
+![Giveaway editor](website/public/screens/giveaway-editor.webp)
 
 #### Member record
 
 Review a subscriber’s tags, notes and account details.
 
-![Member record](website/public/screens/member-record.jpg)
+![Member record](website/public/screens/member-record.webp)
 
 #### Scan accounts
 
 Manage the accounts available for importing chat history.
 
-![Scan accounts](website/public/screens/scan-accounts.jpg)
+![Scan accounts](website/public/screens/scan-accounts.webp)
 
 #### Connect a scan account
 
 Start the Telegram account setup wizard.
 
-![Connect a scan account](website/public/screens/scan-wizard.jpg)
+![Connect a scan account](website/public/screens/scan-wizard.webp)
 
 #### Chat Connections
 
 Central address book of your groups and channels; target pickers across every module are powered from this list.
 
-![Chat Connections](website/public/screens/connections.jpg)
+![Chat Connections](website/public/screens/connections.webp)
 
 #### Audience CRM
 
 Subscriber profiles, tags, notes, and CSV/JSON export.
 
-![Audience CRM](website/public/screens/crm.jpg)
+![Audience CRM](website/public/screens/crm.webp)
 
 #### Group Welcome & Goodbye
 
-Media greetings with buttons, goodbyes, clean-welcome, and service cleanup.
+Choose separate message types, media, buttons and delivery options for joins and departures.
 
-![Group Welcome & Goodbye](website/public/screens/welcome.jpg)
+![Group Welcome & Goodbye](website/public/screens/welcome.webp)
 
 #### Giveaways Engine
 
 Channel-gated giveaways with verifiable winner draws.
 
-![Giveaways Engine](website/public/screens/giveaways.jpg)
+![Giveaways Engine](website/public/screens/giveaways.webp)
 
 #### Referral Leaderboard
 
 Deep-link referral tracking with point rewards and /top.
 
-![Referral Leaderboard](website/public/screens/referrals.jpg)
+![Referral Leaderboard](website/public/screens/referrals.webp)
 
 #### Quizzes & Polls
 
 Timed trivia with persistent scoreboards.
 
-![Quizzes & Polls](website/public/screens/quizzes.jpg)
+![Quizzes & Polls](website/public/screens/quizzes.webp)
 
 #### Reaction Analytics
 
 Tracks channel post reactions and rewards points.
 
-![Reaction Analytics](website/public/screens/reactions.jpg)
+![Reaction Analytics](website/public/screens/reactions.webp)
 
 #### Message Score & Leaderboard
 
 Scores member activity in groups (messages, replies, media), lists the most active members, and posts rich leaderboards to one or many chats on a schedule.
 
-![Message Score & Leaderboard](website/public/screens/message-score.jpg)
+![Message Score & Leaderboard](website/public/screens/message-score.webp)
 
 #### AI member profiles
 
 Review information remembered by the group AI assistant.
 
-![AI member profiles](website/public/screens/ai-member-profiles.jpg)
+![AI member profiles](website/public/screens/ai-member-profiles.webp)
 
 #### Achievements
 
 Give members a personal collection of achievements and show progress.
 
-![Achievements](website/public/screens/achievements.jpg)
+![Achievements](website/public/screens/achievements.webp)
 
 #### Social rating
 
 Award points for thank-you replies and reactions.
 
-![Social rating](website/public/screens/social-rating.jpg)
+![Social rating](website/public/screens/social-rating.webp)
 
 #### Group Rules
 
 Per-group rules with /rules delivery and the {rules} placeholder button.
 
-![Group Rules](website/public/screens/rules.jpg)
+![Group Rules](website/public/screens/rules.webp)
 
 </details>
 
@@ -627,31 +647,31 @@ Per-group rules with /rules delivery and the {rules} placeholder button.
 
 Choose an existing asset or register a reusable media file.
 
-![Media picker](website/public/screens/asset-picker.jpg)
+![Media picker](website/public/screens/asset-picker.webp)
 
 #### Paid Media Paywall
 
 Stars-locked photos and videos via sendPaidMedia.
 
-![Paid Media Paywall](website/public/screens/paid-media.jpg)
+![Paid Media Paywall](website/public/screens/paid-media.webp)
 
 #### VIP Subscriptions
 
 Star-priced 30-day invites with Telegram membership checks.
 
-![VIP Subscriptions](website/public/screens/vip-subs.jpg)
+![VIP Subscriptions](website/public/screens/vip-subs.webp)
 
 #### Shared Media Library
 
-Reusable URL and Telegram file_id assets with a one-click picker in every media composer.
+Organize files for this bot and reuse them across the panel.
 
-![Shared Media Library](website/public/screens/media-library.jpg)
+![Shared Media Library](website/public/screens/media-library.webp)
 
 #### Group File Search
 
 Indexes files shared in targeted groups and auto-answers “does anyone have X?” questions with t.me links.
 
-![Group File Search](website/public/screens/file-search.jpg)
+![Group File Search](website/public/screens/file-search.webp)
 
 </details>
 
@@ -662,61 +682,61 @@ Indexes files shared in targeted groups and auto-answers “does anyone have X?�
 
 Button, math or PM verification with kick timers and join requests.
 
-![Captcha Gatekeeper](website/public/screens/captcha.jpg)
+![Captcha Gatekeeper](website/public/screens/captcha.webp)
 
 #### Moderation & Anti-Spam
 
 Blacklisted words, link blocking, flood control, strike escalation.
 
-![Moderation & Anti-Spam](website/public/screens/moderation.jpg)
+![Moderation & Anti-Spam](website/public/screens/moderation.webp)
 
 #### Group Moderation Commands
 
 In-group admin commands: ban, mute, kick, warnings, purges, approvals, silent actions.
 
-![Group Moderation Commands](website/public/screens/group-moderation.jpg)
+![Group Moderation Commands](website/public/screens/group-moderation.webp)
 
 #### Group Admin Tools
 
 Pins, user reports, admin list, /id and /info lookups, echo, and command disabling.
 
-![Group Admin Tools](website/public/screens/group-tools.jpg)
+![Group Admin Tools](website/public/screens/group-tools.webp)
 
 #### Night mode
 
 Set daily quiet hours for each group. Administrators can still post.
 
-![Night mode](website/public/screens/night-mode.jpg)
+![Night mode](website/public/screens/night-mode.webp)
 
 #### Chat Locks
 
 Fine-grained content locks: stickers, gifs, polls, forwards, links, scripts and more.
 
-![Chat Locks](website/public/screens/locks.jpg)
+![Chat Locks](website/public/screens/locks.webp)
 
 #### AntiRaid
 
 Temporarily bans joiners during raid attacks, manually or automatically.
 
-![AntiRaid](website/public/screens/antiraid.jpg)
+![AntiRaid](website/public/screens/antiraid.webp)
 
 #### Message Cleaning
 
 Auto-deletes used commands, service messages, and bot action messages.
 
-![Message Cleaning](website/public/screens/cleaning.jpg)
+![Message Cleaning](website/public/screens/cleaning.webp)
 
 #### Forum Topic Management
 
 Create, rename, close and delete forum topics from chat commands.
 
-![Forum Topic Management](website/public/screens/topics.jpg)
+![Forum Topic Management](website/public/screens/topics.webp)
 
 #### Ban Federations
 
 Shared ban lists enforced across all joined chats of every studio bot.
 
-![Ban Federations](website/public/screens/federation.jpg)
+![Ban Federations](website/public/screens/federation.webp)
 
 </details>
 
@@ -727,37 +747,37 @@ Shared ban lists enforced across all joined chats of every studio bot.
 
 Configure incoming notifications and their destination chat.
 
-![Inbound webhooks](website/public/screens/inbound-hooks.jpg)
+![Inbound webhooks](website/public/screens/inbound-hooks.webp)
 
 #### Webhook deliveries
 
 Review the delivery timestamp and HTTP response for outgoing events.
 
-![Webhook deliveries](website/public/screens/delivery-log.jpg)
+![Webhook deliveries](website/public/screens/delivery-log.webp)
 
 #### Webhooks Hub
 
 Signed outgoing events and inbound automation triggers.
 
-![Webhooks Hub](website/public/screens/webhooks.jpg)
+![Webhooks Hub](website/public/screens/webhooks.webp)
 
 #### Admin Log Channel
 
 Forwards admin actions and automated punishments to a Telegram log channel.
 
-![Admin Log Channel](website/public/screens/admin-log.jpg)
+![Admin Log Channel](website/public/screens/admin-log.webp)
 
 #### Bot Reply Language
 
 Per-group bot reply language (/setlang) for moderation and system messages.
 
-![Bot Reply Language](website/public/screens/language.jpg)
+![Bot Reply Language](website/public/screens/language.webp)
 
 #### Bot-to-Bot Commands
 
 Let other bots use this bot's group commands with an admin review gate.
 
-![Bot-to-Bot Commands](website/public/screens/bot2bot.jpg)
+![Bot-to-Bot Commands](website/public/screens/bot2bot.webp)
 
 </details>
 
@@ -768,73 +788,73 @@ Let other bots use this bot's group commands with an admin review gate.
 
 Compare social ratings over a chosen period.
 
-![Chat standings](website/public/screens/app-standings.jpg)
+![Chat standings](website/public/screens/app-standings.webp)
 
 #### Product detail
 
 Inspect an item and add it to the cart.
 
-![Product detail](website/public/screens/app-product.jpg)
+![Product detail](website/public/screens/app-product.webp)
 
 #### Shopping cart
 
 Check quantities and the total before starting Stars checkout.
 
-![Shopping cart](website/public/screens/app-cart.jpg)
+![Shopping cart](website/public/screens/app-cart.webp)
 
 #### Member profile
 
 See personal standing, social rating and unlocked achievements in one place.
 
-![Member profile](website/public/screens/app-profile.jpg)
+![Member profile](website/public/screens/app-profile.webp)
 
 #### Achievement cabinet
 
 Browse milestones, unlock conditions and progress toward the next award.
 
-![Achievement cabinet](website/public/screens/app-achievements.jpg)
+![Achievement cabinet](website/public/screens/app-achievements.webp)
 
 #### Points leaderboard
 
 See how members rank by points and find your own position.
 
-![Points leaderboard](website/public/screens/app-leaderboard.jpg)
+![Points leaderboard](website/public/screens/app-leaderboard.webp)
 
 #### Field shop
 
 Browse the catalog, open a product and build a cart for Telegram Stars checkout.
 
-![Field shop](website/public/screens/app-ecommerce.jpg)
+![Field shop](website/public/screens/app-ecommerce.webp)
 
 #### Loyalty club
 
 Check your points balance, claim a daily check-in and share your referral link.
 
-![Loyalty club](website/public/screens/app-loyalty.jpg)
+![Loyalty club](website/public/screens/app-loyalty.webp)
 
 #### Workshop registration
 
 Collect structured answers and review submissions in the Studio.
 
-![Workshop registration](website/public/screens/app-forms.jpg)
+![Workshop registration](website/public/screens/app-forms.webp)
 
 #### Daily prize wheel
 
 Spin for a weighted reward and see the available prizes.
 
-![Daily prize wheel](website/public/screens/app-spin.jpg)
+![Daily prize wheel](website/public/screens/app-spin.webp)
 
 #### Member help desk
 
 Send a message from Telegram to the operator’s support inbox.
 
-![Member help desk](website/public/screens/app-support.jpg)
+![Member help desk](website/public/screens/app-support.webp)
 
 #### Reading room
 
 Open an embedded website from a branded Telegram Mini App.
 
-![Reading room](website/public/screens/app-webview.jpg)
+![Reading room](website/public/screens/app-webview.webp)
 
 </details>
 <!-- studio-gallery:end -->

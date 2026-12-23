@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -20,7 +21,9 @@ import SearchIcon from '@mui/icons-material/Search';
 import FindInPageIcon from '@mui/icons-material/FindInPage';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
+
+const querySchema = z.object({ query: z.string() });
 
 /** Indexed file row from GET /bots/:id/file-index. */
 interface FileIndexRow {
@@ -55,7 +58,8 @@ function formatSize(bytes: number | null): string {
 export default function FileIndexSection({ botId }: { botId: string }): React.ReactElement {
   const { t } = useTranslation();
   const [rows, setRows] = useState<FileIndexRow[]>([]);
-  const [query, setQuery] = useState('');
+  const queryFormState = useStudioForm(() => ({ query: '' }), querySchema);
+  const [query, setQuery] = useFormField(queryFormState, 'query');
   const [error, setError] = useState<string | null>(null);
 
   /**
@@ -63,7 +67,7 @@ export default function FileIndexSection({ botId }: { botId: string }): React.Re
    */
   const refresh = useCallback((): void => {
     const suffix = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
-    apiFetch<FileIndexRow[]>(`/api/bots/${botId}/file-index${suffix}`)
+    read<FileIndexRow[]>(`/api/bots/${botId}/file-index${suffix}`)
       .then(setRows)
       .catch((err: Error) => setError(err.message));
   }, [botId, query]);
@@ -76,7 +80,7 @@ export default function FileIndexSection({ botId }: { botId: string }): React.Re
    * Deletes one indexed row.
    */
   function remove(id: string): void {
-    apiFetch(`/api/bots/${botId}/file-index/${id}`, { method: 'DELETE' })
+    command(`/api/bots/${botId}/file-index/${id}`, { method: 'DELETE' })
       .then(refresh)
       .catch((err: Error) => setError(err.message));
   }

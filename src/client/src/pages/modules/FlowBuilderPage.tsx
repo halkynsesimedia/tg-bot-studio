@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import ModuleGuide from '../../components/ModuleGuide';
+import { useStudioForm, useFormField, z } from '../../hooks/useStudioForm';
+import React, { useState } from 'react';
 import {
   Alert,
   Box,
@@ -29,10 +31,9 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../services/api';
-import PageHeader from '../../components/PageHeader';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
-import ConfirmDialog from '../../components/ConfirmDialog';
+import { useResource, command } from '../../services/query';
+import PageHeader from '../../components/ui/PageHeader';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { useSnackbar } from '../../context/SnackbarContext';
 import type { ModuleEntry } from '../../registry/modules';
 import { localizedErrorMessage } from '../../utils/errors';
@@ -48,6 +49,15 @@ import {
   type FlowGraph,
   type FlowNode,
 } from './flow-editor/flowEditorModel';
+
+const newNameSchema = z.object({
+  newName: z.string(),
+  sample: z.boolean(),
+  prompt: z.string(),
+  confirmation: z.string(),
+  newTriggerType: z.string(),
+  newTriggerValue: z.string(),
+});
 
 /** Flow row from the API. */
 interface FlowRow {
@@ -77,35 +87,34 @@ export default function FlowBuilderPage({
 }): React.ReactElement {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { openDocs } = useModuleDocs();
   const { showSuccess, showError } = useSnackbar();
-  const [flows, setFlows] = useState<FlowRow[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    data: flows,
+    error: loadFailure,
+    reload,
+    loading,
+  } = useResource<FlowRow[]>(`/api/bots/${botId}/flows`);
   const [editorFlow, setEditorFlow] = useState<FlowRow | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [sample, setSample] = useState(false);
-  const [prompt, setPrompt] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [newTriggerType, setNewTriggerType] = useState<'command' | 'keyword' | 'start'>('command');
-  const [newTriggerValue, setNewTriggerValue] = useState('');
+  const newNameFormState = useStudioForm(
+    () => ({
+      newName: '',
+      sample: false,
+      prompt: '',
+      confirmation: '',
+      newTriggerType: 'command' as 'command' | 'keyword' | 'start',
+      newTriggerValue: '',
+    }),
+    newNameSchema,
+  );
+  const [newName, setNewName] = useFormField(newNameFormState, 'newName');
+  const [sample, setSample] = useFormField(newNameFormState, 'sample');
+  const [prompt, setPrompt] = useFormField(newNameFormState, 'prompt');
+  const [confirmation, setConfirmation] = useFormField(newNameFormState, 'confirmation');
+  const [newTriggerType, setNewTriggerType] = useFormField(newNameFormState, 'newTriggerType');
+  const [newTriggerValue, setNewTriggerValue] = useFormField(newNameFormState, 'newTriggerValue');
   const [deleteId, setDeleteId] = useState<string | null>(null);
-
-  useEffect(() => {
-    reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [botId]);
-
-  /**
-   * Reloads the flow list.
-   * @returns {void}
-   */
-  function reload(): void {
-    apiFetch<FlowRow[]>(`/api/bots/${botId}/flows`)
-      .then(setFlows)
-      .catch((err: Error) => setError(localizedErrorMessage(err)));
-  }
 
   /**
    * Creates a flow with a starter message node and opens the editor.
@@ -132,7 +141,7 @@ export default function FlowBuilderPage({
           ],
         }
       : { start: start.id, nodes: [start] };
-    apiFetch<FlowRow>(`/api/bots/${botId}/flows`, {
+    command<FlowRow>(`/api/bots/${botId}/flows`, {
       method: 'POST',
       body: JSON.stringify({
         name,
@@ -156,7 +165,7 @@ export default function FlowBuilderPage({
    * Toggles a flow without opening the editor.
    */
   function toggleFlow(flow: FlowRow, active: boolean): void {
-    apiFetch(`/api/bots/${botId}/flows/${flow.id}/active?value=${active}`, { method: 'PATCH' })
+    command(`/api/bots/${botId}/flows/${flow.id}/active?value=${active}`, { method: 'PATCH' })
       .then(reload)
       .catch((err: Error) => showError(localizedErrorMessage(err)));
   }
@@ -167,7 +176,7 @@ export default function FlowBuilderPage({
    */
   function confirmDelete(): void {
     if (deleteId === null) return;
-    apiFetch(`/api/bots/${botId}/flows/${deleteId}`, { method: 'DELETE' })
+    command(`/api/bots/${botId}/flows/${deleteId}`, { method: 'DELETE' })
       .then(() => {
         setDeleteId(null);
         reload();
@@ -185,7 +194,7 @@ export default function FlowBuilderPage({
         : flow.triggerType === 'keyword'
           ? `test ${flow.triggerValue}`
           : '/start';
-    apiFetch<{ text?: string; unmatched?: boolean }>(`/api/bots/${botId}/simulator/send`, {
+    command<{ text?: string; unmatched?: boolean }>(`/api/bots/${botId}/simulator/send`, {
       method: 'POST',
       body: JSON.stringify({ message, chatType: 'private', flowId: flow.id }),
     })
@@ -214,8 +223,7 @@ export default function FlowBuilderPage({
       <PageHeader
         title={module.name}
         subtitle={module.description}
-        guide={module}
-        onDocs={() => openDocs(module)}
+        guide={module && <ModuleGuide entry={module} key={module.key} />}
         actions={
           <Button
             size="small"
@@ -231,9 +239,14 @@ export default function FlowBuilderPage({
           </Button>
         }
       />
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {error}
+      {loading && <Typography role="status">{t('common.loading')}</Typography>}
+      {loadFailure && (
+        <Alert
+          severity="error"
+          action={<Button onClick={reload}>{t('actions.refresh')}</Button>}
+          sx={{ mb: 2 }}
+        >
+          {loadFailure}
         </Alert>
       )}
 
@@ -287,11 +300,10 @@ export default function FlowBuilderPage({
                   <Chip
                     size="small"
                     variant="outlined"
-                    icon={<BoltRoundedIcon sx={{ fontSize: 13 }} />}
+                    icon={<BoltRoundedIcon />}
                     label={triggerSummary(flow)}
                     sx={{
                       height: 24,
-                      '&.MuiChip-sizeSmall > .MuiChip-icon': { ml: 0.75 },
                       flexShrink: 0,
                     }}
                   />

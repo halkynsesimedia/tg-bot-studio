@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../services/api';
+import { command } from '../services/query';
 import { transferFiles, type UploadProgress } from '../services/upload';
 
 export function useFileImport() {
@@ -17,12 +17,12 @@ export function useFileImport() {
       const [upload] = await transferFiles([file], controller.signal, setProgress, 'import');
       uploadId = upload.id;
       setProcessing(true);
-      return await apiFetch<T>(endpoint, {
+      return await command<T>(endpoint, {
         method: 'POST',
         body: JSON.stringify({ importUploadId: uploadId }),
       });
     } catch (error) {
-      if (uploadId) void apiFetch(`/api/uploads/${uploadId}`, { method: 'DELETE' }).catch(() => {});
+      if (uploadId) void command(`/api/uploads/${uploadId}`, { method: 'DELETE' }).catch(() => {});
       if (!controller.signal.aborted) throw error;
     } finally {
       request.current = null;

@@ -43,6 +43,8 @@ Changing `JWT_SECRET` revokes panel sessions. Migrated scan sessions continue to
 
 ## Review stored uploads
 
+Completed panel attachments are retained in SQLite as soon as they enter the bot library. Include their size when planning backups. Removing a library entry does not immediately purge file bytes. Administrative imports remain temporary.
+
 Temporary unclaimed files expire after 24 hours on the next upload. Claimed files require explicit maintenance. Files in albums, posts, responders, templates, modules, chat overrides, flows, media, campaigns and exported configurations can be shared.
 
 1. `bun run storage uploads` performs a read-only inventory. Check individual references, totals by source, orphan bytes, available space on the data volume and the last backup duration in milliseconds. Check backup-volume free space separately.

@@ -11,24 +11,11 @@ import {
   Max,
   MaxLength,
   Min,
-  ValidateIf,
+  IsObject,
+  IsISO8601,
+  ArrayMinSize,
   ValidateNested,
 } from 'class-validator';
-
-/**
- * Inbound broadcast button descriptor.
- */
-export class BroadcastButtonDto {
-  /** Inline button label. */
-  @IsString()
-  @Length(1, 64)
-  text!: string;
-
-  /** Inline button target URL. */
-  @IsString()
-  @Length(1, 500)
-  url!: string;
-}
 
 /**
  * One A/B variant payload.
@@ -42,8 +29,11 @@ export class BroadcastVariantDto {
 
   /** Variant message text. */
   @IsString()
-  @Length(1, 4096)
-  messageText!: string;
+  @IsOptional()
+  @MaxLength(4096)
+  messageText?: string;
+
+  @IsOptional() @IsObject() content?: Record<string, unknown>;
 
   /** Optional variant media. */
   @IsOptional()
@@ -54,10 +44,8 @@ export class BroadcastVariantDto {
   /** Optional variant buttons. */
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(10)
-  @ValidateNested({ each: true })
-  @Type(() => BroadcastButtonDto)
-  buttons?: BroadcastButtonDto[];
+  @ArrayMaxSize(100)
+  buttons?: unknown[];
 }
 
 /**
@@ -86,13 +74,12 @@ export class BroadcastAudienceDto {
 export class CreateBroadcastDto extends BroadcastAudienceDto {
   @IsOptional() @IsString() @Length(36, 36) reviewId?: string;
   /** Message text (Telegram HTML allowed). */
-  @ValidateIf(
-    (body: CreateBroadcastDto) =>
-      (body.variants?.length ?? 0) < 2 || body.messageText !== undefined,
-  )
   @IsString()
-  @Length(1, 4096)
-  messageText!: string;
+  @IsOptional()
+  @MaxLength(4096)
+  messageText?: string;
+
+  @IsOptional() @IsObject() content?: Record<string, unknown>;
 
   /** Optional media URL. */
   @IsOptional()
@@ -103,18 +90,19 @@ export class CreateBroadcastDto extends BroadcastAudienceDto {
   /** Optional inline buttons. */
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(10)
-  @ValidateNested({ each: true })
-  @Type(() => BroadcastButtonDto)
-  buttons?: BroadcastButtonDto[];
+  @ArrayMaxSize(100)
+  buttons?: unknown[];
 
   /** A/B variants (2-3 entries switch the payload into experiment mode). */
   @IsOptional()
   @IsArray()
+  @ArrayMinSize(2)
   @ArrayMaxSize(3)
   @ValidateNested({ each: true })
   @Type(() => BroadcastVariantDto)
   variants?: BroadcastVariantDto[];
+
+  @IsOptional() @IsISO8601() scheduledAt?: string;
 
   /** Deterministic test split size in percent. */
   @IsOptional()

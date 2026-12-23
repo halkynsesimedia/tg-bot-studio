@@ -192,7 +192,7 @@ export class ChatSettingsService {
     moduleKey: string,
     config: Record<string, unknown>,
   ): Promise<void> {
-    if (moduleKey === 'welcome') await this.uploads.claimConfigUploads(config);
+    if (moduleKey === 'welcome') await this.uploads.claimConfigUploads(config, undefined, botId);
     await this.prisma.chatModuleSetting.upsert({
       where: {
         botId_chatId_moduleKey: { botId, chatId: String(chatId), moduleKey },

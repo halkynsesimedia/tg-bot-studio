@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Box,
@@ -16,9 +17,11 @@ import {
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { command } from '../services/query';
 import { useSnackbar } from '../context/SnackbarContext';
 import { localizedErrorMessage } from '../utils/errors';
+
+const selectedSchema = z.object({ selected: z.array(z.unknown()) });
 
 /** The 14 bot languages with display labels. */
 const LANGUAGES: Array<{ code: string; label: string }> = [
@@ -65,7 +68,11 @@ export default function AiTranslateDialog({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const [selected, setSelected] = useState<string[]>(LANGUAGES.map((language) => language.code));
+  const selectedFormState = useStudioForm(
+    () => ({ selected: LANGUAGES.map((language) => language.code) as string[] }),
+    selectedSchema,
+  );
+  const [selected, setSelected] = useFormField(selectedFormState, 'selected');
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<Record<string, string>>({});
   const [applied, setApplied] = useState<string | null>(null);
@@ -90,7 +97,7 @@ export default function AiTranslateDialog({
     setBusy(true);
     setResults({});
     try {
-      const response = await apiFetch<{
+      const response = await command<{
         translations: Record<string, Record<string, string>>;
       }>(`/api/bots/${botId}/ai-assistant/translate`, {
         method: 'POST',

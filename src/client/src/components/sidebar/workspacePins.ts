@@ -20,9 +20,11 @@ export function readPins(raw: string | null, available: ReadonlySet<string>): st
     return Array.isArray(values)
       ? Array.from(
           new Set(
-            values.filter(
-              (value): value is string => typeof value === 'string' && available.has(value),
-            ),
+            values
+              .map((value) => (value === 'quick-reply' ? 'autoresponder' : value))
+              .filter(
+                (value): value is string => typeof value === 'string' && available.has(value),
+              ),
           ),
         )
       : [];

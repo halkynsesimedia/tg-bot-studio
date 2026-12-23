@@ -752,14 +752,13 @@ function FlowCanvas(
             <Chip
               size="small"
               variant="outlined"
-              icon={<PlayArrowRoundedIcon sx={{ fontSize: 12 }} />}
+              icon={<PlayArrowRoundedIcon />}
               label={t('flows.start')}
               sx={{
                 height: 20,
                 fontSize: 10,
                 color: theme.palette.primary.main,
                 borderColor: theme.palette.primary.main,
-                '&.MuiChip-sizeSmall > .MuiChip-icon': { ml: 0.3 },
               }}
             />
           )}

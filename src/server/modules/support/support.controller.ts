@@ -1,4 +1,10 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Sse } from '@nestjs/common';
+import type { Response } from 'express';
+import { UploadsService } from '../../uploads/uploads.service';
+import { deliverReply, parseSupportReply, prepareReply } from './support-delivery';
+import { privateMessageId, readDetails } from './support-content';
+import { streamSupportFile } from './support-media';
+import { z } from 'zod';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Res, Sse } from '@nestjs/common';
 import type { MessageEvent } from '@nestjs/common';
 import { BotPoolService } from '../../bot-engine/bot-pool.service';
 import {
@@ -26,6 +32,7 @@ export class SupportController {
     private readonly settings: SystemSettingsService,
     private readonly live: LiveEventsService,
     private readonly receipts: DeliveryReceiptsService,
+    private readonly uploads: UploadsService,
   ) {}
 
   /**
@@ -71,9 +78,9 @@ export class SupportController {
     const [request] = await this.escalations(botId);
     if (request)
       return { telegramId: request.telegramId, senderName: request.senderName, awaiting: true };
-    const [message] = await this.supportModel.listMessages(botId, 1);
-    if (message?.direction !== 'in') return null;
-    return { telegramId: message.telegram_id, senderName: message.sender_name, awaiting: false };
+    const [thread] = await this.supportModel.listThreads(botId);
+    if (!thread?.unanswered_count) return null;
+    return { telegramId: thread.telegram_id, senderName: thread.sender_name, awaiting: true };
   }
 
   /**
@@ -121,61 +128,96 @@ export class SupportController {
     return this.receipts.status(botId, 'support', requestId);
   }
 
-  @Post('reply')
-  async reply(
+  @Get('messages/:id/file')
+  async media(
     @Param('botId') botId: string,
-    @Body() body: { telegramId: number; text: string; requestId?: string },
+    @Param('id') id: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
   ) {
+    const row = await this.supportModel.getMessage(botId, id);
+    const bot = await this.botModel.findById(botId);
+    if (!bot) throw new StudioException('SUPPORT_FILE', 'Bot unavailable', 404);
+    return streamSupportFile(res, bot.token, readDetails(row), download === '1');
+  }
+
+  @Post('reply')
+  async reply(@Param('botId') botId: string, @Body() body: unknown) {
     const bot = this.pool.getBot(botId);
-    if (!bot) {
-      throw new StudioException(
-        'BOT_NOT_RUNNING',
-        'Bot is not running. Please start the bot first.',
-        404,
-      );
-    }
-    const text = String(body.text ?? '').trim();
-    if (!text) {
-      throw new StudioException('REPLY_EMPTY', 'Reply text cannot be empty', 404);
-    }
-
-    const result = await this.receipts.send(
-      botId,
-      'support',
-      body.requestId,
-      [body.telegramId, text],
-      async () => {
-        // 1. Send via Telegram Bot API directly to the user
-        const sent = await bot.api.sendMessage(body.telegramId, text);
-
-        // 2. Lookup existing forum topic to relay back to the admin group if configured
-        const topic = await this.supportModel.findLatestTopicForUser(botId, body.telegramId);
-
-        if (topic?.admin_chat_id && topic?.forum_topic_id) {
-          await bot.api
-            .sendMessage(topic.admin_chat_id, `[Web Admin]: ${text}`, {
-              message_thread_id: topic.forum_topic_id,
-            })
-            .catch(() => undefined);
-        }
-
-        // 3. Record in support_messages table with direction = 'out'
-        await this.supportModel.createMessage({
-          botId,
-          telegramId: body.telegramId,
-          userMessageId: sent.message_id,
-          adminChatId: topic?.admin_chat_id ?? null,
-          forumTopicId: topic?.forum_topic_id ?? null,
-          direction: 'out',
-          senderName: 'Admin (Web)',
-          messageText: text,
-          mediaType: 'text',
-        });
-
-        return { messageId: sent.message_id };
-      },
+    if (!bot) throw new StudioException('BOT_NOT_RUNNING', 'Bot is not running', 404);
+    const data = parseSupportReply(body);
+    const { requestId, telegramId, text, ...rest } = data;
+    const fingerprint =
+      data.files.length || data.replyTo || data.extra || data.link || data.silent || data.spoiler
+        ? [telegramId, text, rest]
+        : [telegramId, text];
+    // A completed delivery can outlive its temporary upload and must remain replayable.
+    const exists =
+      requestId && (await this.receipts.status(botId, 'support', requestId)).state !== 'missing';
+    const prepared = exists
+      ? null
+      : await prepareReply(this.supportModel, this.uploads, botId, data);
+    const result = await this.receipts.send(botId, 'support', requestId, fingerprint, async () =>
+      deliverReply(
+        bot,
+        this.supportModel,
+        botId,
+        data,
+        prepared ?? (await prepareReply(this.supportModel, this.uploads, botId, data)),
+      ),
     );
     return { success: true, ...result };
+  }
+
+  @Post('messages/:id/action')
+  async act(@Param('botId') botId: string, @Param('id') id: string, @Body() body: unknown) {
+    const parsed = z
+      .discriminatedUnion('action', [
+        z.object({
+          action: z.literal('react'),
+          emoji: z.enum(['', '👍', '❤', '🙏', '👏', '🔥', '👀']),
+        }),
+        z.object({ action: z.literal('edit'), text: z.string().trim().min(1).max(4096) }),
+        z.object({ action: z.literal('delete') }),
+      ])
+      .safeParse(body);
+    if (!parsed.success) throw new StudioException('SUPPORT_INVALID', 'Invalid action');
+    const action = parsed.data;
+    const bot = this.pool.getBot(botId);
+    if (!bot) throw new StudioException('BOT_NOT_RUNNING', 'Bot is not running', 404);
+    const row = await this.supportModel.getMessage(botId, id);
+    const chat = Number(row.telegramId);
+    const mid = privateMessageId(row);
+    const meta = readDetails(row);
+    if (!mid || (action.action !== 'react' && (row.direction !== 'out' || !meta.web)))
+      throw new StudioException('SUPPORT_TARGET', 'Message unavailable', 409);
+    if (action.action === 'react') {
+      await bot.api.setMessageReaction(
+        chat,
+        mid,
+        action.emoji ? [{ type: 'emoji', emoji: action.emoji }] : [],
+      );
+      await this.supportModel.updateMessage(row, { ...meta, reaction: action.emoji });
+    } else if (action.action === 'delete') {
+      await bot.api.deleteMessage(chat, mid);
+      await this.supportModel.updateMessage(row, { deleted: true }, null);
+    } else {
+      const reply_markup = meta.link
+        ? { inline_keyboard: [[{ text: meta.link.label, url: meta.link.url }]] }
+        : undefined;
+      if (row.mediaType === 'text')
+        await bot.api.editMessageText(chat, mid, action.text, { reply_markup });
+      else if (
+        ['photo', 'video', 'animation', 'document', 'audio', 'voice', 'live_photo'].includes(
+          row.mediaType ?? '',
+        ) &&
+        action.text.length <= 1024
+      )
+        await bot.api.editMessageCaption(chat, mid, { caption: action.text, reply_markup });
+      else throw new StudioException('SUPPORT_INVALID', 'Invalid caption');
+      await this.supportModel.updateMessage(row, { ...meta, edited: true }, action.text);
+    }
+    return { success: true };
   }
 
   /**

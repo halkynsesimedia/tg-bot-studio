@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -18,8 +19,17 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { apiFetch } from '../services/api';
+import { read, command } from '../services/query';
 import { localizedErrorMessage } from '../utils/errors';
+
+const apiIdSchema = z.object({
+  apiId: z.string(),
+  apiHash: z.string(),
+  phone: z.string(),
+  code: z.string(),
+  password: z.string(),
+  label: z.string(),
+});
 
 /** Scan account row as returned by the API (no session field ever). */
 interface ScanAccountRow {
@@ -84,12 +94,16 @@ export default function ScanAccountWizardDialog({
   const theme = useTheme();
   const compactDialogs = useMediaQuery(theme.breakpoints.down('sm'));
   const [phase, setPhase] = useState<Phase>('phone');
-  const [apiId, setApiId] = useState('');
-  const [apiHash, setApiHash] = useState('');
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [password, setPassword] = useState('');
-  const [label, setLabel] = useState('');
+  const apiIdFormState = useStudioForm(
+    () => ({ apiId: '', apiHash: '', phone: '', code: '', password: '', label: '' }),
+    apiIdSchema,
+  );
+  const [apiId, setApiId] = useFormField(apiIdFormState, 'apiId');
+  const [apiHash, setApiHash] = useFormField(apiIdFormState, 'apiHash');
+  const [phone, setPhone] = useFormField(apiIdFormState, 'phone');
+  const [code, setCode] = useFormField(apiIdFormState, 'code');
+  const [password, setPassword] = useFormField(apiIdFormState, 'password');
+  const [label, setLabel] = useFormField(apiIdFormState, 'label');
   const [ticket, setTicket] = useState('');
   const [account, setAccount] = useState<ScanAccountRow | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,12 +121,12 @@ export default function ScanAccountWizardDialog({
     setTicket('');
     setAccount(null);
     setError(null);
-    apiFetch<{ configured: boolean }>(`/api/bots/${botId}/scan-accounts/mtproto-status`)
+    read<{ configured: boolean }>(`/api/bots/${botId}/scan-accounts/mtproto-status`)
       .then((status) => {
         if (!status.configured) setPhase('keys');
       })
       .catch((err: Error) => setError(localizedErrorMessage(err)));
-  }, [open, botId]);
+  }, [setApiHash, setApiId, setCode, setLabel, setPassword, setPhone, open, botId]);
 
   /**
    * Runs an async step, surfacing errors inline.
@@ -133,7 +147,7 @@ export default function ScanAccountWizardDialog({
   /** Submits the app keys step. */
   function submitKeys(): void {
     run(async () => {
-      await apiFetch(`/api/bots/${botId}/scan-accounts/mtproto-status`, {
+      await command(`/api/bots/${botId}/scan-accounts/mtproto-status`, {
         method: 'PUT',
         body: JSON.stringify({ apiId: Number(apiId), apiHash: apiHash.trim() }),
       });
@@ -144,7 +158,7 @@ export default function ScanAccountWizardDialog({
   /** Requests the login code for the phone number. */
   function submitPhone(): void {
     run(async () => {
-      const result = await apiFetch<{ status: string; ticket: string }>(
+      const result = await command<{ status: string; ticket: string }>(
         `/api/bots/${botId}/scan-accounts/login/start`,
         { method: 'POST', body: JSON.stringify({ phone: phone.trim() }) },
       );
@@ -156,7 +170,7 @@ export default function ScanAccountWizardDialog({
   /** Submits the login code. */
   function submitCode(): void {
     run(async () => {
-      const result = await apiFetch<{ status: string; account?: ScanAccountRow }>(
+      const result = await command<{ status: string; account?: ScanAccountRow }>(
         `/api/bots/${botId}/scan-accounts/login/code`,
         { method: 'POST', body: JSON.stringify({ ticket, code: code.trim() }) },
       );
@@ -172,7 +186,7 @@ export default function ScanAccountWizardDialog({
   /** Submits the 2FA password. */
   function submitPassword(): void {
     run(async () => {
-      const result = await apiFetch<{ status: string; account?: ScanAccountRow }>(
+      const result = await command<{ status: string; account?: ScanAccountRow }>(
         `/api/bots/${botId}/scan-accounts/login/password`,
         { method: 'POST', body: JSON.stringify({ ticket, password }) },
       );
@@ -184,7 +198,7 @@ export default function ScanAccountWizardDialog({
   /** Saves the optional label and closes. */
   function finish(): void {
     if (account && label.trim()) {
-      apiFetch(`/api/bots/${botId}/scan-accounts/${account.id}`, {
+      command(`/api/bots/${botId}/scan-accounts/${account.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ label: label.trim() }),
       })
@@ -198,7 +212,7 @@ export default function ScanAccountWizardDialog({
   /** Cancels an in-flight login server-side, then closes. */
   function cancelLogin(): void {
     if (ticket) {
-      apiFetch(`/api/bots/${botId}/scan-accounts/login/cancel`, {
+      command(`/api/bots/${botId}/scan-accounts/login/cancel`, {
         method: 'POST',
         body: JSON.stringify({ ticket }),
       }).catch(() => undefined);

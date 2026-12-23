@@ -1,3 +1,4 @@
+import { recordRuntimeNotice } from '../../notifications/runtime';
 import {
   Injectable,
   Logger,
@@ -128,6 +129,7 @@ export class NightModeService implements OnApplicationBootstrap, OnApplicationSh
             await this.restore(lock);
           } catch {
             desired.delete(lock.chatId);
+            await recordRuntimeNotice(this.db, 'nightRestore', lock.botId, lock.chatId);
             this.logger.warn(
               'Night mode could not restore group ' +
                 lock.chatId +
@@ -141,6 +143,7 @@ export class NightModeService implements OnApplicationBootstrap, OnApplicationSh
           try {
             await this.close(botId, chatId);
           } catch {
+            await recordRuntimeNotice(this.db, 'nightClose', botId, chatId);
             this.logger.warn(
               'Night mode could not close group ' +
                 chatId +

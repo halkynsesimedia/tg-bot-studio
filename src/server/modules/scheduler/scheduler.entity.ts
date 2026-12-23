@@ -1,4 +1,5 @@
 export interface ScheduledPostRow {
+  telegram?: boolean;
   batchId: string | null;
   revision: number;
   id: string;

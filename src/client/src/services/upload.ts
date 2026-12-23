@@ -1,4 +1,5 @@
-import { ApiError, apiFetch, getToken } from './api';
+import { runCommand, invalidatePath } from './query';
+import { ApiError, read, command, getToken } from './query';
 
 export const UPLOAD_LIMIT = 512 * 1024 * 1024;
 
@@ -44,6 +45,7 @@ function sendChunk(
     request.timeout = 120_000;
     request.upload.onprogress = (event) => progress(Math.min(chunk.size, event.loaded));
     request.onload = () => {
+      if (request.status === 401) window.dispatchEvent(new Event('studio-session-expired'));
       const body = request.response as { data?: UploadedFile; message?: string } | null;
       if (request.status >= 200 && request.status < 300 && body?.data) resolve(body.data);
       else reject(new ApiError(body?.message ?? 'Upload failed', request.status));
@@ -72,19 +74,21 @@ async function sendChunkWithRecovery(
       (error.status !== 0 && error.status !== 409 && error.status < 500)
     )
       throw error;
-    const current = await apiFetch<UploadedFile>(`/api/uploads/${id}`, { signal });
+    const current = await read<UploadedFile>(`/api/uploads/${id}`, { signal });
     if (current.received === offset + chunk.size) return current;
     if (current.received !== offset) throw error;
     return sendChunk(id, offset, chunk, signal, progress);
   }
 }
 
-export async function transferFiles(
+async function sendFiles(
   files: File[],
   signal: AbortSignal,
   onProgress: (progress: UploadProgress) => void,
   purpose: 'attachment' | 'import' = 'attachment',
+  botId?: string,
 ) {
+  if (purpose === 'attachment' && !botId) throw new Error('Missing bot');
   const total = files.reduce((sum, file) => sum + file.size, 0);
   if (total > UPLOAD_LIMIT)
     throw new ApiError('Upload exceeds the 512 MB limit', 413, 'PAYLOAD_TOO_LARGE');
@@ -96,11 +100,17 @@ export async function transferFiles(
       const progress = (bytes: number) =>
         onProgress({ fileName: file.name, sent: sent + bytes, total });
       progress(0);
-      const init = await apiFetch<UploadedFile & { chunkSize: number; telegramLimit: number }>(
+      const init = await command<UploadedFile & { chunkSize: number; telegramLimit: number }>(
         '/api/uploads',
         {
           method: 'POST',
-          body: JSON.stringify({ fileName: file.name, size: file.size, mime: file.type, purpose }),
+          body: JSON.stringify({
+            fileName: file.name,
+            size: file.size,
+            mime: file.type,
+            purpose,
+            botId,
+          }),
         },
       );
       created.push(init.id);
@@ -122,8 +132,17 @@ export async function transferFiles(
     return transferred;
   } catch (error) {
     void Promise.allSettled(
-      created.map((id) => apiFetch(`/api/uploads/${id}`, { method: 'DELETE' })),
+      created.map((id) => command(`/api/uploads/${id}`, { method: 'DELETE' })),
     );
     throw error;
   }
+}
+
+export function transferFiles(...args: Parameters<typeof sendFiles>) {
+  const [files, signal, progress, purpose, botId] = args;
+  return runCommand((session) =>
+    sendFiles(files, AbortSignal.any([session, signal]), progress, purpose, botId).finally(() => {
+      if (botId) void invalidatePath('/api/bots/' + botId + '/media');
+    }),
+  );
 }

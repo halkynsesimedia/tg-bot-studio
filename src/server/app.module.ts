@@ -1,3 +1,4 @@
+import { NotificationsController } from './notifications/notifications.controller';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Module } from '@nestjs/common';
@@ -130,7 +131,7 @@ import { OperatorClientModule } from './operator-client/operator-client.module';
     TemplatesModule,
     OperatorClientModule,
   ],
-  controllers: [HealthController, UpdatesController],
+  controllers: [HealthController, UpdatesController, NotificationsController],
   providers: [UpdatesService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
 export class AppModule {}

@@ -33,7 +33,7 @@ const fitView: View = { ...origin, scale: 1 };
 const zoomStep = 1.5;
 
 export function screenshotUrl(id: string, preview = false) {
-  const file = preview ? 'preview/' + id + '.webp' : id + '.jpg';
+  const file = (preview ? 'preview/' : '') + id + '.webp';
   return import.meta.env.BASE_URL + 'screens/' + file;
 }
 

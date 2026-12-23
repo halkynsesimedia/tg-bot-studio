@@ -1,3 +1,8 @@
+import { MenuIndicator } from '../pages/notifications/summary';
+import { NotificationLink } from '../pages/notifications/NotificationLink';
+import { WorkspaceOutlet } from '../components/WorkspaceOutlet';
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
+import { useResource } from '../services/query';
 import {
   sectionFor,
   featureOrder,
@@ -6,7 +11,7 @@ import {
   featurePath,
 } from '../registry/featureNavigation';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Alert,
   BottomNavigation,
@@ -50,10 +55,15 @@ import StarIcon from '@mui/icons-material/Star';
 import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import { useTranslation } from 'react-i18next';
 import { useBots } from '../context/BotContext';
-import { apiFetch } from '../services/api';
+import { resourceKey, studioClient, command } from '../services/query';
 import { useRegistrationFeature, useLocalizedModules } from '../registry/localize';
 import BotSimulatorDrawer from '../components/BotSimulatorDrawer';
 import { getOperatorWebApp, telegramSelectionFeedback } from './operator-webapp';
+
+const preferencesSchema = z.object({
+  preferences: z.object({ compactMode: z.boolean(), favoriteModules: z.array(z.string()) }),
+});
+const searchSchema = z.object({ search: z.string() });
 
 interface OperatorPreferences {
   compactMode: boolean;
@@ -96,71 +106,50 @@ export default function TelegramOperatorLayout(): React.ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const {
-    bots,
-    activeBot,
-    setActiveBotId,
-    loading: botsLoading,
-    error: botsError,
-    refresh,
-  } = useBots();
+  const { bots, activeBot, loading: botsLoading, error: botsError, refresh } = useBots();
   const localizedModules = useLocalizedModules();
   const registration = useRegistrationFeature();
   const [expandedSection, setExpandedSection] = useState('');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const [liveModules, setLiveModules] = useState<LiveModule[]>([]);
-  const [modulesLoading, setModulesLoading] = useState(false);
-  const [modulesError, setModulesError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [preferences, setPreferences] = useState<OperatorPreferences>(DEFAULT_PREFERENCES);
+  const searchFormState = useStudioForm(() => ({ search: '' }), searchSchema);
+  const [search, setSearch] = useFormField(searchFormState, 'search');
+  const settingsPath = '/api/operator/preferences';
+  const settings = useResource<OperatorPreferences>(settingsPath);
+  const preferencesForm = useStudioForm(
+    () => ({ preferences: DEFAULT_PREFERENCES }),
+    preferencesSchema,
+  );
+  const [preferences, setPreferences] = useFormField(preferencesForm, 'preferences');
   const [preferencesBusy, setPreferencesBusy] = useState(false);
-  const [preferencesAvailable, setPreferencesAvailable] = useState(false);
-  const [preferencesError, setPreferencesError] = useState<string | null>(null);
+  const preferencesAvailable = !!settings.data;
+  const [saveError, setPreferencesError] = useState<string | null>(null);
+  const preferencesError =
+    saveError ?? (settings.error ? t('operator.personalSettingsCouldNotLoadUsing') : null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const botId = activeBot?.id;
+  const {
+    data: live,
+    loading: modulesLoading,
+    error: modulesError,
+    reload: reloadModules,
+  } = useResource<LiveModule[]>(botId ? `/api/bots/${encodeURIComponent(botId)}/modules` : null);
+  const liveModules = useMemo(() => live ?? [], [live]);
 
   useEffect(() => {
-    // A route reached from a deep link or bot list must also select its bot
-    // in the shared core context. Previously this only happened in desktop UI.
-    const match = location.pathname.match(/^\/bots\/([^/]+)/);
-    if (match?.[1] && bots.some((bot) => bot.id === match[1]) && activeBot?.id !== match[1]) {
-      setActiveBotId(match[1]);
-    }
-  }, [location.pathname, bots, activeBot?.id, setActiveBotId]);
-
-  useEffect(() => {
-    let cancelled = false;
-    apiFetch<OperatorPreferences>('/api/operator/preferences')
-      .then((value) => {
-        if (!cancelled) {
-          setPreferences(value);
-          setPreferencesAvailable(true);
-          setPreferencesError(null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setPreferencesAvailable(false);
-          setPreferencesError(t('operator.personalSettingsCouldNotLoadUsing'));
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [t]);
-
+    if (settings.data) setPreferences(settings.data);
+  }, [settings.data, setPreferences]);
   const savePreferences = async (next: OperatorPreferences): Promise<void> => {
     if (!preferencesAvailable || preferencesBusy) return;
     setPreferencesBusy(true);
     setPreferencesError(null);
     try {
-      const updated = await apiFetch<OperatorPreferences>('/api/operator/preferences', {
+      const updated = await command<OperatorPreferences>('/api/operator/preferences', {
         method: 'PUT',
         body: JSON.stringify(next),
       });
+      studioClient.setQueryData(resourceKey(settingsPath), updated);
       setPreferences(updated);
     } catch {
       setPreferencesError(t('operator.couldNotSavePersonalSettings'));
@@ -200,7 +189,7 @@ export default function TelegramOperatorLayout(): React.ReactElement {
     const refreshVisible = (): void => {
       if (document.visibilityState !== 'visible') return;
       refresh();
-      setReloadKey((value) => value + 1);
+      reloadModules();
     };
     const timer = window.setInterval(refreshVisible, 60_000);
     document.addEventListener('visibilitychange', refreshVisible);
@@ -208,36 +197,7 @@ export default function TelegramOperatorLayout(): React.ReactElement {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshVisible);
     };
-  }, [refresh]);
-
-  useEffect(() => {
-    if (!botId) {
-      setLiveModules([]);
-      setModulesError(null);
-      return;
-    }
-    let cancelled = false;
-    setModulesLoading(true);
-    setLiveModules([]);
-    setModulesError(null);
-    apiFetch<LiveModule[]>(`/api/bots/${encodeURIComponent(botId)}/modules`)
-      .then((modules) => {
-        if (!cancelled) setLiveModules(modules);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLiveModules([]);
-          setModulesError(t('operator.couldNotLoadModules'));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setModulesLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [botId, reloadKey, t]);
-
+  }, [refresh, reloadModules]);
   useEffect(() => {
     const backButton = getOperatorWebApp()?.BackButton;
     if (!backButton) return;
@@ -246,11 +206,15 @@ export default function TelegramOperatorLayout(): React.ReactElement {
 
     const handleBack = (): void => {
       telegramSelectionFeedback();
-      navigate(backRoute(location.pathname));
+      const params = new URLSearchParams(location.search);
+      if (location.pathname.endsWith('/m/support') && params.has('person')) {
+        params.delete('person');
+        navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+      } else navigate(backRoute(location.pathname));
     };
     backButton.onClick(handleBack);
     return () => backButton.offClick(handleBack);
-  }, [location.pathname, navigate]);
+  }, [location.pathname, location.search, navigate]);
 
   const moduleMeta = useMemo(
     () => new Map(localizedModules.map((item) => [item.key, item])),
@@ -305,7 +269,7 @@ export default function TelegramOperatorLayout(): React.ReactElement {
   const refreshAll = (): void => {
     telegramSelectionFeedback();
     refresh();
-    setReloadKey((value) => value + 1);
+    reloadModules();
   };
 
   const modulePath = (key: string): string =>
@@ -318,9 +282,11 @@ export default function TelegramOperatorLayout(): React.ReactElement {
         ? t('operator.modules')
         : current.endsWith('/mini-apps')
           ? t('operator.miniApps')
-          : current === '/security'
-            ? t('operator.security')
-            : (activeBot?.name ?? t('app.title'));
+          : current === '/notifications'
+            ? t('notifications.title')
+            : current === '/security'
+              ? t('operator.security')
+              : (activeBot?.name ?? t('app.title'));
 
   return (
     <Box
@@ -380,10 +346,12 @@ export default function TelegramOperatorLayout(): React.ReactElement {
             onClick={() => {
               telegramSelectionFeedback();
               setDrawerOpen(true);
-              setReloadKey((value) => value + 1);
+              reloadModules();
             }}
           >
-            <MenuOutlinedIcon />
+            <MenuIndicator>
+              <MenuOutlinedIcon />
+            </MenuIndicator>
           </IconButton>
         </Toolbar>
         {activeBot && (
@@ -426,7 +394,7 @@ export default function TelegramOperatorLayout(): React.ReactElement {
             {botsError}
           </Alert>
         )}
-        <Outlet />
+        <WorkspaceOutlet />
         <BotSimulatorDrawer />
       </Box>
 
@@ -509,7 +477,7 @@ export default function TelegramOperatorLayout(): React.ReactElement {
               onChange={(event) => {
                 const id = event.target.value;
                 if (!bots.some((bot) => bot.id === id)) return;
-                setActiveBotId(id);
+
                 setSearch('');
                 go(`/bots/${encodeURIComponent(id)}`);
               }}
@@ -674,6 +642,9 @@ export default function TelegramOperatorLayout(): React.ReactElement {
           )}
         </Box>
         <Divider />
+        <List dense sx={{ px: 2, pb: 0 }}>
+          <NotificationLink onNavigate={() => setDrawerOpen(false)} />
+        </List>
         <Stack direction="row" spacing={1} sx={{ p: 2 }}>
           <Button
             fullWidth

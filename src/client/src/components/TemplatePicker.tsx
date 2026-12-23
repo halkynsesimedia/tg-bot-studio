@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useMemo, useState } from 'react';
 import {
   Button,
@@ -21,6 +22,8 @@ import {
   type ContentTemplateLang,
   type LocalText,
 } from '../registry/templates';
+
+const searchSchema = z.object({ search: z.string() });
 
 /**
  * Checks whether a payload value is a bilingual `LocalText` pair.
@@ -81,7 +84,8 @@ export default function TemplatePicker({
 }): React.ReactElement {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
+  const searchFormState = useStudioForm(() => ({ search: '' }), searchSchema);
+  const [search, setSearch] = useFormField(searchFormState, 'search');
   const lang: ContentTemplateLang = i18n.language?.startsWith('tr') ? 'tr' : 'en';
 
   /** Templates matching the requested kind and module, narrowed by search. */

@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -18,11 +19,13 @@ import ApplyIcon from '@mui/icons-material/CheckCircleOutlined';
 import DownloadIcon from '@mui/icons-material/FileDownload';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { useTranslation } from 'react-i18next';
-import { apiFetch, apiDownload } from '../services/api';
+import { read, command, download } from '../services/query';
 import { useSnackbar } from '../context/SnackbarContext';
-import ConfirmDialog from './ConfirmDialog';
+import ConfirmDialog from './ui/ConfirmDialog';
 import { localizedErrorMessage } from '../utils/errors';
 import { formatDateTime } from '../utils/format';
+
+const nameSchema = z.object({ name: z.string(), description: z.string() });
 
 /** Template gallery row. */
 interface TemplateRow {
@@ -69,7 +72,7 @@ export default function TemplateGalleryDialog({
     if (!open) return;
     setRows(null);
     setError(null);
-    apiFetch<TemplateRow[]>('/api/templates')
+    read<TemplateRow[]>('/api/templates')
       .then(setRows)
       .catch((err: Error) => setError(localizedErrorMessage(err)));
   }, [open]);
@@ -80,7 +83,7 @@ export default function TemplateGalleryDialog({
    */
   function confirmApply(): void {
     if (applyingId === null) return;
-    apiFetch<{ importedModules?: number }>(`/api/bots/${botId}/templates/${applyingId}/apply`, {
+    command<{ importedModules?: number }>(`/api/bots/${botId}/templates/${applyingId}/apply`, {
       method: 'POST',
     })
       .then((result) => {
@@ -94,8 +97,8 @@ export default function TemplateGalleryDialog({
   /**
    * Downloads the raw bundle of a template.
    */
-  function download(row: TemplateRow): void {
-    apiDownload(`/api/templates/${row.id}/bundle`, `template_${row.name}.json`);
+  function downloadTemplate(row: TemplateRow): void {
+    download(`/api/templates/${row.id}/bundle`, `template_${row.name}.json`);
   }
 
   /**
@@ -104,7 +107,7 @@ export default function TemplateGalleryDialog({
    */
   function confirmDelete(): void {
     if (deleteId === null) return;
-    apiFetch(`/api/templates/${deleteId}`, { method: 'DELETE' })
+    command(`/api/templates/${deleteId}`, { method: 'DELETE' })
       .then(() => {
         setDeleteId(null);
         setRows((current) => (current ?? []).filter((row) => row.id !== deleteId));
@@ -207,7 +210,7 @@ export default function TemplateGalleryDialog({
                 >
                   <IconButton
                     size="small"
-                    onClick={() => download(row)}
+                    onClick={() => downloadTemplate(row)}
                     aria-label={t('bots.export')}
                   >
                     <DownloadIcon fontSize="small" />
@@ -284,8 +287,9 @@ export function SaveTemplateDialog({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+  const nameFormState = useStudioForm(() => ({ name: '', description: '' }), nameSchema);
+  const [name, setName] = useFormField(nameFormState, 'name');
+  const [description, setDescription] = useFormField(nameFormState, 'description');
   const [busy, setBusy] = useState(false);
 
   /**
@@ -294,9 +298,9 @@ export function SaveTemplateDialog({
    */
   function save(): void {
     setBusy(true);
-    apiFetch<Record<string, unknown>>(`/api/bots/${botId}/export`)
+    read<Record<string, unknown>>(`/api/bots/${botId}/export`)
       .then((bundle) =>
-        apiFetch('/api/templates', {
+        command('/api/templates', {
           method: 'POST',
           body: JSON.stringify({
             name: name.trim() || `${botName} template`,

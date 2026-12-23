@@ -196,7 +196,8 @@ const broadcast = {
 const thread = {
   telegram_id: 101,
   sender_name: 'Morgan Reed',
-  message_count: 2,
+  message_count: 4,
+  unanswered_count: 2,
   last_activity: date,
   last_message: 'Where can I find the workshop notes?',
 };
@@ -204,8 +205,37 @@ const messages = [
   {
     id: 'm1',
     ...thread,
+    user_message_id: 14,
     direction: 'in',
     message_text: thread.last_message,
+    media_type: 'text',
+    created_at: date,
+  },
+  {
+    ...thread,
+    id: 'm2',
+    user_message_id: 13,
+    direction: 'in',
+    message_text: 'Thanks, I can see the recording now.',
+    media_type: 'text',
+    created_at: date,
+  },
+  {
+    ...thread,
+    id: 'm3',
+    user_message_id: 12,
+    direction: 'out',
+    message_text: 'Yes, open Recordings in the workshop menu.',
+    telegram: { web: true, replyTo: 11 },
+    media_type: 'text',
+    created_at: date,
+  },
+  {
+    ...thread,
+    id: 'm4',
+    user_message_id: 11,
+    direction: 'in',
+    message_text: 'Is the replay available?',
     media_type: 'text',
     created_at: date,
   },
@@ -223,6 +253,70 @@ const rule = {
   is_active: 1,
 };
 const routes: Record<string, unknown> = {
+  '/notifications/summary': { latest: 6, seen: 6, unread: 0 },
+  '/notifications/seen': { latest: 6, seen: 6, unread: 0 },
+  '/notifications': {
+    latest: 6,
+    seen: 3,
+    unread: 3,
+    next: null,
+    items: [
+      {
+        id: 6,
+        kind: 'discovery',
+        botId: 'atlas',
+        botName: 'Atlas Workshop',
+        detail: 'Workshop Volunteers',
+        ref: chatId,
+        createdAt: date,
+      },
+      {
+        id: 5,
+        kind: 'support',
+        botId: 'atlas',
+        botName: 'Atlas Workshop',
+        detail: 'Morgan Reed',
+        ref: '101',
+        createdAt: '2026-06-18T11:54:00.000Z',
+      },
+      {
+        id: 4,
+        kind: 'login',
+        botId: null,
+        botName: null,
+        detail: 'Firefox · Linux',
+        ref: null,
+        createdAt: '2026-06-18T11:50:00.000Z',
+      },
+      {
+        id: 3,
+        kind: 'review',
+        botId: 'atlas',
+        botName: 'Atlas Workshop',
+        detail: null,
+        ref: null,
+        createdAt: '2026-06-18T11:42:00.000Z',
+      },
+      {
+        id: 2,
+        kind: 'broadcastDone',
+        botId: 'atlas',
+        botName: 'Atlas Workshop',
+        detail: null,
+        ref: null,
+        createdAt: '2026-06-18T11:26:00.000Z',
+      },
+      {
+        id: 1,
+        kind: 'health_recovered',
+        botId: 'atlas',
+        botName: 'Atlas Workshop',
+        detail: null,
+        ref: null,
+        createdAt: '2026-06-18T10:20:00.000Z',
+      },
+    ],
+  },
   '/auth/me': { authenticated: true },
   '/auth/telegram-login': { authenticated: true },
   '/auth/security-status': { isDefaultMasterKey: false, isDefaultJwtSecret: false },
@@ -293,7 +387,26 @@ const routes: Record<string, unknown> = {
     },
   ],
   '/support/attention': { telegramId: 101, senderName: 'Morgan Reed', awaiting: true },
-  '/support/threads': [thread],
+  '/support/threads': [
+    thread,
+    {
+      ...thread,
+      telegram_id: 102,
+      sender_name: 'Sam Rivera',
+      message_count: 1,
+      unanswered_count: 1,
+      last_message: null,
+      last_media_type: 'document',
+    },
+    {
+      ...thread,
+      telegram_id: 103,
+      sender_name: 'Jamie Lee',
+      message_count: 6,
+      unanswered_count: 0,
+      last_message: 'Your registration is confirmed.',
+    },
+  ],
   '/support/messages': messages,
   '/support/threads/101/messages': messages,
   '/support/escalations': [],
@@ -361,6 +474,33 @@ const routes: Record<string, unknown> = {
   ],
   '/autoresponders': [rule],
   '/media': [
+    ...[
+      ['Field notes.pdf', 'application/pdf', 'document', 'Workshop'],
+      ['Starter files.zip', 'application/zip', 'document', 'Workshop'],
+      ['Welcome.mp4', 'video/mp4', 'video', 'Orientation'],
+      ['Audio guide.ogg', 'audio/ogg', 'voice', 'Orientation'],
+      ['Agenda.csv', 'text/csv', 'document', 'Workshop'],
+      ['Bot example.json', 'application/json', 'document', 'Examples'],
+      [
+        'Materials.docx',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'document',
+        'Workshop',
+      ],
+    ].map(([name, mimeType, kind, folder], i) => ({
+      name,
+      mimeType,
+      kind,
+      folder,
+      id: 'sample-' + i,
+      source: 'upload',
+      value: 'upload:00000000-0000-4000-8000-' + String(i + 1).padStart(12, '0'),
+      createdAt: date,
+      fileSize: [183245, 4821352, 8132417, 241883, 3721, 1964, 139121][i],
+      favorite: i === 0 || i === 2,
+      tags: folder.toLowerCase(),
+    })),
+
     {
       id: 'handbook',
       name: 'Workshop handbook',
@@ -373,8 +513,8 @@ const routes: Record<string, unknown> = {
   ],
   '/ai-assistant/group-usage': [
     {
-      user: 'Morgan Reed',
-      chat: 'Workshop Commons',
+      user: '101',
+      chat: chatId,
       model: 'Workshop assistant',
       requests: 24,
       input: 6200,
@@ -488,6 +628,58 @@ export function fixture(url: URL): unknown {
     return { items: [broadcast], nextCursor: null };
   if (path in routes) return routes[path];
   const parts = path.split('/').filter(Boolean);
+  if (parts[0] === 'telegram') {
+    const row = connections.find((c) => c.chat_id === parts[1]);
+    return {
+      id: Number(parts[1]),
+      title: row?.title ?? 'Morgan Reed',
+      type: row?.type ?? 'private',
+      forum: row?.type === 'supergroup',
+      direct: false,
+      role: row ? 'administrator' : 'private',
+      rights: [
+        'post_messages',
+        'pin_messages',
+        'change_info',
+        'manage_topics',
+        'invite_users',
+        'restrict_members',
+        'delete_messages',
+        'promote_members',
+        'edit_messages',
+      ],
+      defaults: ['send_messages', 'send_photos', 'send_videos', 'send_documents'],
+      description: 'Weekly workshop',
+      count: row ? 186 : undefined,
+      pinned: row ? 98 : undefined,
+      recent: [
+        {
+          id: 106,
+          author: 'Avery',
+          user: 102,
+          text: 'Will the slides be available after the workshop?',
+          date: 1781783640,
+          thread: row?.type === 'supergroup' ? 8 : undefined,
+          kind: 'text',
+        },
+        {
+          id: 105,
+          author: 'Morgan',
+          user: 101,
+          text: 'I have added a few examples to the guide.',
+          date: 1781783500,
+          kind: 'document',
+        },
+        {
+          id: 104,
+          author: 'Atlas Workshop',
+          text: 'Our next session starts at 16:30. See you there!',
+          date: 1781783000,
+          kind: 'text',
+        },
+      ],
+    };
+  }
   if (parts[0] === 'tma') {
     if (parts.length === 2) return apps.find((app) => app.slug === parts[1]);
     switch (parts[2]) {

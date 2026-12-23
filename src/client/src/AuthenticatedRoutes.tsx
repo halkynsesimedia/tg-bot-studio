@@ -1,5 +1,15 @@
+import { NavigationGuard } from './hooks/useUnsavedGuard';
+import { replyPath } from './registry/featureNavigation';
 import React, { lazy } from 'react';
-import { Link, Route, Routes, useParams } from 'react-router-dom';
+import {
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useMatch,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button } from '@mui/material';
 import { ChatWorkspaceProvider } from './context/ChatWorkspaceContext';
@@ -13,11 +23,11 @@ const ModulesManagerPage = lazy(() => import('./pages/ModulesManagerPage'));
 const MiniAppsPage = lazy(() => import('./pages/MiniAppsPage'));
 const ChatWorkspacePage = lazy(() => import('./pages/ChatWorkspacePage'));
 const ConnectionSettingsPage = lazy(() => import('./pages/ConnectionSettingsPage'));
+const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
 const SecurityPage = lazy(() => import('./pages/SecurityPage'));
 const ModuleConfigPage = lazy(() => import('./pages/ModuleConfigPage'));
 const ConnectionsPage = lazy(() => import('./pages/ConnectionsPage'));
-const QuickReplyPage = lazy(() => import('./pages/QuickReplyPage'));
-const CrudPage = lazy(() => import('./components/CrudPage'));
+const CrudPage = lazy(() => import('./pages/crud/CrudPage'));
 const BroadcastPage = lazy(() => import('./pages/modules/BroadcastPage'));
 const UsersCrmPage = lazy(() => import('./pages/modules/UsersCrmPage'));
 const SupportPage = lazy(() => import('./pages/modules/SupportPage'));
@@ -54,11 +64,7 @@ function ModulePageDispatcher({
     case 'config':
       return <ModuleConfigPage key={botId + moduleKey} botId={botId} module={module} />;
     case 'crud':
-      return module.crud ? (
-        <CrudPage key={botId + moduleKey} botId={botId} module={module} />
-      ) : (
-        <ModuleConfigPage key={botId + moduleKey} botId={botId} module={module} />
-      );
+      return <CrudPage key={botId + moduleKey} botId={botId} module={module} />;
     case 'broadcast':
       return <BroadcastPage key={botId + moduleKey} botId={botId} module={module} />;
     case 'crm':
@@ -92,49 +98,67 @@ function ModulePageDispatcher({
 
 export default function AuthenticatedRoutes(): React.ReactElement {
   const { t } = useTranslation();
+  const botScope = useMatch('/bots/:botId/*')?.params.botId;
+  const connection = useMatch('/bots/:botId/connections/:connectionId/*')?.params.connectionId;
+  const chat = useMatch('/bots/:botId/chats/:connectionId/*')?.params.connectionId;
+
   return (
-    <ModuleDocsProvider>
-      <Routes>
-        <Route
-          element={
-            <ChatWorkspaceProvider>
-              <Layout />
-            </ChatWorkspaceProvider>
-          }
-        >
-          <Route path="/" element={<BotsOverviewPage />} />
-          <Route path="/security" element={<SecurityPage />} />
-          <Route path="/bots/:botId" element={<BotDashboardPage />} />
-          <Route path="/bots/:botId/reply" element={<QuickReplyPage />} />
-          <Route path="/bots/:botId/modules" element={<ModulesManagerPage />} />
-          <Route path="/bots/:botId/mini-apps" element={<MiniAppsPage />} />
+    <NavigationGuard>
+      <ModuleDocsProvider>
+        <Routes>
           <Route
-            path="/bots/:botId/connections/:connectionId/settings"
-            element={<ConnectionSettingsPage />}
-          />
-          <Route
-            path="/bots/:botId/chats/:connectionId/:moduleKey?"
-            element={<ChatWorkspacePage />}
-          />
-          <Route path="/bots/:botId/m/:moduleKey" element={<ModuleRoute />} />
-          <Route
-            path="*"
             element={
-              <Alert
-                severity="info"
-                action={
-                  <Button component={Link} to="/">
-                    {t('nav.allBots')}
-                  </Button>
-                }
-              >
-                {t('ux.pageMissing')}
-              </Alert>
+              <ChatWorkspaceProvider>
+                <Layout />
+              </ChatWorkspaceProvider>
             }
-          />
-        </Route>
-      </Routes>
-    </ModuleDocsProvider>
+          >
+            <Route path="/" element={<BotsOverviewPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/security" element={<SecurityPage />} />
+            <Route
+              path="/bots/:botId"
+              element={<BotDashboardPage key={JSON.stringify([botScope, connection, chat])} />}
+            />
+            <Route path="/bots/:botId/reply" element={<LegacyReplyRedirect />} />
+            <Route
+              path="/bots/:botId/modules"
+              element={<ModulesManagerPage key={JSON.stringify([botScope, connection, chat])} />}
+            />
+            <Route
+              path="/bots/:botId/mini-apps"
+              element={<MiniAppsPage key={JSON.stringify([botScope, connection, chat])} />}
+            />
+            <Route
+              path="/bots/:botId/connections/:connectionId/settings"
+              element={
+                <ConnectionSettingsPage key={JSON.stringify([botScope, connection, chat])} />
+              }
+            />
+            <Route
+              path="/bots/:botId/chats/:connectionId/:moduleKey?"
+              element={<ChatWorkspacePage key={JSON.stringify([botScope, connection, chat])} />}
+            />
+            <Route path="/bots/:botId/m/:moduleKey" element={<ModuleRoute />} />
+            <Route
+              path="*"
+              element={
+                <Alert
+                  severity="info"
+                  action={
+                    <Button component={Link} to="/">
+                      {t('nav.allBots')}
+                    </Button>
+                  }
+                >
+                  {t('ux.pageMissing')}
+                </Alert>
+              }
+            />
+          </Route>
+        </Routes>
+      </ModuleDocsProvider>
+    </NavigationGuard>
   );
 }
 
@@ -148,4 +172,10 @@ function ModuleRoute(): React.ReactElement | null {
   return (
     <ModulePageDispatcher key={botId + '/' + moduleKey} botId={botId} moduleKey={moduleKey ?? ''} />
   );
+}
+
+function LegacyReplyRedirect() {
+  const { botId } = useParams();
+  const [params] = useSearchParams();
+  return botId ? <Navigate replace to={replyPath(botId, params.get('rule'))} /> : null;
 }

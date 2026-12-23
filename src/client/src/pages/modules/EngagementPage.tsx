@@ -1,6 +1,8 @@
+import ModuleGuide from '../../components/ModuleGuide';
+import { useStudioForm, useFormField, z } from '../../hooks/useStudioForm';
 import { useNavigate } from 'react-router-dom';
 import { MenuItem } from '@mui/material';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
   Box,
@@ -21,15 +23,23 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../services/api';
-import PageHeader from '../../components/PageHeader';
-import ConfirmDialog from '../../components/ConfirmDialog';
+import { useResource, command } from '../../services/query';
+import PageHeader from '../../components/ui/PageHeader';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { useSnackbar } from '../../context/SnackbarContext';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import ModuleConfigPage from '../ModuleConfigPage';
 import { useLocalizedModule } from '../../registry/localize';
 import type { ModuleEntry } from '../../registry/modules';
 import { localizedErrorMessage } from '../../utils/errors';
+
+const editorFormSchema = z.object({
+  form: z.object({
+    question: z.string().trim().min(1),
+    options: z.string().trim().min(1),
+    correctOptionId: z.number().int().nonnegative(),
+    points: z.number().finite(),
+  }),
+});
 
 /**
  * Quiz definition row.
@@ -69,28 +79,26 @@ export default function EngagementPage({
   const tab = module.key === 'reactions' ? 1 : 0;
   const setTab = (value: number) =>
     navigate('/bots/' + botId + '/m/' + (value === 1 ? 'reactions' : 'quizzes'));
-  const [quizzes, setQuizzes] = useState<QuizRow[]>([]);
-  const [reactions, setReactions] = useState<Record<string, number>>({});
+  const quizList = useResource<QuizRow[]>(
+    tab === 0 ? `/api/bots/${botId}/engagement/quizzes` : null,
+  );
+  const summary = useResource<Record<string, number>>(
+    tab === 1 ? `/api/bots/${botId}/engagement/reactions/summary` : null,
+  );
+  const quizzes = quizList.data ?? [];
+  const reactions = summary.data ?? {};
+  const activeQuery = tab === 0 ? quizList : summary;
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { openDocs } = useModuleDocs();
-  const [form, setForm] = useState({ question: '', options: '', correctOptionId: 0, points: 1 });
+  const editorForm = useStudioForm(
+    () => ({ form: { question: '', options: '', correctOptionId: 0, points: 1 } }),
+    editorFormSchema,
+  );
+  const [form, setForm] = useFormField(editorForm, 'form');
   const [quizToDelete, setQuizToDelete] = useState<QuizRow | null>(null);
 
   const reactionsModule = useLocalizedModule('reactions');
   const totalReactions = Object.values(reactions).reduce((sum, count) => sum + count, 0);
-
-  const reload = useCallback((): void => {
-    apiFetch<QuizRow[]>(`/api/bots/${botId}/engagement/quizzes`)
-      .then(setQuizzes)
-      .catch(() => undefined);
-    apiFetch<Record<string, number>>(`/api/bots/${botId}/engagement/reactions/summary`)
-      .then(setReactions)
-      .catch(() => undefined);
-  }, [botId]);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
 
   /**
    * Creates a quiz from the form state.
@@ -101,7 +109,10 @@ export default function EngagementPage({
     .map((option) => option.trim())
     .filter(Boolean);
   function createQuiz(): void {
-    apiFetch(`/api/bots/${botId}/engagement/quizzes`, {
+    if (creating || !editorFormSchema.safeParse({ form }).success) return;
+    setCreating(true);
+    setError(null);
+    command(`/api/bots/${botId}/engagement/quizzes`, {
       method: 'POST',
       body: JSON.stringify({
         question: form.question,
@@ -111,14 +122,15 @@ export default function EngagementPage({
       }),
     })
       .then(() => {
-        setForm({ question: '', options: '', correctOptionId: 0, points: 1 });
+        if (JSON.stringify(form) === JSON.stringify(editorForm.getValues('form')))
+          editorForm.reset();
         showSuccess(t('engagement.quizCreated'));
-        reload();
       })
       .catch((err: Error) => {
         setError(localizedErrorMessage(err));
         showError(localizedErrorMessage(err));
-      });
+      })
+      .finally(() => setCreating(false));
   }
 
   /**
@@ -128,13 +140,12 @@ export default function EngagementPage({
   function handleDeleteQuiz(): void {
     if (!quizToDelete) return;
     const target = quizToDelete;
-    apiFetch(`/api/bots/${botId}/engagement/quizzes/${target.id}`, {
+    command(`/api/bots/${botId}/engagement/quizzes/${target.id}`, {
       method: 'DELETE',
     })
       .then(() => {
         showSuccess(t('common.deleted'));
         setQuizToDelete(null);
-        reload();
       })
       .catch((err: Error) => {
         showError(localizedErrorMessage(err));
@@ -146,9 +157,16 @@ export default function EngagementPage({
       <PageHeader
         title={t('engagement.title')}
         subtitle={t('engagement.subtitle')}
-        guide={module}
-        onDocs={() => openDocs(module)}
+        guide={module && <ModuleGuide entry={module} key={module.key} />}
       />
+      {activeQuery.error && (
+        <Alert
+          severity="error"
+          action={<Button onClick={activeQuery.reload}>{t('actions.refresh')}</Button>}
+        >
+          {activeQuery.error}
+        </Alert>
+      )}
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
@@ -216,6 +234,8 @@ export default function EngagementPage({
                     variant="contained"
                     startIcon={<AddIcon />}
                     disabled={
+                      creating ||
+                      form.correctOptionId < 0 ||
                       !form.question.trim() ||
                       options.length < 2 ||
                       form.correctOptionId >= options.length

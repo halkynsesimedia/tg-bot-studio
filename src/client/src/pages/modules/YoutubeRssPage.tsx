@@ -35,11 +35,11 @@ import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../services/api';
-import PageHeader from '../../components/PageHeader';
-import ConfirmDialog from '../../components/ConfirmDialog';
+import PageHeader from '../../components/ui/PageHeader';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
+import ModuleGuide from '../../components/ModuleGuide';
 import TelegramRichTextField from '../../components/TelegramRichTextField';
 import { ConnectionMultiSelect, ConnectionSelect } from '../../components/ConnectionSelect';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import { useSnackbar } from '../../context/SnackbarContext';
 import type { ModuleEntry } from '../../registry/modules';
 import { localizedErrorMessage } from '../../utils/errors';
@@ -167,7 +167,6 @@ export default function YoutubeRssPage({
   module: ModuleEntry;
 }): React.ReactElement {
   const { t } = useTranslation();
-  const { openDocs } = useModuleDocs();
   const { showSuccess, showError } = useSnackbar();
 
   const [tab, setTab] = useState(0);
@@ -465,7 +464,7 @@ export default function YoutubeRssPage({
       <PageHeader
         title={module.name}
         subtitle={module.description}
-        onDocs={() => openDocs(module)}
+        guide={<ModuleGuide entry={module} key={module.key} />}
         actions={
           <Button
             size="small"

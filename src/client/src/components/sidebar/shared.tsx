@@ -16,11 +16,11 @@ export const SIDEBAR_COLLAPSED_WIDTH = 76;
 
 /** Deterministic avatar gradients, picked by bot id. */
 export const AVATAR_GRADIENTS: Array<[string, string]> = [
-  ['#3b82f6', '#8b5cf6'],
+  ['#3b82f6', '#2b5278'],
   ['#06b6d4', '#3b82f6'],
   ['#10b981', '#06b6d4'],
   ['#f59e0b', '#ef4444'],
-  ['#ec4899', '#8b5cf6'],
+  ['#5686a5', '#2b5278'],
   ['#14b8a6', '#22c55e'],
 ];
 
@@ -201,7 +201,7 @@ export function BotAvatar({ bot, size }: { bot: BotSummary; size: number }): Rea
           width: 10,
           height: 10,
           borderRadius: '50%',
-          bgcolor: statusColor(bot.status),
+          bgcolor: statusColor(bot.status, theme.palette),
           border: `2px solid ${theme.palette.background.paper}`,
           animation: bot.status === 'active' ? `${pulse} 2.4s ease-out infinite` : 'none',
         })}

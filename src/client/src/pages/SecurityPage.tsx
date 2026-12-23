@@ -1,5 +1,6 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { ScreenGuide } from '../components/ModuleGuide';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
   Box,
@@ -18,11 +19,13 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
+import { useResource, command } from '../services/query';
 import { formatDateTime } from '../utils/format';
-import PageHeader from '../components/PageHeader';
-import DataTable from '../components/DataTable';
+import PageHeader from '../components/ui/PageHeader';
+import DataTable from '../components/ui/DataTable';
 import { localizedErrorMessage } from '../utils/errors';
+
+const currentKeySchema = z.object({ currentKey: z.string(), newKey: z.string() });
 
 /**
  * Session row from the auth API.
@@ -71,29 +74,23 @@ interface SecurityLog {
  */
 export default function SecurityPage(): React.ReactElement {
   const { t } = useTranslation();
-  const [sessions, setSessions] = useState<SessionInfo[]>([]);
-  const [logs, setLogs] = useState<SecurityLog[]>([]);
-  const [currentKey, setCurrentKey] = useState('');
-  const [newKey, setNewKey] = useState('');
+  const sessionsQuery = useResource<SessionInfo[]>('/api/auth/sessions');
+  const securityLog = useResource<SecurityLog[]>('/api/auth/security-logs');
+  const sessions = sessionsQuery.data ?? [],
+    logs = securityLog.data ?? [];
+  const loadFailure = sessionsQuery.error ?? securityLog.error;
+  const reload = () => {
+    sessionsQuery.reload();
+    securityLog.reload();
+  };
+  const currentKeyFormState = useStudioForm(
+    () => ({ currentKey: '', newKey: '' }),
+    currentKeySchema,
+  );
+  const [currentKey, setCurrentKey] = useFormField(currentKeyFormState, 'currentKey');
+  const [newKey, setNewKey] = useFormField(currentKeyFormState, 'newKey');
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    reload();
-  }, []);
-
-  /**
-   * Reloads sessions and audit log.
-   * @returns {void}
-   */
-  function reload(): void {
-    apiFetch<SessionInfo[]>('/api/auth/sessions')
-      .then(setSessions)
-      .catch(() => undefined);
-    apiFetch<SecurityLog[]>('/api/auth/security-logs')
-      .then(setLogs)
-      .catch(() => undefined);
-  }
 
   /**
    * Revokes a session by id.
@@ -101,9 +98,9 @@ export default function SecurityPage(): React.ReactElement {
    * @returns {void}
    */
   function revoke(id: string): void {
-    apiFetch(`/api/auth/sessions/${id}`, { method: 'DELETE' })
+    command(`/api/auth/sessions/${id}`, { method: 'DELETE' })
       .then(reload)
-      .catch(() => undefined);
+      .catch((cause) => setError(localizedErrorMessage(cause)));
   }
 
   /**
@@ -111,9 +108,9 @@ export default function SecurityPage(): React.ReactElement {
    * @returns {void}
    */
   function revokeOthers(): void {
-    apiFetch('/api/auth/sessions/revoke-others', { method: 'POST' })
+    command('/api/auth/sessions/revoke-others', { method: 'POST' })
       .then(reload)
-      .catch(() => undefined);
+      .catch((cause) => setError(localizedErrorMessage(cause)));
   }
 
   /**
@@ -126,7 +123,7 @@ export default function SecurityPage(): React.ReactElement {
       return;
     }
     setError(null);
-    apiFetch('/api/auth/change-key', {
+    command('/api/auth/change-key', {
       method: 'POST',
       body: JSON.stringify({ currentKey, newKey }),
     })
@@ -146,6 +143,11 @@ export default function SecurityPage(): React.ReactElement {
       {status && (
         <Alert severity="success" sx={{ mb: 2 }}>
           {status}
+        </Alert>
+      )}
+      {loadFailure && (
+        <Alert severity="error" action={<Button onClick={reload}>{t('actions.refresh')}</Button>}>
+          {loadFailure}
         </Alert>
       )}
       {error && (

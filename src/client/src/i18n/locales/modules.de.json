@@ -13,14 +13,16 @@
         "Füge den Bot der Zielgruppe oder dem Zielkanal als Administrator hinzu (Für Kanäle genügen Veröffentlichungsrechte).",
         "Füge den Bot in Telegram einer Gruppe oder einem Kanal hinzu. Wähle „Meine Gruppen finden“, prüfe die Chat-ID und genehmige die Verbindung.",
         "Dieselbe Liste nutzen der Scheduler, Support-Desk, Verlosungen, VIP-Abonnements, Bezahlmedien und Webhooks.",
-        "Forum-fähige Supergruppen schalten zusätzlich den Support-Desk und das Topics-Modul frei."
+        "Forum-fähige Supergruppen schalten zusätzlich den Support-Desk und das Topics-Modul frei.",
+        "Telegram-Werkzeuge in einem aktiven Chat mit numerischer ID öffnen. Nachricht auswählen oder ID eingeben, um zu antworten, zu bearbeiten, anzuheften oder zu löschen. Vor Mitglieder-, Einladungs- und Themenverwaltung Ziel und Rechte prüfen."
       ],
       "troubleshooting": [
         "Für private Chats ist eine numerische Chat-ID erforderlich; @Benutzernamen funktionieren nur bei öffentlichen Kanälen und Gruppen.",
         "Die Synchronisierung kennt nur Chats, in denen der Bot mindestens ein Update erhalten hat (my_chat_member-Ereignisse).",
         "Wenn du eine Verbindung deaktivierst oder löschst, bleibt der Bot im Chat, wird dort aber nicht mehr aktiv.",
         "Zur Erkennung muss der Bot aus einem Chat mindestens ein Update erhalten haben; Kanäle brauchen Veröffentlichungsrechte, Gruppen nur Mitgliedschaft."
-      ]
+      ],
+      "example": "Gib eine Testgruppe frei und prüfe die Auswahl für Begrüßungen. Eine noch ausstehende Gruppe darf nicht wählbar sein."
     },
     "searchTerms": "Chat-Verbindungen"
   },
@@ -33,7 +35,8 @@
         "Der flache Stil rendert eine Buttonliste; der kategorisierte Stil gruppiert Ziele nach Typ mit Abschnittsüberschriften im Nachrichtentext.",
         "Das Buttonlayout wird pro Reihe gesteuert (1–4 Spalten), und Nutzer können das Menü jederzeit mit /menu wieder öffnen.",
         "Klickzähler messen die Interaktion pro Menüeintrag, wenn das Tracking aktiviert ist.",
-        "Das Startmenü besitzt /start, sobald es aktiv ist — die Autoresponder-Standard-/start-Nachricht tritt zurück, während Drip-Auto-Subscribe weiter still einschreibt."
+        "Das Startmenü besitzt /start, sobald es aktiv ist — die Autoresponder-Standard-/start-Nachricht tritt zurück, während Drip-Auto-Subscribe weiter still einschreibt.",
+        "Taste und Hinweis für die Kontaktseite im Privatchat ausfüllen. Support zum Empfang separat aktivieren."
       ],
       "setup": [
         "Erstelle in Telegram einen Chat-Ordner und verwende seinen Sharelink (t.me/addlist/...) als Menüeintrag vom Typ Ordner.",
@@ -48,7 +51,8 @@
         "Telegram cached Inline-Tastaturen kurz; Änderungen gelten für neu gesendete Menüs.",
         "Wenn sowohl dieses Modul als auch Eigene Befehle eine /start-Antwort definieren, hat das Startmenü Vorrang.",
         "Wenn das Menü bei einem Nutzer fehlt, prüfe, ob keine Autoresponder-Befehlsregel ebenfalls /start mit anderer Nutzlast beansprucht."
-      ]
+      ],
+      "example": "Trage „Hallo {first_name}“ ein, füge zwei Links hinzu und sende privat /start. Prüfe Anrede, Reihenfolge und Ziele der Schaltflächen."
     },
     "fields": {
       "menuStyle": {
@@ -94,6 +98,22 @@
       "orderIndex": {
         "label": "Reihenfolge",
         "help": "Kleinere Zahlen erscheinen zuerst."
+      },
+      "contactLabel": {
+        "label": "Kontakttaste",
+        "help": "Taste und Hinweis für die Kontaktseite im Privatchat ausfüllen. Support zum Empfang separat aktivieren."
+      },
+      "contactText": {
+        "label": "Kontakthinweis",
+        "help": "Dieser Text erscheint auf der Kontaktseite."
+      },
+      "backLabel": {
+        "label": "Zurück-Taste",
+        "help": "Führt zurück zum Hauptmenü."
+      },
+      "linkIcons": {
+        "label": "Linksymbole anzeigen",
+        "help": "Zeigt Symbole für Ordner, Kanäle und Gruppen."
       }
     },
     "columns": {
@@ -122,13 +142,15 @@
         "Für alle Ziele gilt dieselbe geplante Uhrzeit. Der Bot prüft alle 30 Sekunden und sendet nacheinander. Die Zustellzeiten können abweichen.",
         "Neue Beiträge mit Sofort senden einreihen. Nur ausstehende Beiträge lassen sich bearbeiten.",
         "Unter Zustelldetails änderst du einen Chat. Alle bearbeiten gilt für ausstehende Ziele. Füge Chats hinzu, entferne sie oder ändere Dateien, Schaltflächen und Zeit. Alle abbrechen stoppt auch geplante Folgenachrichten.",
-        "Wiederholt werden nur abgelehnte Sendungen. Nach erfolgreichem Upload wird nur die abgelehnte Folgenachricht wiederholt. Prüfe unklare Zustellungen in Telegram. Gruppiere ältere Beiträge mit je einem ausstehenden Beitrag pro Chat."
+        "Wiederholt werden nur abgelehnte Sendungen. Nach erfolgreichem Upload wird nur die abgelehnte Folgenachricht wiederholt. Prüfe unklare Zustellungen in Telegram. Gruppiere ältere Beiträge mit je einem ausstehenden Beitrag pro Chat.",
+        "Beiträge aus Telegram-Werkzeugen werden wie geprüft ohne Planer-Wasserzeichen gesendet. Zum Ändern abbrechen und neu erstellen. Vor erneutem Versand in Telegram prüfen."
       ],
       "troubleshooting": [
         "Bei Fehlern die Senderechte am Ziel und den Anhang prüfen.",
         "Zeiten werden im UTC-ISO-Format gespeichert und verglichen.",
         "War der Bot offline, vor erneutem Planen ausstehende Beiträge prüfen."
-      ]
+      ],
+      "example": "Plane einen Beitrag für zwei Testkanäle. Ändere nur den zweiten Text und prüfe, dass der erste Text und beide Uhrzeiten gleich bleiben."
     },
     "fields": {
       "watermarkText": {
@@ -171,30 +193,35 @@
   },
   "support": {
     "name": "Support-Desk (Livegram)",
-    "description": "Forumthemen pro Benutzer in einer Admin-Superguppe mit zweiseitiger Weiterleitung.",
+    "description": "Support nutzt ein Forum oder eine private Teamgruppe mit aktivierten Gruppenantworten.",
     "docs": {
       "overview": [
-        "Jede Benutzernachricht öffnet ein eigenes Forumthema in deiner Admin-Superguppe.",
-        "Admins antworten im Thema; der Bot leitet die Antwort an den Benutzer weiter.",
+        "Standardmäßig werden Forenthemen verwendet. Für normale Gruppen die Gruppenantworten aktivieren.",
+        "Nur eine private Gruppe mit vertrauenswürdigen Mitgliedern verwenden. Alle können auf Karten und Anhänge antworten und /ban, /unban und /info nutzen. Andere Nachrichten bleiben intern.",
         "Schnellbefehle: /ban, /unban, /info beim Antworten in einem Thema.",
         "Ist Support aktiv, besitzt er private Chats: Der KI-Assistent tritt zurück, während Autoresponder-Schlüsselwortregeln weiter antworten."
       ],
       "setup": [
-        "Erstelle eine Superguppe, aktiviere Themen in den Einstellungen und füge den Bot als Admin hinzu.",
+        "Bei Gruppenantworten eine verbundene private Gruppe wählen und direkt auf zugeordnete Nachrichten antworten. Themen werden nicht erstellt. Standardmäßig werden Forenthemen verwendet. Für normale Gruppen die Gruppenantworten aktivieren.",
         "Kopiere die Superguppen-ID in die Konfiguration und speichere.",
-        "Nutzer schreiben dem Bot direkt; Themen erscheinen automatisch.",
-        "KI-Eskalationen landen automatisch hier — lass das Modul (auch ohne KI) aktiviert, um Übergabe-Tickets zu erhalten."
+        "Support nutzt ein Forum oder eine private Teamgruppe mit aktivierten Gruppenantworten.",
+        "KI-Eskalationen landen automatisch hier — lass das Modul (auch ohne KI) aktiviert, um Übergabe-Tickets zu erhalten.",
+        "Offene Chats stehen oben. Zum Filtern auf die Anzahl klicken. Erst eine Teamantwort setzt den Zähler zurück.",
+        "Mit dem Antwortpfeil zitieren. Dateien oder GIFs anhängen und den Typ wählen. Bis zu 10 passende Anhänge gruppieren. Unter Optionen stehen lautloser Versand, Spoiler, Links, Standorte und Umfragen bereit. Alternativ ein Medium aus der Bibliothek des Bots auswählen.",
+        "Telegram-Werkzeuge neben dem Empfänger für weitere Formate und Planung öffnen. Zugestellte Antworten erscheinen hier. Für Kopien im Teamthema den normalen Antworteditor verwenden."
       ],
       "troubleshooting": [
         "Das Erstellen von Themen erfordert, dass der Bot Administrator mit can_manage_topics ist.",
         "Die automatische Antwort wird pro Benutzer gedrosselt, um Empfangsbestätigungs-Spam zu vermeiden.",
-        "Themen erscheinen nur in der konfigurierten Forum-Superguppe; normale Gruppen können keine Themen hosten."
-      ]
+        "Themen erscheinen nur in der konfigurierten Forum-Superguppe; normale Gruppen können keine Themen hosten.",
+        "Panelantworten im privaten Chat über das Menü bearbeiten oder löschen, soweit Telegram es erlaubt. Teamkopien bleiben unverändert. Bei alten Anhängen kann die Vorschau fehlen. Abgelaufene Uploads erneut anhängen."
+      ],
+      "example": "Sende privat ein Foto. Antworte im Gruppenmodus auf das Foto und prüfe, ob der Absender genau eine Antwort erhält. Eine separate Teamnachricht bleibt in der Gruppe."
     },
     "fields": {
       "adminChatId": {
-        "label": "Admin-Superguppe",
-        "help": "Forum-fähige Admin-Gruppe; liste in Chat-Verbindungen verwalten"
+        "label": "Teamgruppe",
+        "help": "Standardmäßig werden Forenthemen verwendet. Für normale Gruppen die Gruppenantworten aktivieren."
       },
       "welcomeText": {
         "label": "Autoantwort-Text",
@@ -203,6 +230,14 @@
       "autoReplyThrottleMinutes": {
         "label": "Autoantwort-Drossel (Minuten)",
         "help": "Wartezeit in Minuten vor der nächsten automatischen Antwort an dieselbe Person."
+      },
+      "groupReplies": {
+        "label": "In der Teamgruppe antworten",
+        "help": "Nur eine private Gruppe mit vertrauenswürdigen Mitgliedern verwenden. Alle können auf Karten und Anhänge antworten und /ban, /unban und /info nutzen. Andere Nachrichten bleiben intern."
+      },
+      "replyLanguage": {
+        "label": "Antwortsprache (en oder tr)",
+        "help": "Englisch oder Türkisch für direkte Gruppenantworten auswählen."
       }
     },
     "searchTerms": "Support-Desk (Livegram)"
@@ -226,7 +261,8 @@
         "Die Business-Nachrichten-APIs entwickeln sich weiter; Antworten laufen über die rohe Bot-API.",
         "Wenn Antworten fehlschlagen, prüfe, ob die Verbindung in den Telegram-Einstellungen noch aktiv ist.",
         "Heute werden nur Text-Autoantworten gesendet; Medien und Buttons in Business-Antworten werden nicht unterstützt."
-      ]
+      ],
+      "example": "Frage in einem erlaubten Chat nach Öffnungszeiten. Prüfe, ob die Antwort im richtigen Chat und vom verbundenen Geschäftskonto kommt."
     },
     "fields": {
       "connectionId": {
@@ -260,7 +296,8 @@
         "Nutzer, die den Bot blockiert haben, werden bei Zustellfehler automatisch abgemeldet.",
         "delayMinutes zählt ab dem vorherigen Schritt, nicht ab der Anmeldung.",
         "Kampagnen sind bot-spezifisch: Ein Klon kopiert Kampagnenhüllen, nicht Drip-Abonnenten."
-      ]
+      ],
+      "example": "Plane eine Begrüßung bei der Anmeldung und das Handbuch 60 Minuten später. Prüfe die Reihenfolge mit einem neuen Testkonto."
     },
     "fields": {
       "subscribeOnStart": {
@@ -285,7 +322,7 @@
   },
   "broadcast": {
     "name": "Mitteilung senden",
-    "description": "Sende eine Nachricht an alle Abonnenten oder eine ausgewählte Zielgruppe.",
+    "description": "Text, Medien und Umfragen für alle oder eine Zielgruppe senden oder planen.",
     "docs": {
       "overview": [
         "Sende Ankündigungen an alle, ein Sprachsegment oder kürzlich aktive Nutzer.",
@@ -294,16 +331,17 @@
         "Zielfilter lesen die Abonnentenprofile, die die Engine anlegt — Sprache und letzte Aktivität kommen direkt aus den CRM-Daten."
       ],
       "setup": [
-        "Wachse zuerst die Zielgruppe: Jeder Nutzer, der dem Bot schreibt, wird erfasst.",
-        "Stelle die Broadcast zusammen, wähle einen Zielfilter und reihe sie ein.",
-        "Überwache den Fortschritt in der Verlaufstabelle.",
-        "Tagge Nutzer zuerst im CRM, wenn du Segmente manuell per CSV-Export auswählen willst."
+        "Bot starten. Abonnenten müssen bereits privat mit dem Bot interagiert haben.",
+        "Typ wählen und Dateien per Auswahl, Ziehen oder Einfügen anhängen. Alternativ Bibliothek, URL oder Telegram-Datei-ID verwenden. Beschriftung optional. Für Live-Fotos zuerst das Video und dann das Foto hinzufügen.",
+        "Buttons für Links, Callbacks, Mini-Apps, Kopieren und Antworten einrichten. Unter Versandoptionen Ton, Weiterleitung, Effekt und Vorschau wählen. Quizantworten ab 1 nummerieren. Ein Stars-Preis sperrt Fotos und Videos pro Person.",
+        "Alle, Sprache oder letzte Aktivität wählen. Die Prüfung fixiert die Zielgruppe. Für sofortigen Versand Zeit leer lassen, sonst Ortszeit wählen. A/B-Versionen prüfen und bestätigen. Geplante Sendungen im Verlauf abbrechen."
       ],
       "troubleshooting": [
-        "Telegram begrenzt Broadcasts auf ~30 Nachrichten pro Sekunde; die Engine punktet darunter.",
-        "Nutzer, die den Bot blockiert haben, zählen als Fehler und werden künftig nicht mehr angeschrieben.",
+        "Alben mit 2–10 Fotos und Videos, nur Dateien oder nur Audio ohne Tastatur senden. Maximal 1024 Zeichen pro Beschriftung. Sticker und Videonachrichten ohne Text. HTTPS für Mini-Apps verwenden.",
+        "Studio und Bot laufen lassen. Überfällige Aufträge werden nach Neustart geprüft. Bei inaktivem Bot diesen starten und unterbrochenen Versand fortsetzen. Unklare Zustellungen vor einem erneuten Versuch prüfen.",
         "Broadcasts zielen auf Private-Chat-Abonnenten; in Gruppen zu posten ist Sache des Schedulers."
-      ]
+      ],
+      "example": "Zum Test ein GIF anhängen, in den letzten sieben Tagen aktive Personen wählen, Anzahl prüfen und abbrechen."
     },
     "searchTerms": "Mitteilung senden Rundnachricht an alle senden"
   },
@@ -320,19 +358,21 @@
       "setup": [
         "Keine Einrichtung nötig; Profile entstehen, während der Bot läuft.",
         "Nutze Tags als Broadcast-Filter und Segmentierungshaken.",
-        "Tags sind aktuell organisatorisch — Broadcast-Zielung nutzt Sprache und Aktivität, nicht Tags."
+        "Tags sind aktuell organisatorisch — Broadcast-Zielung nutzt Sprache und Aktivität, nicht Tags.",
+        "Telegram-Werkzeuge beim Abonnenten für private oder geplante Nachrichten öffnen. Der Nutzer muss den Bot gestartet haben. Tickets im Support beantworten."
       ],
       "troubleshooting": [
         "Die Suche durchsucht Benutzername, Name und Telegram-ID.",
         "Die hier angezeigten Punkte speisen die Empfehlungs- und Gamification-Module.",
         "Gelöschte Profile erscheinen automatisch wieder, sobald der Nutzer dem Bot schreibt."
-      ]
+      ],
+      "example": "Gib einem Testprofil das Tag „Workshop“ und eine Notiz. Filtere nach dem Tag und prüfe die Notiz im erneut geöffneten Profil."
     },
     "searchTerms": "Zielgruppen-CRM Abonnentenliste Kontakte"
   },
   "welcome": {
     "name": "Gruppen-Willkommen & Abschied",
-    "description": "Medienbegrüßungen mit Buttons, Abschiede, Clean-Welcome und Service-Aufräumen.",
+    "description": "Wähle für Beitritt und Austritt jeweils Nachrichtentyp, Medien, Tasten und Versandoptionen.",
     "fields": {
       "welcomeEnabled": {
         "label": "Willkommensnachrichten aktiv",
@@ -352,11 +392,11 @@
       },
       "mediaUrl": {
         "label": "Willkommens-Medien",
-        "help": "Foto, Video oder GIF mit der Begrüßung — Datei hochladen, URL / file_id einfügen oder aus der Medienbibliothek wählen"
+        "help": "Wähle Dateien aus der Bibliothek oder nutze URL oder Telegram file_id. Wähle den Typ je Upload."
       },
       "buttonsJson": {
         "label": "Willkommens-Buttons",
-        "help": "Inline-Buttons unter der Begrüßung (URL, Callback, Web App, Text kopieren)"
+        "help": "Links, Rückrufe oder Kopiertasten hinzufügen. Alben unterstützen keine Tasten."
       },
       "goodbyeEnabled": {
         "label": "Abschiedsnachrichten aktiv",
@@ -368,7 +408,7 @@
       },
       "goodbyeMediaUrl": {
         "label": "Abschieds-Medien",
-        "help": "Mit der Abschiedsnachricht gesendete Medien"
+        "help": "Wähle Dateien aus der Bibliothek oder nutze URL oder Telegram file_id. Wähle den Typ je Upload."
       },
       "deleteServiceMessages": {
         "label": "Beitritts-Service Nachrichten löschen",
@@ -381,26 +421,27 @@
     },
     "docs": {
       "overview": [
-        "Begrüßt neue Mitglieder mit Vorlagen, Medien und Inline-Buttons.",
-        "Abschiedsnachrichten und Clean-Welcome halten genau eine Begrüßung sichtbar.",
-        "Beitritts-/Verlassens-Service Nachrichten werden automatisch entfernt.",
+        "Wähle für Beitritt und Austritt jeweils Nachrichtentyp, Medien, Tasten und Versandoptionen.",
+        "Auf Wunsch ersetzt die Begrüßung die vorherige. Abschiedsnachrichten haben einen eigenen Schalter.",
+        "Eintritts- und Austrittsmeldungen lassen sich getrennt entfernen.",
         "Läuft bei jedem Beitritt in Gruppen; aktiviere Captcha daneben — die Captcha-Aufgabe ist eine eigene Nachricht, getrennt von der Begrüßung."
       ],
       "setup": [
         "Füge den Bot als Gruppenadministrator mit Löschrechten hinzu.",
         "Lege unten für die Gruppe einen Chat-Eintrag an — das Modul allein zu aktivieren lässt es in dem Chat inaktiv.",
         "Stelle Vorlagen mit Platzhaltern wie {mention} und {group_name} zusammen.",
-        "Medien anhängen (Datei-Upload, URL oder file_id) und Buttons visuell zusammenstellen.",
+        "Wähle den Typ je Ereignis, etwa ein Quiz zur Begrüßung und einen Sticker zum Abschied. Stelle Tasten und Versand ein und speichere für diese Gruppe.",
         "Halte die Begrüßung kurz, wenn Captcha aktiv ist, damit beide Nachrichten in belebten Chats lesbar bleiben."
       ],
       "troubleshooting": [
         "Beitritte werden sowohl aus Servicenachrichten als auch aus chat_member-Updates erkannt — Begrüßungen erscheinen auch, wenn die Gruppe Beitrittsnachrichten ausblendet.",
         "Abschiedsnachrichten erscheinen auch bei Kicks und Banns, die nie eine Verlassens-Servicenachricht erzeugen.",
-        "Vorlagen werden als HTML gesendet; ungültiges Markup (ein rohes < oder &) fällt auf Klartext zurück und protokolliert eine serverseitige Warnung.",
-        "Medienbegrüßungen (Uploads, URLs, file_ids) fallen auf Text zurück, wenn sie nicht gesendet werden können.",
+        "Nutze Text, HTML, MarkdownV2 oder formatierte Nachrichten. Sticker, Videonotizen und Umfragen haben keine Bildunterschrift. Beim Ersetzen wird das ganze vorige Album entfernt.",
+        "Alben enthalten 2–10 Fotos und Videos, nur Audios oder nur Dokumente. Entferne Tastaturen und prüfe die Senderechte.",
         "Auto-Löschen akzeptiert 15 Sekunden bis zu einer Stunde.",
         "Feuert nicht in Kanälen; Begrüßungen sind nur für Gruppen/Superggruppen."
-      ]
+      ],
+      "example": "Teste eine persönliche Begrüßung mit 60 Sekunden Dauer. Beim Beitritt sollte sie einmal erscheinen. Prüfe danach Begrüßung und Telegram-Beitrittsmeldung getrennt."
     },
     "searchTerms": "Gruppen-Willkommen & Abschied neue Mitglieder begrüßen willkommen"
   },
@@ -449,7 +490,8 @@
         "pm-math fällt auf einen Gruppen-Button zurück, wenn der Nutzer den Bot nie gestartet hat.",
         "Die Beitrittsanfragen-Integration benötigt chat_join_request-Updates (aktiviert).",
         "Freigegebene Nutzer sind nicht ausgenommen: Jedes neue Mitglied löst das Captcha genau einmal pro Gruppe."
-      ]
+      ],
+      "example": "Aktiviere die Prüfung per Taste in einer Testgruppe. Tritt bei, bestätige und sende eine Nachricht. Prüfe vor dem Einsatz die Aktion bei Zeitüberschreitung."
     },
     "searchTerms": "Captcha-Wächter"
   },
@@ -472,7 +514,8 @@
         "Regex-Einträge nutzen die /pattern/flags-Form, z. B. /\\bfree crypto\\b/i.",
         "Flood-Fenster gelten pro Benutzer pro Gruppe und liegen im Speicher.",
         "Admins und freigegebene Nutzer sind von Blocklist-, Link- und Flood-Prüfungen immer ausgenommen."
-      ]
+      ],
+      "example": "Sperre in einer Testgruppe eine eindeutige Wortfolge. Sende als Mitglied eine normale Nachricht und dann die Wortfolge. Nur die zweite sollte den Filter auslösen."
     },
     "fields": {
       "blockedWords": {
@@ -549,17 +592,18 @@
         "Pflichtkanäle werden aus Chat-Verbindungen gewählt; Mitgliedsprüfungen erfordern Bot-Adminrechte in diesen Kanälen."
       ],
       "setup": [
-        "Füge den Bot als Administrator in jedem Pflichtkanal hinzu.",
-        "Erstelle die Verlosung mit Kanal-IDs und einer Endzeit.",
-        "Kündige /giveaway in deiner Community an, um Teilnehmer zu sammeln.",
-        "Kündige Verlosungen direkt nach dem Anlegen per Broadcast an — das maximiert die Teilnahme.",
-        "Alle Kanäle auswählen ersetzt die Pflichtliste durch aktive Kanäle. Entferne Ausnahmen vor dem Speichern. Mitglieder müssen allen aufgeführten Kanälen beitreten."
+        "Aktiviere die Funktion und speichere die Gewinnerbenachrichtigung für private Nachrichten und eine Zusammenfassung in Pflichtkanälen.",
+        "Erstelle eine Verlosung. Gib Titel, Preisübergabe und Zahl der Gewinner ein.",
+        "Wähle bei Bedarf Pflichtkanäle. Alle auswählen ersetzt die Liste durch aktive Kanäle. Teilnehmer müssen allen beitreten.",
+        "Wähle für die automatische Ziehung ein Enddatum in der Zukunft. Ohne Datum wird keine Ziehung geplant. Speichere und prüfe den Termin.",
+        "Teile /giveaway und erkläre die Teilnahme. Nutze bei Bedarf eine Rundnachricht und prüfe die Teilnehmerzahl."
       ],
       "troubleshooting": [
         "Die Prüfung schlägt fehl, wenn der Bot die Kanal-Mitgliederliste nicht sehen kann.",
-        "Ziehungen laufen alle 60 Sekunden nach Ablauf von ends_at.",
+        "Abgelaufene Verlosungen werden jede Minute geprüft. Prüfe bei ausbleibender Nachricht Botstatus, Benachrichtigungen und Schreibrechte.",
         "Punktplätze sind kein Teil von Verlosungen — Gewinner werden gezogen, nicht gepunktet."
-      ]
+      ],
+      "example": "Wähle für zwei Bücher zwei Gewinner, einen Testkanal und ein Enddatum in der Zukunft. Nimm über /giveaway teil. Eine zweite Teilnahme desselben Kontos darf die Zahl nicht erhöhen. Zwei Gewinner erfordern zwei verschiedene Teilnehmer."
     },
     "fields": {
       "announceWinners": {
@@ -614,7 +658,8 @@
         "Selbstempfehlungen und wiederholte Zuordnungen werden ignoriert.",
         "Der Werber muss beim Eintreffen des Eingeladenen bereits bekannter Abonnent sein.",
         "Empfehlungspunkte lassen sich nicht automatisch zurückbuchen; passe Punkte im CRM an."
-      ]
+      ],
+      "example": "Lege 25 Punkte fest. Öffne den Einladungslink mit einem neuen Konto und starte den Bot. Prüfe den Punktestand des Einladenden und /top."
     },
     "fields": {
       "pointsPerReferral": {
@@ -646,7 +691,8 @@
         "Umfragen müssen für die Bewertung nicht-anonym sein; das Modul erzwingt das.",
         "Reaktionsanalysen liegen im selben Interaktions-Tab.",
         "Quiz-Umfragen brauchen kein Zusatzrecht, nur die Fähigkeit, in der Gruppe Umfragen zu senden."
-      ]
+      ],
+      "example": "Erstelle eine Frage mit einer richtigen Antwort für 10 Punkte. Gib mit zwei Testkonten verschiedene Antworten und vergleiche die Punkte."
     },
     "fields": {},
     "searchTerms": "Quiz & Umfragen"
@@ -669,7 +715,8 @@
         "Anonyme Reagierende können nicht zugeordnet werden und werden übersprungen.",
         "Nur Emoji-Reaktionen zählen; bezahlte und benutzerdefinierte werden ignoriert.",
         "Reaktionen auf Beiträge vor der Bot-Abonnierung werden nicht nachträglich gezählt."
-      ]
+      ],
+      "example": "Reagiere auf einen neuen Beitrag mit 👍 und prüfe die Übersicht. Vergleiche anonyme Reaktionen getrennt von persönlich vergebenen Punkten."
     },
     "fields": {
       "pointsPerReaction": {
@@ -704,7 +751,8 @@
         "Das Senden schlägt mit 403 fehl, wenn der Bot kein Mitglied des Ziel-Chats ist oder Veröffentlichungsrechte fehlen.",
         "Geplante Zeiten nutzen UTC; tägliche/wöchentliche Läufe feuern zur konfigurierten HH:mm.",
         "Geplante Bestenlisten nutzen die in den Bot-Einstellungen konfigurierte Zeitzone."
-      ]
+      ],
+      "example": "Gewichte Antworten doppelt. Sende eine Nachricht und nach der Wartezeit eine Antwort. Vergleiche die Änderungen in derselben Gruppe und Periode."
     },
     "fields": {
       "messageWeight": {
@@ -744,7 +792,8 @@
         "Anbieterfehler erscheinen im Chat als Hinweis auf vorübergehende Nichtverfügbarkeit.",
         "Sprachtranskription braucht einen OpenAI-kompatiblen /audio/transcriptions-Endpunkt; OpenRouter bietet keinen — setze transcriptionModel auf einen kompatiblen Anbieter (OpenAI, Groq, lokales Whisper).",
         "Wissensabruf und Tool-Kontext laufen nur in privaten Chats; Gruppen Nachrichten werden nicht beantwortet."
-      ]
+      ],
+      "example": "Ordne ein Testdokument einer Gruppe zu. Erwähne den Bot und frage nach einer Angabe daraus. Prüfe mit derselben Frage in einer anderen Gruppe die Abgrenzung."
     },
     "fields": {
       "provider": {
@@ -920,15 +969,16 @@
         "Regeln können auch in Gruppen laufen — scope jede Regel auf privat, Gruppe oder beides und pinne sie bei Bedarf an einen Chat."
       ],
       "setup": [
-        "Erstelle Regeln; Befehle müssen mit / beginnen, Schlüsselwörter nicht. Mehrere Auslöser durch Kommas trennen (/preis, /preise, price) — eine Regel beantwortet alle.",
-        "Foto-URLs und Inline-Buttons sind optionale Erweiterungen.",
-        "Schlüsselwort-Treffer pausieren den KI-Assistenten für diese Nachricht, um Doppelantworten zu vermeiden."
+        "Wähle Schnellantwort und gib die vollständige Nachricht und die Antwort des Bots ein.",
+        "Speichern und hier testen speichert eine echte Regel und aktiviert bei Bedarf das Modul. Nur der Test läuft im Simulator.",
+        "Wähle Regel hinzufügen für mehrere Auslöser, bestimmte Chats, Medien oder Schaltflächen. Trenne Auslöser durch Kommas, zum Beispiel /preis, /preise."
       ],
       "troubleshooting": [
         "Wenn das Startmenü-Modul /start besitzt, hat dessen Menü Vorrang.",
         "Schlüsselwortregeln pausieren auch KI-Assistent-Antworten, um Doppelantworten zu vermeiden.",
         "Hashtag-Notizen (#faq) und prefix/exact-Modi arbeiten auf jeder Fläche, auf die die Regel begrenzt ist."
-      ]
+      ],
+      "example": "Erstelle eine private Regel für /hilfe mit Link. Teste im Simulator den Befehl und einen ähnlichen Text. Bei exaktem Vergleich löst nur der Befehl aus."
     },
     "fields": {
       "startMessage": {
@@ -982,7 +1032,7 @@
       "is_active": "Aktiv",
       "delete_previous_response": "Vorherige löschen"
     },
-    "searchTerms": "Befehle & Autoresponder automatische Antwort auf eine Frage"
+    "searchTerms": "Befehle & Autoresponder automatische Antwort auf eine Frage Schnellantwort Automatische Antwort erstellen"
   },
   "paid-media": {
     "name": "Bezahlmedien-Paywall",
@@ -1003,7 +1053,8 @@
         "Benötigt eine Bot-API-Version mit sendPaidMedia.",
         "Medien müssen öffentlich erreichbare URLs sein.",
         "Stars-Einnahmen landen in der Fragment-Auszahlung des Bot-Besitzers, nicht im Studio."
-      ]
+      ],
+      "example": "Wähle Kanal und Stars-Preis für eine Aufnahme. Prüfe Datei und Preis vor der Veröffentlichung. Erstelle die kostenlose Vorschau als eigenen Beitrag."
     },
     "fields": {
       "starCount": {
@@ -1035,7 +1086,8 @@
         "Der Kanal muss dem Bot das Verwalten von Einladungslinks erlauben.",
         "Wenn die Nachricht fehlschlägt, teile die Einladung privat.",
         "Prüfe die Mitgliedschaft erneut, sobald der Bot online ist."
-      ]
+      ],
+      "example": "Prüfe Kanal und Stars-Preis der Einladung für 30 Tage. Prüfe Zustellung und aktive Mitgliedschaft getrennt."
     },
     "fields": {
       "channelChatId": {
@@ -1069,7 +1121,8 @@
         "Leere Ereignislisten abonnieren alle Ereignisse.",
         "Fehlgeschlagene Zustellungen erscheinen im Zustellungsprotokoll-Tab.",
         "Eingehende Hooks umgehen den JWT-Schutz absichtlich — halte Hook-IDs unerratbar."
-      ]
+      ],
+      "example": "Sende ein Testformular einmal ab. Vergleiche form_submitted beim Empfänger mit dem Status in Studio. Prüfe vor einem neuen Versuch, ob die Daten verarbeitet wurden."
     },
     "searchTerms": "Webhooks-Hub"
   },
@@ -1095,7 +1148,8 @@
         "Mini-App-API-Aufrufe werden mit initData-HMAC-SHA256-Signaturen geprüft, die an den Bot-Token gebunden sind.",
         "Die Webview-Vorlage kann keine Seiten einrahmen, die X-Frame-Options oder CSP frame-ancestors senden.",
         "Spin- und Treuedaten gehören zum Bot — Klone kopieren App-Hüllen, keine Spielerdaten."
-      ]
+      ],
+      "example": "Erstelle ein Formular mit Name und Terminauswahl. Sende es in Telegram ab und prüfe in Studio beide Felder derselben Antwort."
     },
     "searchTerms": "Mini-App-Studio Anmeldung Formular Registrierung"
   },
@@ -1147,7 +1201,8 @@
         "Purges erreichen nur Nachrichten unter 48 Stunden (Telegram-Einschränkung).",
         "Verwarnungen liegen in der Datenbank; /resetwarn räumt einen Nutzer komplett auf.",
         "Befehle prüfen Telegram-Adminrechte, keine Studio-Rollen: Ein Admin ohne Restrict-Recht kann nicht bannen."
-      ]
+      ],
+      "example": "Verwarne ein Testmitglied und entferne die Verwarnung. Vergleiche die Anzahl mit beiden Aktionen im eingerichteten Protokoll."
     },
     "searchTerms": "Gruppen-Moderationsbefehle"
   },
@@ -1186,7 +1241,8 @@
         "Admins können nicht gemeldet werden.",
         "Anonyme Admins erhalten alle Nicht-Owner-Rechte.",
         "/echo verlangt change-info, weil es im Namen des Bots postet."
-      ]
+      ],
+      "example": "Deaktiviere /id für Mitglieder einer Testgruppe. Teste den Befehl als Mitglied in zwei Gruppen. Nur die gewählte Gruppe sollte betroffen sein."
     },
     "searchTerms": "Gruppen-Admin-Werkzeuge"
   },
@@ -1228,7 +1284,8 @@
         "Bleibt eine Nachricht stehen, Gruppe, Löschrecht und Ausnahmen prüfen.",
         "Domains im Spamfilter einschränken. Hier befreit schon ein URL-Teiltreffer die ganze Nachricht.",
         "Mediengruppen zählen pro Element; die Album-Sperre erfasst Mediengruppen, selbst wenn Einzeltypen durchgehen."
-      ]
+      ],
+      "example": "Sperre Umfragen und Sticker. Setze stickerpack:WorkshopPack auf eine eigene Zeile der Ausnahmen. Teste zwei Pakete als Mitglied. Nur das erlaubte sollte durchkommen."
     },
     "searchTerms": "Chat-Sperren",
     "types": {
@@ -1324,7 +1381,8 @@
         "Der Raid-Zustand liegt im Speicher; ein Neustart beendet den aktiven Raid-Modus.",
         "Captchas oder Beitrittsanfragen verhindern Spam-Beitritte vollständig.",
         "Andere Bots, die der Gruppe beitreten, werden von AntiRaid nie gebannt."
-      ]
+      ],
+      "example": "Wähle Schwelle und Schutzdauer in einer Testgruppe. Prüfe, ob normale Beitritte unter der Schwelle bleiben und nach Ablauf wieder möglich sind."
     },
     "searchTerms": "AntiRaid"
   },
@@ -1361,7 +1419,8 @@
         "Leerer Regeltext lässt /rules mit „keine Regeln gesetzt“ antworten.",
         "Der Deeplink funktioniert nur mit öffentlichem Bot-Benutzernamen.",
         "Regeltext unterstützt dieselbe HTML-Teilmenge wie jedes Nachrichtenmodul."
-      ]
+      ],
+      "example": "Füge zwei Gruppenregeln hinzu und verlinke sie in der Begrüßung. Prüfe als neues Mitglied, ob Gruppe und Text stimmen."
     },
     "searchTerms": "Gruppenregeln"
   },
@@ -1394,7 +1453,8 @@
         "Log-Kanäle müssen Kanäle sein; Gruppen können keine Logs empfangen.",
         "Entfernt man den Bot aus dem Kanal, endet die Protokollierung still.",
         "Log-Nachrichten respektieren Telegram-Ratenlimits; Schübe werden von der Auto-Retry-Schicht eingereiht."
-      ]
+      ],
+      "example": "Leite eine Testverwarnung an einen privaten Teamkanal. Prüfe Gruppe, Aktion und Leseberechtigungen des Kanals."
     },
     "searchTerms": "Admin-Log-Kanal"
   },
@@ -1431,7 +1491,8 @@
         "Befehle werden mit kurzer Verzögerung entfernt, damit sie noch ausführen.",
         "Bot-Nachrichten-Reinigung braucht keine Rechte über Senden hinaus.",
         "cleanCommand passt nur zu den bekannten Befehlsklassen dieses Bots, nicht zu fremden Bot-Befehlen."
-      ]
+      ],
+      "example": "Wähle nur Beitritts- und Austrittsmeldungen. Prüfe nach einem Beitritt, ob die Systemmeldung verschwindet. Prüfe die Begrüßung des Bots separat."
     },
     "searchTerms": "Nachrichtenreinigung"
   },
@@ -1460,7 +1521,8 @@
         "Diese Befehle funktionieren nur in Forumthemen.",
         "Das Löschen eines Themas entfernt seine Nachrichten dauerhaft.",
         "Die Themenverwaltung prüft das manage-topics-Recht — dasselbe Recht, das der Support-Desk zum Anlegen braucht."
-      ]
+      ],
+      "example": "Erstelle das Forumsthema „Fragen“. Leite eine unterstützte Bot-Aktion dorthin und prüfe das Ziel der nächsten Nachricht."
     },
     "searchTerms": "Forum-Themenverwaltung"
   },
@@ -1498,7 +1560,8 @@
         "Passive Durchsetzung benötigt das chat_member-Update (bereits aktiviert).",
         "/leavefed lässt bisherige Sperren bestehen, bis sie aufgehoben werden.",
         "Bot-übergreifende Durchsetzung braucht jeden Bot online; offline Bots wenden Bans nachträglich an, wenn sie den Nutzer sehen."
-      ]
+      ],
+      "example": "Verbinde zwei Testgruppen mit einer Föderation. Prüfe vor einer Sperre die Gruppen und die gemeinsame Liste. Kläre die Reichweite mit dem Team."
     },
     "searchTerms": "Ban-Föderationen"
   },
@@ -1527,7 +1590,8 @@
         "Unterstützte Sprachen: Englisch, Türkisch, Deutsch, Russisch, Spanisch, Aserbaidschanisch, Arabisch, Französisch, Italienisch, Portugiesisch, Ukrainisch, Persisch, Indonesisch, Usbekisch.",
         "Private Chats standardmäßig auf Englisch.",
         "Ein Sprachwechsel wirkt ab der nächsten Nachricht (kurzer Cache-Zeitraum)."
-      ]
+      ],
+      "example": "Wähle Türkisch für eine Gruppe. Vergleiche einen integrierten Befehl in zwei Gruppen. Passe die selbst geschriebene Begrüßung separat an."
     },
     "searchTerms": "Bot-Antwortsprache"
   },
@@ -1560,29 +1624,31 @@
         "Der handelnde Bot braucht weiterhin seine eigenen Telegram-Adminrechte.",
         "Prüfungen liegen im Speicher und fallen beim Neustart weg.",
         "Bot-Absender brauchen für restrict-fähige Befehle weiterhin eigene Telegram-Adminrechte."
-      ]
+      ],
+      "example": "Sende eine Testanfrage von einem erlaubten Bot. Lass einen Telegram-Administrator Ziel und Aktion prüfen. Vergleiche den Status vor und nach der Prüfung."
     },
     "searchTerms": "Bot-zu-Bot-Befehle"
   },
   "media-library": {
     "name": "Gemeinsame Medienbibliothek",
-    "description": "Wiederverwendbare URL- und Telegram-file_id-Assets mit Ein-Klick-Auswahl in jedem Medien-Editor.",
+    "description": "Dateien für diesen Bot organisieren und im gesamten Panel wiederverwenden.",
     "docs": {
       "overview": [
-        "Wiederverwendbare Medien einmal speichern (URL oder Telegram file_id) und überall aus der Bibliothek wählen.",
-        "Die Auswahl ist mit Broadcast-, Welcome-, Drip-, Flow- und Autoresponder-Editoren verknüpft.",
-        "Assets gehören zum Bot; Tags halten wachsende Bibliotheken auffindbar."
+        "Fertig hochgeladene Anhänge bleiben auch nach dem Verwerfen eines Entwurfs in der Bibliothek.",
+        "Jeder Bot hat eine eigene Bibliothek für beliebige Dateien, öffentliche URLs und Telegram-Datei-IDs.",
+        "Nach Name, Ordner oder Tag suchen und nach Typ, Quelle und Favoriten filtern."
       ],
       "setup": [
-        "Modul aktivieren und dann die Gemeinsame Medienbibliothek in der Seitenleiste öffnen.",
-        "Asset hinzufügen: benennen, URL oder file_id wählen, Medienart festlegen.",
-        "Im Studio neben jedem Medienfeld auf „Bibliothek“ klicken, um es auszuwählen."
+        "Öffne die Mediathek über ein Medienfeld. Lade Dateien per Auswahl, Drag-and-drop oder Einfügen hoch.",
+        "Wähle je nach Feld eine oder mehrere Dateien aus. Prüfe die Reihenfolge und bestätige die Auswahl.",
+        "Die Details zeigen die Vorschau und erlauben das Umbenennen. Mehrere Dateien lassen sich gemeinsam verschieben oder neu verschlagworten."
       ],
       "troubleshooting": [
-        "Telegram-file_id-Werte gelten nur für den Bot, der die Datei gesendet/empfangen hat.",
-        "URL-Assets müssen für Telegram-Server erreichbar sein (öffentliches HTTPS).",
-        "Abgelaufene file_ids schlagen still fehl — Asset mit neuer ID neu hinzufügen."
-      ]
+        "Prüfe bei gesperrten Dateien den Bot, den erlaubten Dateityp und das Auswahllimit.",
+        "Telegram muss URLs erreichen können. Datei-IDs gelten für einen Bot. Das Sendelimit kann unter dem Uploadlimit von 512 MB liegen.",
+        "Beim Entfernen aus der Bibliothek bleiben die Anhänge gespeicherter Nachrichten erhalten. Prüfe vorher offene Entwürfe."
+      ],
+      "example": "Speichere eine Beispiel-PDF. Suche sie in der Medienauswahl eines Entwurfs und prüfe vor dem Versand Name und Typ."
     },
     "searchTerms": "Gemeinsame Medienbibliothek"
   },
@@ -1652,7 +1718,8 @@
         "In einfachen (keine Super-)Gruppen gibt es keine Nachrichten-Links; der Bot sendet die Datei selbst, wenn fallbackCopy an ist.",
         "Zu geschwätzig? Cooldowns erhöhen oder eingebaute Auslöser ausschalten und nur /ara behalten.",
         "Backfill meldet, das Konto sei kein Mitglied: das gewählte Scan-Konto muss Mitglied dieser Gruppe sein."
-      ]
+      ],
+      "example": "Lade workshop-guide.pdf hoch und suche mit /find workshop. Öffne den Treffer und prüfe Dateiname und Inhalt."
     },
     "searchTerms": "Gruppen-Dateisuche"
   },
@@ -1674,7 +1741,8 @@
         "„Unexpected thing happened“ bedeutet, dass der Inline-Modus nicht über @BotFather aktiviert ist.",
         "KI-Antworten erfordern das aktivierte ai-assistant-Modul mit funktionierendem API-Schlüssel.",
         "Inline-Ergebnisse werden pro Nutzer zwischengespeichert — beim Feintuning die Cache-Sekunden senken."
-      ]
+      ],
+      "example": "Speichere „Workshoptermine“. Gib im Testchat den @Namen des Bots und dann Termine ein. Prüfe den Titel und den eingefügten Text."
     },
     "searchTerms": "Inline-Modus-Antworten"
   },
@@ -1698,7 +1766,8 @@
         "Flow-Auslöser starten nur in privaten Chats.",
         "Das Bearbeiten eines Flows setzt aktive Sitzungen zurück; Nutzer starten im neuen Graphen neu.",
         "Warteknoten laufen innerhalb von ~30 Sekunden um die geplante Zeit weiter."
-      ]
+      ],
+      "example": "Starte mit /anmelden und frage nach einem Thema. Gib zwei Optionen unterschiedliche Links. Teste beide Wege einzeln im privaten Simulator bis zum Ziel."
     },
     "searchTerms": "Visueller Flow-Builder Gespräch Frage stellen Ablauf"
   },
@@ -1710,11 +1779,15 @@
         "Gespeicherte Anrede und Fakten prüfen, ändern oder löschen."
       ],
       "setup": [
-        "Mitgliedergedächtnis im KI-Assistenten aktivieren. Chat und Nutzer suchen, je Zeile eine Angabe eintragen und speichern."
+        "Mitgliedergedächtnis im KI-Assistenten aktivieren. Chat und Nutzer suchen, je Zeile eine Angabe eintragen und speichern.",
+        "Die Anrede darf 40 Zeichen lang sein. Speichere bis zu 12 Angaben mit je 120 Zeichen pro Zeile.",
+        "Prüfe vor dem Löschen Chat und Mitglied. In Studio entfernst du nur das Profil dieser Gruppe."
       ],
       "troubleshooting": [
-        "/me in der gewählten Gruppe senden. Bot privat starten, um die Antwort zu erhalten. /forget löscht dort das Profil sowie den KI-Chatverlauf und den Spielspeicher bei diesem Bot."
-      ]
+        "/me in der gewählten Gruppe senden. Bot privat starten, um die Antwort zu erhalten. /forget löscht dort das Profil sowie den KI-Chatverlauf und den Spielspeicher bei diesem Bot.",
+        "Wenn gelöschte Angaben wieder auftauchen, prüfe den automatischen Speicher der Gruppe."
+      ],
+      "example": "Prüfe die Chat-IDs eines Mitglieds in zwei Gruppen. Korrigiere in einer die Anrede und entferne eine alte Angabe. Öffne zur Kontrolle beide Einträge."
     },
     "fields": {
       "address_as": {
@@ -1745,11 +1818,15 @@
         "Members unlock achievements as they reach configurable thresholds."
       ],
       "setup": [
-        "Connect a group, enable the module, and create achievements from the chat workspace."
+        "Connect a group, enable the module, and create achievements from the chat workspace.",
+        "Fülle Titel, Beschreibung, Bedingung und Schwelle aus. Aktiviere für Bewertungsziele die soziale Bewertung in derselben Gruppe.",
+        "Konfiguriere Nachricht und Taste. Speichere den Mini-App-Link der Gruppe und teste /profile oder /achievements."
       ],
       "troubleshooting": [
-        "Gruppe, Zielwert und Senderecht prüfen."
-      ]
+        "Gruppe, Zielwert und Senderecht prüfen.",
+        "Ist die Sammlung leer, prüfe die Gruppe der Mini App und die Mitgliedschaft."
+      ],
+      "example": "Erstelle eine Auszeichnung für 25 Nachrichten. Aktiviere Benachrichtigungen und verfolge den Fortschritt. Prüfe beim Erreichen die Sammlung und die Meldung."
     },
     "fields": {
       "notifyUnlock": {
@@ -1787,11 +1864,15 @@
         "A member can award one point per message by replying with gratitude or reacting."
       ],
       "setup": [
-        "Enable the module in a group and configure gratitude phrases and the reaction emoji."
+        "Enable the module in a group and configure gratitude phrases and the reaction emoji.",
+        "Lege Meldung und Löschfrist fest. Wähle, ob Punkte für Reaktionen gemeldet werden.",
+        "Prüfe Punkte mit /rating und die Rangliste mit /toprating. Berechtigte Moderatoren können mit /minus Punkte abziehen und dies mit /undo_minus rückgängig machen."
       ],
       "troubleshooting": [
-        "Repeated gratitude and self-awards are ignored."
-      ]
+        "Repeated gratitude and self-awards are ignored.",
+        "Prüfe bei fehlenden Punkten das Emoji und ob der Bot die reagierende Person erkennen kann."
+      ],
+      "example": "Aktiviere „Danke“. Antworte damit auf eine fremde Nachricht. Prüfe die Punkte des Autors. Ein zweiter Dank für dieselbe Nachricht darf keinen weiteren Punkt bringen."
     },
     "fields": {
       "reactionEmoji": {
@@ -1872,11 +1953,14 @@
       ],
       "setup": [
         "Lege tägliche Zeiten fest. Der Zeitraum kann über Mitternacht gehen.",
-        "Der Bot muss Mitglieder einschränken dürfen. Die Zeiten gelten täglich. Danach werden die bisherigen Senderechte wiederhergestellt."
+        "Der Bot muss Mitglieder einschränken dürfen. Die Zeiten gelten täglich. Danach werden die bisherigen Senderechte wiederhergestellt.",
+        "Wähle unterschiedliche Zeiten und prüfe die Zeitzone. Während der Ruhezeit kann sich die Gruppe nach dem Speichern sofort beim nächsten Durchlauf schließen."
       ],
       "troubleshooting": [
-        "Der Bot muss als Admin online bleiben. Nach einem Neustart prüft er den Zeitplan erneut."
-      ]
+        "Der Bot muss als Admin online bleiben. Nach einem Neustart prüft er den Zeitplan erneut.",
+        "Die Prüfung läuft alle 15 Sekunden. Bleibt die Gruppe gesperrt, gib dem Bot die Rechte zum Einschränken zurück und lass ihn bis zur Wiederherstellung in der Gruppe."
+      ],
+      "example": "Wähle 23:30–06:45 in Europe/Istanbul. Teste nach Mitternacht als Mitglied. Prüfe nach der ersten morgendlichen Kontrolle die vorherigen Schreibrechte."
     }
   },
   "youtube-rss": {
@@ -1899,7 +1983,8 @@
         "Falls die @Handle-Auflösung fehlschlägt, füge die UC...-Kanal-ID direkt ein.",
         "Stelle sicher, dass du einen privaten Chat mit dem Bot (/start) begonnen hast, wenn du deine persönliche Telegram-ID als Benachrichtigungs-Chat nutzt.",
         "Nutze die manuelle Prüfung oder den Testentwurf-Button, um Vorlagen auch außerhalb des aktiven Zeitfensters zu testen."
-      ]
+      ],
+      "example": "Füge einen Kanal per @Handle hinzu, stelle 18:00–23:59 in Europe/Istanbul als Aktivitätsfenster ein, wähle deinen Ziel-Telegram-Kanal und erstelle aus dem neuesten Video einen Testentwurf."
     }
   }
 }

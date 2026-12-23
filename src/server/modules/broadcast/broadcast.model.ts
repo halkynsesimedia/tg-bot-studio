@@ -107,6 +107,15 @@ export class BroadcastModel {
     this.live.emit('broadcasts', botId, id);
   }
 
+  due(now: string) {
+    return this.prisma.broadcast.findMany({
+      where: { status: 'scheduled', scheduledAt: { lte: now } },
+      select: { id: true, botId: true },
+      orderBy: { scheduledAt: 'asc' },
+      take: 100,
+    });
+  }
+
   async changeStatus(botId: string, id: string, from: string[], status: string) {
     const result = await this.prisma.broadcast.updateMany({
       where: { botId, id, status: { in: from } },
@@ -239,6 +248,7 @@ export class BroadcastModel {
     reviewId: string,
     request: string,
     rows: Prisma.BroadcastUncheckedCreateInput[],
+    freeze?: (tx: Prisma.TransactionClient, json: string) => Promise<string>,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const claimed = await tx.broadcastReview.updateMany({
@@ -260,6 +270,11 @@ export class BroadcastModel {
         };
       }
       const items: Broadcast[] = [];
+      for (const row of rows) {
+        if (row.scheduledAt && Date.parse(row.scheduledAt) <= Date.now())
+          throw new BadRequestException('Choose a future delivery time');
+        if (row.contentJson && freeze) row.contentJson = await freeze(tx, row.contentJson);
+      }
       for (const row of rows)
         items.push(await tx.broadcast.create({ data: { ...row, botId, reviewId } }));
       await tx.broadcastReview.update({
@@ -411,6 +426,7 @@ export class BroadcastModel {
               targetType: winner.targetType,
               targetFilterJson: winner.targetFilterJson,
               messageText: winner.messageText,
+              contentJson: winner.contentJson,
               mediaUrl: winner.mediaUrl,
               buttonsJson: winner.buttonsJson,
               status: 'queued',

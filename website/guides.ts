@@ -22,7 +22,7 @@ export const guides = [
       },
       {
         title: 'Save and test a first reply',
-        text: 'Open Create an automatic reply, enter a unique trigger such as workshop hours and write a reply. Save and test here saves a real rule. The test message stays in the simulator. Send the same trigger to the bot privately in Telegram to check live delivery.',
+        text: 'In Commands & Auto-Responder, choose Quick reply. Enter a unique phrase such as workshop hours and write a reply. Save and test here saves a real rule and enables the module if needed. The test message stays in the simulator. Send the same trigger to the bot privately in Telegram to check live delivery.',
         screen: 'quick-reply',
         modules: ['autoresponder', 'start-menu'],
       },
@@ -45,8 +45,13 @@ export const guides = [
       },
       {
         title: 'Find instructions where you work',
-        text: 'Open a feature and expand How to use below its title. Check the setup, field descriptions and troubleshooting before saving. The Help button also opens the module documentation. On a group page check the name on the save button to avoid changing the wrong chat.',
+        text: 'Choose How to use below a feature title or Usage guide on its catalog card. The same dialog opens with an example and a check you can run. Switch tabs for setup, field descriptions where available, copyable variables and troubleshooting. Press Escape or use the close button to return to the editor. On a group page check the name on the save button to avoid changing the wrong chat.',
         screen: 'module-help',
+      },
+      {
+        title: 'Review notifications across bots',
+        text: 'Open the amber bell in the sidebar or mobile menu. The count refreshes every ten seconds while the panel is visible. Opening Notifications marks all current alerts as read for this session, including older pages. Other sessions keep their own unread counts. Filter by bot or category, or select a row to open the source. Refresh to see new arrivals. Reading an alert never approves a chat, answers a message or releases a payment. Check unfamiliar sign-ins and bot removals under Security & Sessions. Group alerts include automatic raid protection and night mode failures. System alerts include bot health, failed webhooks, new Studio releases and failed nightly backups. The last two open the release list and backup guide in a new tab.',
+        screen: 'notifications',
       },
       {
         title: 'Check access and active sessions',
@@ -62,7 +67,7 @@ export const guides = [
     sections: [
       {
         title: 'Approve a group or channel',
-        text: 'Add the bot in Telegram. Open Chat Connections → Find my groups and review Awaiting approval. Check the ID before choosing Approve. Refreshing does not approve chats. Automatic approval applies only to new discoveries. Review existing pending or rejected chats individually.',
+        text: 'Add the bot in Telegram. Open Chat Connections → Find my groups and review Awaiting approval. Check the ID before choosing Approve. Refreshing does not approve chats. Automatic approval applies only to new discoveries. Review existing pending or rejected chats individually. Open Telegram tools on an active numeric connection to prepare a post or manage the chat. Review the target and current bot permissions before confirming.',
         screen: 'connections',
         modules: ['connections'],
       },

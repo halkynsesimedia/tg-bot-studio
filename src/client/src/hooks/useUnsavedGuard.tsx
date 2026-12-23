@@ -1,21 +1,30 @@
 import React, { useEffect } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import ConfirmDialog from '../components/ConfirmDialog';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 
-/**
- * Unsaved-changes guard: while `when` is true, blocks in-app navigation via
- * the data-router blocker and tab close/reload via `beforeunload`, asking
- * for confirmation with the shared ConfirmDialog.
- *
- * Usage: call at the top of the component and render the returned element
- * next to the other dialogs: `const guard = useUnsavedGuard(dirty);` …
- * `{guard}`. Dialog-internal closes do not navigate, so they never trigger
- * the router blocker.
- * @param {boolean} when - True while there are unsaved changes.
- * @returns {React.ReactElement} The confirmation dialog element to render.
- */
-export function useUnsavedGuard(when: boolean): React.ReactElement {
+const GuardContext = React.createContext<(key: symbol, active: boolean) => void>(() => {});
+export function useUnsavedGuard(when: boolean): null {
+  const register = React.useContext(GuardContext);
+  useEffect(() => {
+    if (!when) return;
+    const key = Symbol();
+    register(key, true);
+    return () => register(key, false);
+  }, [when, register]);
+  return null;
+}
+export function NavigationGuard({ children }: { children: React.ReactNode }) {
+  const [dirty, setDirty] = React.useState(() => new Set<symbol>());
+  const register = React.useCallback((key: symbol, active: boolean) => {
+    setDirty((current) => {
+      const next = new Set(current);
+      if (active) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+  const when = dirty.size > 0;
   const { t } = useTranslation();
   const blocker = useBlocker(when);
 
@@ -29,18 +38,21 @@ export function useUnsavedGuard(when: boolean): React.ReactElement {
   }, [when]);
 
   return (
-    <ConfirmDialog
-      open={blocker.state === 'blocked'}
-      title={t('common.unsavedTitle')}
-      message={t('common.unsaved')}
-      confirmLabel={t('ux.leave')}
-      cancelLabel={t('ux.keepEditing')}
-      onConfirm={() => {
-        if (blocker.state === 'blocked') blocker.proceed();
-      }}
-      onCancel={() => {
-        if (blocker.state === 'blocked') blocker.reset();
-      }}
-    />
+    <GuardContext.Provider value={register}>
+      {children}
+      <ConfirmDialog
+        open={blocker.state === 'blocked'}
+        title={t('common.unsavedTitle')}
+        message={t('common.unsaved')}
+        confirmLabel={t('ux.leave')}
+        cancelLabel={t('ux.keepEditing')}
+        onConfirm={() => {
+          if (blocker.state === 'blocked') blocker.proceed();
+        }}
+        onCancel={() => {
+          if (blocker.state === 'blocked') blocker.reset();
+        }}
+      />
+    </GuardContext.Provider>
   );
 }

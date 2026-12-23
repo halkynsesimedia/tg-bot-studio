@@ -1,32 +1,30 @@
-import { useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { useId, useState } from 'react';
+import { Box, Button, Dialog, DialogContent, DialogTitle, IconButton } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import { useTranslation } from 'react-i18next';
+import { useModuleDocs } from '../context/ModuleDocsContext';
 import type { ModuleEntry } from '../registry/modules';
 
-function Guide({ name, children }: { name: string; children: React.ReactNode }) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+function GuideButton({ title, onClick }: { title: string; onClick: () => void }) {
   return (
-    <Box
-      component="details"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+    <Button
+      type="button"
+      variant="text"
+      size="small"
+      aria-haspopup="dialog"
+      onClick={onClick}
+      startIcon={<MenuBookOutlinedIcon />}
       sx={{
         mb: 2,
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: 2,
+        ml: -1,
+        px: 1,
+        textAlign: 'left',
         overflowWrap: 'anywhere',
-        '& summary': { cursor: 'pointer', px: 2, py: 1.25, fontSize: '0.875rem', fontWeight: 600 },
-        '& summary:focus-visible': { outline: '2px solid currentColor', outlineOffset: -2 },
-        '& li': { mb: 0.5 },
-        '& h3': { mt: 1.75, mb: 0.5, fontWeight: 650 },
       }}
     >
-      <summary>{t('help.howTo', { name })}</summary>
-      {open && (
-        <Box sx={{ px: 2, pb: 2, typography: 'body2', color: 'text.secondary' }}>{children}</Box>
-      )}
-    </Box>
+      {title}
+    </Button>
   );
 }
 
@@ -38,64 +36,47 @@ export function ScreenGuide({
   name: string;
 }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const title = t('help.howTo', { name });
   const steps: unknown = t('help.screens.' + topic, { returnObjects: true });
   return (
-    <Guide name={name}>
-      <Box component="ol" sx={{ pl: 2.5, my: 0 }}>
-        {Array.isArray(steps) && steps.map((step: string, i: number) => <li key={i}>{step}</li>)}
-      </Box>
-    </Guide>
+    <>
+      <GuideButton title={title} onClick={() => setOpen(true)} />
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        aria-labelledby={id}
+        fullWidth
+        maxWidth="sm"
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', pr: 2 }}>
+          <DialogTitle id={id} sx={{ flex: 1, overflowWrap: 'anywhere' }}>
+            {title}
+          </DialogTitle>
+          <IconButton aria-label={t('actions.close')} onClick={() => setOpen(false)}>
+            <CloseIcon />
+          </IconButton>
+        </Box>
+        <DialogContent dividers>
+          <Box
+            component="ol"
+            sx={{ pl: 2.5, my: 0, typography: 'body2', '& li + li': { mt: 1.25 } }}
+          >
+            {Array.isArray(steps) &&
+              steps.map((step: string, i: number) => <li key={i}>{step}</li>)}
+          </Box>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
-/** Visible on every feature route, including a group editor opened directly. */
+/** The catalog and every editor open the same guide, including chat-specific editors. */
 export default function ModuleGuide({ entry }: { entry: ModuleEntry }) {
   const { t } = useTranslation();
-  const fields = [...(entry.configFields ?? []), ...(entry.crud?.formFields ?? [])];
-  const sections = ['overview', 'setup', 'troubleshooting'] as const;
+  const { openDocs } = useModuleDocs();
   return (
-    <Guide name={entry.name}>
-      {sections.map((section) => (
-        <Box key={section}>
-          <Typography component="h3" variant="subtitle2" color="text.primary">
-            {t('help.' + section)}
-          </Typography>
-          <Box component={section === 'setup' ? 'ol' : 'ul'} sx={{ pl: 2.5, my: 0.5 }}>
-            {entry.docs[section].map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </Box>
-          {section === 'setup' && fields.length > 0 && (
-            <>
-              <Typography component="h3" variant="subtitle2" color="text.primary">
-                {t('help.fieldGuide')}
-              </Typography>
-              <Box component="dl" sx={{ m: 0 }}>
-                {fields.map((field) => (
-                  <Box
-                    key={field.key}
-                    sx={{
-                      py: 0.75,
-                      display: 'grid',
-                      gridTemplateColumns: { xs: '1fr', sm: 'minmax(130px,1fr) 2fr' },
-                      gap: 0.5,
-                      borderBottom: 1,
-                      borderColor: 'divider',
-                    }}
-                  >
-                    <Box component="dt" sx={{ color: 'text.primary', fontWeight: 500 }}>
-                      {field.label}
-                    </Box>
-                    <Box component="dd" sx={{ m: 0 }}>
-                      {field.help}
-                    </Box>
-                  </Box>
-                ))}
-              </Box>
-            </>
-          )}
-        </Box>
-      ))}
-    </Guide>
+    <GuideButton title={t('help.howTo', { name: entry.name })} onClick={() => openDocs(entry)} />
   );
 }

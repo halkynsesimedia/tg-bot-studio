@@ -1,3 +1,5 @@
+import { messageContent } from './support-content';
+import { registerGroupReplies } from './group-replies';
 import { Injectable, Logger } from '@nestjs/common';
 import { BotModuleHandler, type ModuleRuntimeContext } from '../../bot-engine/bot-module-handler';
 import { ModuleHandlerRegistry } from '../../bot-engine/module-handler-registry';
@@ -6,7 +8,7 @@ import { SupportModel } from './support.model';
 import { SystemSettingsService } from '../../database/system-settings.service';
 
 /**
- * Runtime for the Forum Topics Support Desk (Livegram pattern). Every user
+ * The optional group reply handler uses direct message mappings. In the default forum mode every user
  * gets a dedicated forum topic inside the admin supergroup; user messages
  * are copied into the topic and admin replies are copied back. Quick
  * commands `/ban`, `/unban`, `/info` operate on the topic's user, and a
@@ -33,6 +35,15 @@ export class SupportRuntime extends BotModuleHandler {
    */
   register(ctx: ModuleRuntimeContext): void {
     const { bot } = ctx;
+    if (!ctx.sandbox && ctx.config.groupReplies === true)
+      return registerGroupReplies(
+        bot,
+        ctx.botId,
+        ctx.config,
+        this.supportModel,
+        this.helpers,
+        this.settings,
+      );
     const adminChatId = ctx.sandbox ? 0 : Number(ctx.config.adminChatId ?? 0);
     const welcomeText = String(
       ctx.config.welcomeText ?? 'Your message has been delivered to our support team.',
@@ -60,8 +71,15 @@ export class SupportRuntime extends BotModuleHandler {
           return;
         }
 
+        const content = messageContent(update.msg);
+        if (!update.msg.text && content.mediaType === 'text') return next();
         handled = true;
         const telegramId = update.from.id;
+        if (
+          !ctx.sandbox &&
+          (await this.supportModel.hasIncoming(ctx.botId, telegramId, update.msg.message_id))
+        )
+          return;
         let topicId: number | null = null;
         if (adminChatId) {
           topicId = await this.supportModel
@@ -76,36 +94,46 @@ export class SupportRuntime extends BotModuleHandler {
             .catch(() => null);
         }
 
-        await this.supportModel.createMessage({
-          botId: ctx.botId,
-          telegramId,
-          userMessageId: update.msg.message_id,
-          adminChatId: adminChatId || null,
-          forumTopicId: topicId,
-          direction: 'in',
-          senderName: `${update.from.first_name} ${update.from.last_name ?? ''}`.trim(),
-          messageText: update.msg.text ?? update.msg.caption ?? null,
-          mediaType: update.msg.photo
-            ? 'photo'
-            : update.msg.video
-              ? 'video'
-              : update.msg.voice
-                ? 'voice'
-                : update.msg.document
-                  ? 'document'
-                  : 'text',
-        });
-
+        let staffMessageId: number | undefined;
         if (adminChatId) {
           const options = { message_thread_id: topicId ?? undefined };
-          await update
+          const copy = await update
             .copyMessage(adminChatId, options)
             .catch(() =>
               bot.api
-                .sendMessage(adminChatId, `#${telegramId} ${update.msg.text ?? '[media]'}`, options)
+                .sendMessage(
+                  adminChatId,
+                  '#' + telegramId + ' ' + (content.messageText ?? '[' + content.mediaType + ']'),
+                  options,
+                )
                 .catch(() => undefined),
             );
+          staffMessageId = copy?.message_id;
         }
+        await this.supportModel.createMessage(
+          {
+            botId: ctx.botId,
+            telegramId,
+            userMessageId: update.msg.message_id,
+            adminChatId: adminChatId || null,
+            forumTopicId: topicId,
+            direction: 'in',
+            senderName: [update.from.first_name, update.from.last_name].filter(Boolean).join(' '),
+            ...content,
+          },
+          staffMessageId
+            ? async (tx, messageId) => {
+                await tx.supportReply.create({
+                  data: {
+                    botId: ctx.botId,
+                    adminChatId: BigInt(adminChatId),
+                    adminMessageId: staffMessageId!,
+                    messageId,
+                  },
+                });
+              }
+            : undefined,
+        );
 
         // Throttled receipt auto-reply (always responds in sandbox mode).
         const lastKey = `support_last_auto_${telegramId}`;
@@ -193,21 +221,40 @@ export class SupportRuntime extends BotModuleHandler {
         }
         if (commandText.startsWith('/')) return;
 
-        await update
-          .copyMessage(telegramId)
-          .catch(() => bot.api.sendMessage(telegramId, update.msg.text ?? '[media]'));
-
-        await this.supportModel.createMessage({
-          botId: ctx.botId,
-          telegramId,
-          userMessageId: update.msg.message_id,
-          adminChatId,
-          forumTopicId: threadId,
-          direction: 'out',
-          senderName: update.from.first_name,
-          messageText: update.msg.text ?? update.msg.caption ?? null,
-          mediaType: 'text',
+        const ref = update.msg.reply_to_message?.message_id;
+        const replyTo = ref
+          ? await this.supportModel.staffReplyId(ctx.botId, adminChatId, ref, telegramId)
+          : undefined;
+        const sent = await update.copyMessage(telegramId, {
+          reply_parameters: replyTo
+            ? { message_id: replyTo, allow_sending_without_reply: true }
+            : undefined,
         });
+        const content = messageContent(update.msg);
+        await this.supportModel.createMessage(
+          {
+            botId: ctx.botId,
+            telegramId,
+            userMessageId: sent.message_id,
+            adminChatId,
+            forumTopicId: threadId,
+            direction: 'out',
+            senderName: update.from.first_name,
+            ...content,
+            telegram: { ...content.telegram, replyTo },
+          },
+          async (tx, messageId) => {
+            await tx.supportReply.create({
+              data: {
+                botId: ctx.botId,
+                adminChatId: BigInt(adminChatId),
+                adminMessageId: update.msg.message_id,
+                messageId,
+                operatorId: BigInt(update.from.id),
+              },
+            });
+          },
+        );
       } catch (err) {
         this.logger.warn(
           `Support admin->user relay error for bot ${ctx.botId}: ${err instanceof Error ? err.message : String(err)}`,

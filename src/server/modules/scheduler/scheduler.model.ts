@@ -29,6 +29,13 @@ export type PostContent = {
 @Injectable()
 export class SchedulerModel {
   constructor(private readonly prisma: PrismaService) {}
+  async knownTarget(botId: string, id: number) {
+    return id < 0
+      ? this.prisma.chatConnection.findFirst({ where: { botId, chatId: String(id), isActive: 1 } })
+      : this.prisma.botUser.findFirst({
+          where: { botId, telegramId: BigInt(id), isSimulated: false },
+        });
+  }
 
   batch(
     botId: string,

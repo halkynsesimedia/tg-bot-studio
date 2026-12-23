@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { groups, screens, type Screen } from '../../website/catalog';
 import { fixture, date } from './fixtures';
+import en from '../../src/client/src/i18n/locales/en.json';
 
 const root = path.resolve(import.meta.dir, '../..');
 const output = path.join(root, 'website/public/screens');
@@ -58,6 +59,8 @@ async function capture(screen: Screen) {
         });
       if (url.origin !== origin) return route.abort();
       try {
+        if (pathname === '/api/bots/harbor/avatar')
+          return route.fulfill({ path: path.join(import.meta.dir, 'harbor.webp') });
         if (pathname.endsWith('/avatar') || pathname.endsWith('/chat-avatar'))
           return route.fulfill({ status: 404, body: '' });
         if (pathname.endsWith('/stream'))
@@ -102,35 +105,123 @@ async function capture(screen: Screen) {
           '#main-content {height:auto!important;min-height:100vh;overflow:visible!important}',
       });
     }
-    const image = await page.screenshot({
-      path: path.join(staging, screen.id + '.jpg'),
-      fullPage: !modal,
-      quality: 85,
-      animations: 'disabled',
-    });
-    // Keep the gallery index light on phones; full images are always available on detail pages.
-    const preview = await page.evaluate(async (encoded) => {
+    // Capture losslessly in memory. Encode both sizes from the original pixels.
+    const image = await page.screenshot({ fullPage: !modal, animations: 'disabled' });
+    const { full, preview } = await page.evaluate(async (encoded) => {
       const bitmap = await createImageBitmap(
-        await (await fetch('data:image/jpeg;base64,' + encoded)).blob(),
+        await (await fetch('data:image/png;base64,' + encoded)).blob(),
       );
-      const width = Math.min(bitmap.width, 540);
-      const sourceHeight = Math.min(bitmap.height, bitmap.width * 1.5);
       const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = Math.round((sourceHeight * width) / bitmap.width);
-      canvas
-        .getContext('2d')!
-        .drawImage(bitmap, 0, 0, bitmap.width, sourceHeight, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL('image/webp', 0.82).split(',')[1];
+      const context = canvas.getContext('2d')!;
+      function encode(width: number, sourceHeight: number, quality: number) {
+        canvas.width = width;
+        canvas.height = Math.round((sourceHeight * width) / bitmap.width);
+        context.drawImage(
+          bitmap,
+          0,
+          0,
+          bitmap.width,
+          sourceHeight,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        const data = canvas.toDataURL('image/webp', quality);
+        if (!data.startsWith('data:image/webp;base64,')) throw Error('WebP encoding failed');
+        return data.split(',')[1];
+      }
+      // A WebP edge cannot exceed 16,383 pixels. Fit long settings pages without cropping.
+      const maxEdge = 16383;
+      const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+      const full = encode(Math.max(1, Math.floor(bitmap.width * scale)), bitmap.height, 0.9);
+      const preview = encode(
+        Math.min(bitmap.width, 540),
+        Math.min(bitmap.height, bitmap.width * 1.5),
+        0.82,
+      );
+      bitmap.close();
+      return { full, preview };
     }, image.toString('base64'));
-    await writeFile(path.join(staging, screen.id + '.webp'), Buffer.from(preview, 'base64'));
+    await writeFile(path.join(staging, screen.id + '.webp'), Buffer.from(full, 'base64'));
+    await writeFile(
+      path.join(staging, 'preview', screen.id + '.webp'),
+      Buffer.from(preview, 'base64'),
+    );
     console.log('Captured ' + screen.id);
   } finally {
     await context.close();
   }
 }
 async function prepare(page: Page, screen: Screen) {
+  if (screen.id === 'ai-assistant') {
+    const usage = page.locator('.MuiCard-root').filter({ hasText: en.aiDocs.title });
+    await usage.getByText(en.aiDocs.groupUsage, { exact: true }).waitFor();
+    await usage.getByRole('button', { name: en.aiDocs.refreshUsage, exact: true }).waitFor();
+    await usage.getByRole('columnheader', { name: en.aiDocs.missingTokens, exact: true }).waitFor();
+    if (/\p{Script=Cyrillic}/u.test(await usage.innerText()))
+      throw Error('Unexpected Russian text in the English AI usage panel');
+    const switches = page.locator('main .MuiSwitch-root input[aria-describedby]:visible');
+    await switches.first().waitFor();
+    const spaced = await switches.evaluateAll(
+      (inputs) =>
+        inputs.length >= 3 &&
+        inputs.every((input) => {
+          const label = (input as HTMLInputElement).labels?.[0];
+          const help = document.getElementById(input.getAttribute('aria-describedby') ?? '');
+          const row = label?.parentElement?.parentElement;
+          if (!row || !label || !help) return false;
+          const above = row.previousElementSibling?.getBoundingClientRect().bottom;
+          const below = row.nextElementSibling?.getBoundingClientRect().top;
+          return (
+            (above === undefined || label.getBoundingClientRect().top - above >= 10) &&
+            (below === undefined || below - help.getBoundingClientRect().bottom >= 10) &&
+            row.scrollWidth <= row.clientWidth + 1
+          );
+        }),
+    );
+    if (!spaced) throw Error('Crowded assistant switch rows or missing labels');
+  }
+  if (screen.id === 'telegram-tools') {
+    await page.getByRole('button', { name: 'Telegram tools', exact: true }).click();
+    await page.getByRole('button', { name: 'Reply', exact: true }).first().click();
+    await page
+      .getByRole('dialog')
+      .locator('textarea:visible')
+      .first()
+      .fill('Yes! We will share the slides and the recording here after the session.');
+  }
+  if (screen.id === 'fleet') {
+    // Show a loaded bot photo and the default icon side by side.
+    const photo = page.locator('main a[href="/bots/harbor"] img[src="/api/bots/harbor/avatar"]');
+    await photo.evaluate((image: HTMLImageElement) => image.decode());
+    await page.locator('main a[href="/bots/atlas"] .MuiAvatar-root > svg').waitFor();
+  }
   if (screen.id === 'dashboard') {
+    // Measure the rendered insets so MUI's outlined icon margins cannot crowd the border again.
+    const features = page.locator('main .MuiChip-clickable');
+    await features.first().waitFor();
+    const crowded = await features.evaluateAll((chips) =>
+      chips.some((chip) => {
+        const icon = chip.querySelector('.MuiChip-icon')?.getBoundingClientRect();
+        const label = chip.querySelector('.MuiChip-label');
+        if (!icon || !label) return true;
+        const box = chip.getBoundingClientRect();
+        const text = label.getBoundingClientRect();
+        const padding = getComputedStyle(label);
+        const left = icon.left - box.left;
+        const right = box.right - text.right + parseFloat(padding.paddingRight);
+        const gap = text.left - icon.right + parseFloat(padding.paddingLeft);
+        return (
+          left < 6 ||
+          Math.abs(left - right) > 1 ||
+          gap < 4 ||
+          label.scrollWidth > label.clientWidth + 1
+        );
+      }),
+    );
+    if (crowded) throw Error('Active feature chip spacing or label overflow');
+
     const sidebar = page.getByRole('navigation', { name: 'Primary', exact: true });
     const search = sidebar.getByRole('textbox', { name: 'Search modules…' });
     for (const [key, name] of [
@@ -149,7 +240,6 @@ async function prepare(page: Page, screen: Screen) {
     diagnostics: 'Bot Diagnostics & Health',
     presets: 'Apply Preset',
     simulator: 'Live Bot Simulator',
-    'module-help': 'Help',
     'schedule-editor': 'Schedule post',
     'drip-editor': 'Create message series',
     'menu-editor': 'Add',
@@ -157,6 +247,13 @@ async function prepare(page: Page, screen: Screen) {
     'mini-form': 'Workshop registration',
     'mini-shop': 'Field shop',
   };
+  if (screen.id === 'quick-reply') {
+    await page.getByRole('dialog').getByRole('button', { name: 'Use an example' }).click();
+  }
+  if (screen.id === 'module-help') {
+    await page.getByRole('button', { name: /^How to use / }).click();
+    await page.getByRole('dialog').getByRole('tabpanel').waitFor();
+  }
   if (buttons[screen.id])
     await page.getByRole('button', { name: buttons[screen.id], exact: true }).first().click();
   if (screen.id === 'clone' || screen.id === 'bot-templates') {
@@ -196,12 +293,17 @@ async function prepare(page: Page, screen: Screen) {
   const extra: Record<string, string> = {
     'operator-menu': 'Search modules and options',
     'operator-preferences': 'Personalize interface',
-    'asset-picker': 'Add asset',
+    'asset-picker': 'Media library',
     'member-record': 'Edit Morgan',
     'scan-wizard': 'Add account',
   };
   if (extra[screen.id])
     await page.getByRole('button', { name: extra[screen.id], exact: true }).first().click();
+  if (screen.id === 'asset-picker') {
+    const dialog = page.getByRole('dialog');
+    for (const name of ['Workshop handbook', 'Field notes.pdf'])
+      await dialog.getByRole('button', { name, exact: true }).click();
+  }
   if (screen.id === 'broadcast-review') {
     await page
       .getByRole('textbox', { name: 'Message text', exact: true })
@@ -219,6 +321,7 @@ async function prepare(page: Page, screen: Screen) {
     await page.getByRole('button', { name: 'Chat standings' }).click();
 }
 try {
+  await mkdir(path.join(staging, 'preview'));
   const failures = [];
   for (const screen of pending) {
     try {
@@ -233,11 +336,11 @@ try {
   await mkdir(path.join(output, 'preview'), { recursive: true });
   for (const screen of pending)
     await copyFile(
-      path.join(staging, screen.id + '.webp'),
+      path.join(staging, 'preview', screen.id + '.webp'),
       path.join(output, 'preview', screen.id + '.webp'),
     );
   for (const screen of pending)
-    await copyFile(path.join(staging, screen.id + '.jpg'), path.join(output, screen.id + '.jpg'));
+    await copyFile(path.join(staging, screen.id + '.webp'), path.join(output, screen.id + '.webp'));
   const readmePath = path.join(root, 'README.md');
   const readme = await readFile(readmePath, 'utf8');
   const marker = /<!-- studio-gallery:start -->[\s\S]*?<!-- studio-gallery:end -->/;
@@ -262,7 +365,7 @@ try {
               s.title +
               '](website/public/screens/' +
               s.id +
-              '.jpg)',
+              '.webp)',
           )
           .join('\n\n') +
         '\n\n</details>'

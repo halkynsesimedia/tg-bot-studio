@@ -1,45 +1,39 @@
+import { TelegramTools } from '../telegram/TelegramTools';
+import { FormProvider } from 'react-hook-form';
+import { ReplyEditor } from './support/ReplyEditor';
+import ModuleGuide from '../../components/ModuleGuide';
+import { useStudioForm, useFormField, z } from '../../hooks/useStudioForm';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  IconButton,
-  InputAdornment,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Chip, Stack, Typography } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
-import SendIcon from '@mui/icons-material/Send';
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../../services/api';
-import PageHeader from '../../components/PageHeader';
+import { read, command } from '../../services/query';
+import PageHeader from '../../components/ui/PageHeader';
 import { useSnackbar } from '../../context/SnackbarContext';
-import { useModuleDocs } from '../../context/ModuleDocsContext';
 import { formatDateTime } from '../../utils/format';
 import ModuleConfigPage from '../ModuleConfigPage';
 import { useLiveStream } from '../../hooks/useLiveStream';
 import { operationId } from '../../utils/operationId';
-import { useApi } from '../../hooks/useApi';
+import { useResource } from '../../services/query';
 import type { ModuleEntry } from '../../registry/modules';
 import { localizedErrorMessage } from '../../utils/errors';
 
-/**
- * Support thread summary.
- */
-interface SupportThread {
-  telegram_id: number;
-  sender_name: string | null;
-  message_count: number;
-  last_activity: string;
-  last_message: string | null;
-}
+import { Threads, type SupportThread } from './support/Threads';
+import { MessageBubble, type SupportMessage } from './support/MessageBubble';
+import { draftSchema, type ReplyDrafts, validation, empty, payload } from './support/draft';
+import { discardUploads } from './composer/Attachments';
 
+const draftsSchema = z.object({
+  drafts: z.record(z.string(), z.string()),
+  options: z.record(z.string(), draftSchema),
+});
+function restore<T>(key: string, schema: z.ZodType<T>) {
+  try {
+    return schema.parse(JSON.parse(sessionStorage.getItem(key) ?? '{}'));
+  } catch {
+    return {} as T;
+  }
+}
 /**
  * Open AI→Human escalation row.
  */
@@ -48,19 +42,6 @@ interface Escalation {
   escalatedAt: string;
   senderName: string | null;
   lastMessage: string | null;
-}
-
-/**
- * Support message row.
- */
-interface SupportMessage {
-  id: string;
-  telegram_id: number;
-  direction: string;
-  sender_name: string | null;
-  message_text: string | null;
-  media_type: string;
-  created_at: string;
 }
 
 /**
@@ -77,12 +58,12 @@ export default function SupportPage({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
-  const [threads, setThreads] = useState<SupportThread[]>([]);
-  const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [params, setParams] = useSearchParams();
-  const selectedUser = Number(params.get('person')) || null;
+  const selectedUser =
+    z.coerce.number().int().positive().safeParse(params.get('person')).data ?? null;
   const setSelectedUser = (id: number | null) => {
     setParams((current) => {
+      current = new URLSearchParams(current);
       if (id) current.set('person', String(id));
       else current.delete('person');
       return current;
@@ -90,26 +71,25 @@ export default function SupportPage({
   };
   const [error, setError] = useState<string | null>(null);
   const storageKey = 'studio-support-drafts/' + botId;
-  const [drafts, setDrafts] = useState<Record<string, string>>(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(storageKey) ?? '{}');
-    } catch {
-      return {};
-    }
-  });
+  const draftsFormState = useStudioForm<ReplyDrafts>(
+    () => ({
+      drafts: restore(storageKey, draftsSchema.shape.drafts),
+      options: restore(storageKey + '/options', draftsSchema.shape.options),
+    }),
+    draftsSchema,
+  );
+  const [options, setOptions] = useFormField(draftsFormState, 'options');
+  useEffect(() => {
+    sessionStorage.setItem(storageKey + '/options', JSON.stringify(options));
+  }, [options, storageKey]);
+  const [drafts, setDrafts] = useFormField(draftsFormState, 'drafts');
   useEffect(() => {
     sessionStorage.setItem(storageKey, JSON.stringify(drafts));
   }, [storageKey, drafts]);
   const draftKey = botId + '/' + selectedUser;
   const replyText = drafts[draftKey] ?? '';
-  const setReplyText = (text: string) =>
-    setDrafts((previous) => ({ ...previous, [draftKey]: text }));
-  const recipient =
-    threads.find((person) => person.telegram_id === selectedUser)?.sender_name ||
-    String(selectedUser ?? '');
   const [sending, setSending] = useState(false);
   const [copilotLoading, setCopilotLoading] = useState(false);
-  const { openDocs } = useModuleDocs();
 
   // Escalations load through the standard hook so failures surface with a
   // retry instead of silently hiding open escalations.
@@ -117,31 +97,35 @@ export default function SupportPage({
     data: escalationsData,
     error: escalationsError,
     reload: reloadEscalations,
-  } = useApi<Escalation[]>(`/api/bots/${botId}/support/escalations`, [botId]);
+  } = useResource<Escalation[]>(`/api/bots/${botId}/support/escalations`);
   const escalations = escalationsData ?? [];
 
-  const [listError, setListError] = useState(false);
-  const [listReady, setListReady] = useState(false);
-  const generation = useRef(0);
-  const loadData = useCallback((): void => {
-    const request = ++generation.current;
-    const path = selectedUser ? `threads/${selectedUser}/messages` : 'messages?limit=100';
-    Promise.all([
-      apiFetch<SupportThread[]>(`/api/bots/${botId}/support/threads`),
-      apiFetch<SupportMessage[]>(`/api/bots/${botId}/support/${path}`),
-    ])
-      .then(([people, rows]) => {
-        if (request !== generation.current) return;
-        setThreads(people);
-        setMessages(rows);
-        setListReady(true);
-        setListError(false);
-      })
-      .catch(() => {
-        if (request === generation.current) setListError(true);
-      });
-  }, [botId, selectedUser]);
-
+  const base = `/api/bots/${botId}/support/`;
+  const threadsQuery = useResource<SupportThread[]>(base + 'threads');
+  const messagesQuery = useResource<SupportMessage[]>(
+    base + (selectedUser ? `threads/${selectedUser}/messages` : 'messages?limit=100'),
+  );
+  const threads = threadsQuery.data ?? [],
+    messages = messagesQuery.data ?? [];
+  const recipient =
+    threads.find((person) => person.telegram_id === selectedUser)?.sender_name ||
+    String(selectedUser ?? '');
+  const listError = threadsQuery.error ?? messagesQuery.error;
+  const listReady = threadsQuery.data !== null && messagesQuery.data !== null;
+  const { reload: reloadThreads } = threadsQuery;
+  const { reload: reloadMessages } = messagesQuery;
+  const loadData = useCallback(() => {
+    reloadThreads();
+    reloadMessages();
+  }, [reloadThreads, reloadMessages]);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const lastThread = useRef<number | null>(null);
+  useEffect(() => {
+    if (!listReady) return;
+    if (selectedUser && window.matchMedia('(max-width:899px)').matches) titleRef.current?.focus();
+    if (!selectedUser && lastThread.current)
+      document.getElementById('thread-' + lastThread.current)?.focus();
+  }, [listReady, selectedUser]);
   /** Refetches everything (threads, messages, escalations). */
   const refreshAll = useCallback((): void => {
     loadData();
@@ -152,7 +136,6 @@ export default function SupportPage({
   useLiveStream('support', botId, refreshAll);
 
   useEffect(() => {
-    refreshAll();
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         refreshAll();
@@ -167,18 +150,57 @@ export default function SupportPage({
     ? messages.filter((message) => message.telegram_id === selectedUser)
     : messages;
 
+  const stream = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const newest = visible[0]?.id;
+  useEffect(() => {
+    follow.current = true;
+  }, [selectedUser]);
+  useEffect(() => {
+    if (stream.current && follow.current) stream.current.scrollTop = stream.current.scrollHeight;
+  }, [newest, selectedUser]);
+  const composeReply = (m: SupportMessage, summary: string) => {
+    const key = botId + '/' + m.telegram_id;
+    setOptions((all) => ({
+      ...all,
+      [key]: { ...(all[key] ?? empty), reply: { id: m.id, summary } },
+    }));
+    if (!selectedUser) setSelectedUser(m.telegram_id);
+    requestAnimationFrame(() => document.getElementById('support-draft')?.focus());
+  };
   const handleSendReply = async (): Promise<void> => {
-    if (!selectedUser || !replyText.trim() || sending) return;
+    const current = options[draftKey] ?? empty;
+    if (!selectedUser || validation(current, replyText) || sending) return;
+    const body = payload(current, replyText);
+    const fingerprint = JSON.stringify(body);
     const key = 'studio-delivery/support/' + draftKey;
     const previous = JSON.parse(sessionStorage.getItem(key) ?? 'null') as {
-      text: string;
+      fingerprint?: string;
+      text?: string;
       id: string;
     } | null;
-    const text = replyText.trim();
-    const requestId = previous?.text === text ? previous.id : operationId();
-    sessionStorage.setItem(key, JSON.stringify({ text, id: requestId }));
+
+    const plain = !body.files.length && !body.replyTo && !body.link && !body.silent && !body.extra;
+    const requestId =
+      previous && (previous.fingerprint === fingerprint || (plain && previous.text === body.text))
+        ? previous.id
+        : operationId();
+    sessionStorage.setItem(key, JSON.stringify({ fingerprint, id: requestId }));
     const delivered = () => {
       sessionStorage.removeItem(key);
+      discardUploads(current.files);
+      setOptions((all) => {
+        const latest = all[draftKey] ?? empty;
+        const next = { ...all };
+        if (JSON.stringify(latest) === JSON.stringify(current)) delete next[draftKey];
+        else
+          next[draftKey] = {
+            ...latest,
+            files: latest.files.filter((f) => !current.files.some((sent) => sent.id === f.id)),
+          };
+        return next;
+      });
+      follow.current = true;
       setDrafts((previous) =>
         previous[draftKey] === replyText ? { ...previous, [draftKey]: '' } : previous,
       );
@@ -187,13 +209,13 @@ export default function SupportPage({
     setSending(true);
     setError(null);
     try {
-      await apiFetch(`/api/bots/${botId}/support/reply`, {
+      await command(`/api/bots/${botId}/support/reply`, {
         method: 'POST',
-        body: JSON.stringify({ telegramId: selectedUser, text, requestId }),
+        body: JSON.stringify({ telegramId: selectedUser, ...body, requestId }),
       });
       delivered();
     } catch (err: unknown) {
-      const receipt = await apiFetch<{ state: string }>(
+      const receipt = await read<{ state: string }>(
         `/api/bots/${botId}/support/reply/${requestId}`,
       ).catch(() => null);
       if (receipt?.state === 'sent') delivered();
@@ -213,12 +235,16 @@ export default function SupportPage({
     setCopilotLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ draft: string }>(`/api/bots/${botId}/support/copilot/draft`, {
+      const res = await command<{ draft: string }>(`/api/bots/${botId}/support/copilot/draft`, {
         method: 'POST',
         body: JSON.stringify({ telegramId: selectedUser }),
       });
       if (res?.draft) {
-        setReplyText(res.draft);
+        setDrafts((previous) =>
+          (previous[draftKey] ?? '') === replyText
+            ? { ...previous, [draftKey]: res.draft }
+            : previous,
+        );
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
@@ -229,7 +255,7 @@ export default function SupportPage({
 
   const handleResolveEscalation = async (telegramId: number): Promise<void> => {
     try {
-      await apiFetch(`/api/bots/${botId}/support/escalations/${telegramId}/resolve`, {
+      await command(`/api/bots/${botId}/support/escalations/${telegramId}/resolve`, {
         method: 'POST',
       });
       showSuccess(t('support.resolved'));
@@ -244,8 +270,7 @@ export default function SupportPage({
       <PageHeader
         title={module.name}
         subtitle={module.description}
-        guide={module}
-        onDocs={() => openDocs(module)}
+        guide={module && <ModuleGuide entry={module} key={module.key} />}
       />
       {(error || escalationsError) && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -358,13 +383,13 @@ export default function SupportPage({
       {!listReady && !listError && <Typography role="status">{t('common.loading')}</Typography>}
       {listError && (
         <Alert
-          severity="error"
+          severity={listReady ? 'warning' : 'error'}
           action={<Button onClick={refreshAll}>{t('actions.refresh')}</Button>}
         >
           {t('ux.listFailed')}
         </Alert>
       )}
-      {listReady && !listError && (
+      {(listReady || (selectedUser && threadsQuery.data)) && (
         <Stack
           direction={{ xs: 'column', md: 'row' }}
           spacing={2}
@@ -373,80 +398,37 @@ export default function SupportPage({
           }}
         >
           {/* Threads list */}
-          <Card sx={{ width: { xs: '100%', md: 320 }, flexShrink: 0 }}>
+          <Card
+            sx={{
+              display: { xs: selectedUser ? 'none' : 'block', md: 'block' },
+              width: { xs: '100%', md: 320 },
+              flexShrink: 0,
+            }}
+          >
             <CardContent>
-              <Typography variant="subtitle2" sx={{ mb: 1 }} component="h3">
-                {t('support.conversations', { count: threads.length })}
-              </Typography>
-              <Stack spacing={1} sx={{ maxHeight: 600, overflowY: 'auto', pr: 0.5 }}>
-                {threads.map((thread) => (
-                  <Box
-                    key={thread.telegram_id}
-                    component="button"
-                    type="button"
-                    onClick={() => setSelectedUser(thread.telegram_id)}
-                    sx={{
-                      p: 1.25,
-                      textAlign: 'left',
-                      color: 'inherit',
-                      borderRadius: 1.5,
-                      cursor: 'pointer',
-                      border: '1px solid',
-                      borderColor: selectedUser === thread.telegram_id ? 'primary.main' : 'divider',
-                      bgcolor:
-                        selectedUser === thread.telegram_id
-                          ? 'action.selected'
-                          : 'background.paper',
-                      '&:hover': { bgcolor: 'action.hover' },
-                    }}
-                  >
-                    <Typography
-                      variant="body2"
-                      noWrap
-                      sx={{
-                        fontWeight: 600,
-                      }}
-                    >
-                      {thread.sender_name ?? t('support.userFallback', { id: thread.telegram_id })}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      noWrap
-                      sx={{
-                        color: 'text.secondary',
-                        display: 'block',
-                      }}
-                    >
-                      {thread.last_message ?? t('support.mediaPlaceholder')}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        color: 'text.secondary',
-                      }}
-                    >
-                      {t('support.msgsCount', { count: thread.message_count })} •{' '}
-                      {formatDateTime(thread.last_activity)}
-                    </Typography>
-                  </Box>
-                ))}
-                {threads.length === 0 && (
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: 'text.secondary',
-                    }}
-                  >
-                    {t('common.empty')}
-                  </Typography>
-                )}
-              </Stack>
+              <Threads
+                threads={threads}
+                selected={selectedUser}
+                select={(id) => {
+                  lastThread.current = id;
+                  setSelectedUser(id);
+                }}
+              />
             </CardContent>
           </Card>
 
           {/* Messages and Web Reply Composer */}
-          <Card sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
+          <Card
+            sx={{
+              flexGrow: 1,
+              minWidth: 0,
+              display: !selectedUser && !threads.length && !messages.length ? 'none' : 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            <CardContent
+              sx={{ minWidth: 0, flexGrow: 1, display: 'flex', flexDirection: 'column' }}
+            >
               <Stack
                 direction="row"
                 sx={{
@@ -455,9 +437,19 @@ export default function SupportPage({
                   mb: 2,
                 }}
               >
-                <Typography variant="subtitle2" component="h3">
+                <Typography ref={titleRef} tabIndex={-1} variant="subtitle2" component="h3">
                   {selectedUser ? recipient : t('support.allMessages')}
                 </Typography>
+                {selectedUser && (
+                  <TelegramTools
+                    compact
+                    support
+                    botId={botId}
+                    target={String(selectedUser)}
+                    title={recipient}
+                    type="private"
+                  />
+                )}
                 {selectedUser && (
                   <Chip
                     size="small"
@@ -469,13 +461,18 @@ export default function SupportPage({
 
               {/* Message bubble stream */}
               <Stack
+                ref={stream}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+                }}
                 tabIndex={0}
                 role="region"
                 aria-label={t('support.allMessages')}
                 spacing={1}
                 sx={{
                   flexGrow: 1,
-                  maxHeight: 450,
+                  maxHeight: { xs: '35dvh', md: 450 },
                   overflowY: 'auto',
                   p: 1.5,
                   bgcolor: (th) =>
@@ -484,31 +481,27 @@ export default function SupportPage({
                   mb: 2,
                 }}
               >
-                {visible.slice(0, 150).map((message) => (
-                  <Box
-                    key={message.id}
-                    sx={{
-                      alignSelf: message.direction === 'out' ? 'flex-end' : 'flex-start',
-                      maxWidth: '80%',
-                      p: 1.5,
-                      borderRadius: 2,
-                      bgcolor: message.direction === 'out' ? 'primary.main' : 'background.paper',
-                      color: message.direction === 'out' ? 'primary.contrastText' : 'text.primary',
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
-                    }}
-                  >
-                    <Typography variant="caption" sx={{ opacity: 0.8, display: 'block' }}>
-                      {message.direction === 'out'
-                        ? t('support.admin')
-                        : (message.sender_name ?? t('support.user'))}{' '}
-                      • {formatDateTime(message.created_at)}
-                    </Typography>
-                    <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-                      {message.message_text ??
-                        t('support.mediaTypePlaceholder', { type: message.media_type })}
-                    </Typography>
-                  </Box>
-                ))}
+                {visible
+                  .slice()
+                  .reverse()
+                  .map((message) => (
+                    <MessageBubble
+                      key={message.id}
+                      message={message}
+                      base={base}
+                      refresh={refreshAll}
+                      onReply={(summary) => composeReply(message, summary)}
+                      quoted={
+                        message.telegram?.replyTo
+                          ? visible.find(
+                              (row) =>
+                                row.telegram_id === message.telegram_id &&
+                                row.user_message_id === message.telegram?.replyTo,
+                            )
+                          : undefined
+                      }
+                    />
+                  ))}
                 {visible.length === 0 && (
                   <Typography
                     variant="body2"
@@ -525,84 +518,18 @@ export default function SupportPage({
 
               {/* Web Reply Box (Enabled when a conversation is selected) */}
               {selectedUser ? (
-                <Box sx={{ mt: 'auto', pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
-                  {/* Copilot and Canned Replies bar */}
-                  <Stack
-                    direction="row"
-                    spacing={1}
-                    sx={{
-                      alignItems: 'center',
-                      mb: 1.5,
-                      flexWrap: 'wrap',
-                      gap: 0.5,
-                    }}
-                  >
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      color="secondary"
-                      startIcon={
-                        copilotLoading ? <CircularProgress size={14} /> : <AutoAwesomeIcon />
-                      }
-                      onClick={handleCopilotDraft}
-                      disabled={copilotLoading}
-                      sx={{ textTransform: 'none', fontWeight: 600 }}
-                    >
-                      {copilotLoading ? t('support.copilotLoading') : t('support.copilot')}
-                    </Button>
-                    <Chip
-                      size="small"
-                      label={t('support.quickHello')}
-                      onClick={() => setReplyText(t('support.cannedGreeting'))}
-                    />
-                    <Chip
-                      size="small"
-                      label={t('support.quickThanks')}
-                      onClick={() => setReplyText(t('support.cannedThanks'))}
-                    />
-                    <Chip
-                      size="small"
-                      label={t('support.quickEscalate')}
-                      onClick={() => setReplyText(t('support.cannedEscalate'))}
-                    />
-                  </Stack>
-
-                  {/* Input area */}
-                  <TextField
-                    fullWidth
-                    multiline
-                    minRows={2}
-                    maxRows={5}
-                    size="small"
-                    label={t('ux.replyTo', { name: recipient })}
-                    placeholder={t('support.replyPlaceholder')}
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                        void handleSendReply();
-                      }
-                    }}
-                    helperText={t('support.replyHelper')}
-                    slotProps={{
-                      input: {
-                        endAdornment: (
-                          <InputAdornment position="end">
-                            <IconButton
-                              color="primary"
-                              onClick={() => void handleSendReply()}
-                              disabled={!replyText.trim() || sending}
-                              title={t('ux.sendTo', { name: recipient })}
-                              aria-label={t('ux.sendTo', { name: recipient })}
-                            >
-                              {sending ? <CircularProgress size={20} /> : <SendIcon />}
-                            </IconButton>
-                          </InputAdornment>
-                        ),
-                      },
-                    }}
+                <FormProvider {...draftsFormState}>
+                  <ReplyEditor
+                    botId={botId}
+                    key={draftKey}
+                    draftKey={draftKey}
+                    recipient={recipient}
+                    sending={sending}
+                    copilotLoading={copilotLoading}
+                    onSend={handleSendReply}
+                    onSuggest={handleCopilotDraft}
                   />
-                </Box>
+                </FormProvider>
               ) : (
                 <Box
                   sx={{ p: 2, textAlign: 'center', bgcolor: 'background.default', borderRadius: 2 }}

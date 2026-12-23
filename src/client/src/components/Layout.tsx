@@ -1,8 +1,10 @@
+import { MenuIndicator, NotificationProvider } from '../pages/notifications/summary';
+import { WorkspaceOutlet } from './WorkspaceOutlet';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocalizedModule } from '../registry/localize';
 import TelegramOperatorLayout from '../telegram/TelegramOperatorLayout';
 import { isOperatorWebApp } from '../telegram/operator-webapp';
-import { Outlet, useLocation, Link as RouterLink } from 'react-router-dom';
+import { useLocation, Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -35,7 +37,11 @@ const SIDEBAR_COLLAPSED_KEY = 'studio-sidebar-collapsed';
  * @returns {React.ReactElement} The layout.
  */
 export default function Layout(): React.ReactElement {
-  return isOperatorWebApp() ? <TelegramOperatorLayout /> : <DashboardLayout />;
+  return (
+    <NotificationProvider>
+      {isOperatorWebApp() ? <TelegramOperatorLayout /> : <DashboardLayout />}
+    </NotificationProvider>
+  );
 }
 
 /** Existing responsive web shell, unchanged for browsers outside Telegram. */
@@ -43,7 +49,7 @@ function DashboardLayout(): React.ReactElement {
   const { t } = useTranslation();
   const theme = useTheme();
   const location = useLocation();
-  const { activeBot, setActiveBotId, bots, loading: botsLoading, error: botsError } = useBots();
+  const { activeBot, bots, loading: botsLoading, error: botsError } = useBots();
   const [, root, routeBot, area, key] = location.pathname.split('/');
   const missingBot =
     root === 'bots' &&
@@ -53,7 +59,6 @@ function DashboardLayout(): React.ReactElement {
     !bots.some((bot) => bot.id === routeBot);
   const feature = useLocalizedModule(area === 'm' ? key : '');
   const routeLabels: Record<string, string> = {
-    reply: 'guide.reply',
     modules: 'nav.modules',
     'mini-apps': 'nav.miniApps',
     connections: 'guide.group',
@@ -63,7 +68,15 @@ function DashboardLayout(): React.ReactElement {
     root === 'bots'
       ? (feature?.name ??
         t(area === 'm' ? 'ux.featureMissing' : (routeLabels[area] ?? 'nav.botDashboard')))
-      : t(root === 'security' ? 'nav.security' : root ? 'ux.pageMissing' : 'nav.overview');
+      : t(
+          root === 'notifications'
+            ? 'notifications.title'
+            : root === 'security'
+              ? 'nav.security'
+              : root
+                ? 'ux.pageMissing'
+                : 'nav.overview',
+        );
   const botName = routeBot === activeBot?.id ? activeBot?.name : undefined;
   useEffect(() => {
     document.title = [missingBot ? t('ux.botMissing') : title, botName, 'Telegram Bot Studio']
@@ -75,16 +88,6 @@ function DashboardLayout(): React.ReactElement {
   const [collapsed, setCollapsed] = useState<boolean>(
     () => window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1',
   );
-
-  useEffect(() => {
-    const match = location.pathname.match(/^\/bots\/([^/]+)/);
-    if (match && match[1]) {
-      const routeBotId = match[1];
-      if (activeBot?.id !== routeBotId) {
-        setActiveBotId(routeBotId);
-      }
-    }
-  }, [location.pathname, activeBot?.id, setActiveBotId]);
 
   const toggleCollapsed = useCallback((): void => {
     setCollapsed((current) => {
@@ -126,24 +129,26 @@ function DashboardLayout(): React.ReactElement {
       )}
 
       {/* Temporary drawer below md */}
-      <Drawer
-        variant="temporary"
-        open={isCompact && drawerOpen}
-        onClose={closeDrawer}
-        ModalProps={{ keepMounted: true }}
-        slotProps={{ paper: { id: 'app-sidebar' } }}
-        sx={{
-          display: { xs: 'block', md: 'none' },
-          '& .MuiDrawer-paper': {
-            boxSizing: 'border-box',
-            width: SIDEBAR_WIDTH,
-            borderRight: '1px solid',
-            borderColor: 'divider',
-          },
-        }}
-      >
-        <Sidebar onNavigate={closeDrawer} />
-      </Drawer>
+      {isCompact && (
+        <Drawer
+          variant="temporary"
+          open={drawerOpen}
+          onClose={closeDrawer}
+          ModalProps={{ keepMounted: true }}
+          slotProps={{ paper: { id: 'app-sidebar' } }}
+          sx={{
+            display: { xs: 'block', md: 'none' },
+            '& .MuiDrawer-paper': {
+              boxSizing: 'border-box',
+              width: SIDEBAR_WIDTH,
+              borderRight: '1px solid',
+              borderColor: 'divider',
+            },
+          }}
+        >
+          <Sidebar onNavigate={closeDrawer} />
+        </Drawer>
+      )}
 
       {/* Main content view */}
       <Box
@@ -198,7 +203,9 @@ function DashboardLayout(): React.ReactElement {
                 },
               })}
             >
-              <MenuIcon fontSize="small" />
+              <MenuIndicator>
+                <MenuIcon fontSize="small" />
+              </MenuIndicator>
             </IconButton>
 
             <Box
@@ -302,7 +309,7 @@ function DashboardLayout(): React.ReactElement {
               {t('ux.botMissing')}
             </Alert>
           ) : (
-            <Outlet />
+            <WorkspaceOutlet />
           )}
         </Box>
         <BotSimulatorDrawer />

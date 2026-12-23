@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import type { MediaAsset } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { BotScopedCrudModel } from '../../database/crud.model';
@@ -17,6 +17,25 @@ export class MediaAssetModel extends BotScopedCrudModel<MediaAsset> {
 
   protected override readonly delegate = this.prisma.mediaAsset;
 
+  async modify(
+    botId: string,
+    ids: string[],
+    patch: {
+      name?: string;
+      folder?: string | null;
+      tags?: string | null;
+      favorite?: boolean;
+    } | null,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const where = { botId, id: { in: ids } };
+      const result = patch
+        ? await tx.mediaAsset.updateMany({ where, data: patch })
+        : await tx.mediaAsset.deleteMany({ where });
+      if (result.count !== ids.length) throw new NotFoundException('Selection changed');
+      return result;
+    });
+  }
   /**
    * Creates an asset.
    * @param {object} data - Asset fields.

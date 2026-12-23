@@ -1,10 +1,13 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import { TargetShortcuts } from './TargetShortcuts';
-import React, { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Autocomplete, Button, Stack, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useConnections, type ChatConnection } from '../context/ConnectionsContext';
-import { apiFetch } from '../services/api';
+import { useResource, command } from '../services/query';
 import { localizedErrorMessage } from '../utils/errors';
+
+const referenceSchema = z.object({ reference: z.string() });
 
 interface Discovery {
   chatId: string;
@@ -33,10 +36,11 @@ export function SchedulerTargets({
 }) {
   const { t } = useTranslation();
   const { connections, refresh, loading, loadError } = useConnections();
-  const [pending, setPending] = useState<Discovery[]>([]);
-  const [reference, setReference] = useState('');
+
+  const referenceFormState = useStudioForm(() => ({ reference: '' }), referenceSchema);
+  const [reference, setReference] = useFormField(referenceFormState, 'reference');
   const [error, setError] = useState('');
-  const [discoveryFailed, setDiscoveryFailed] = useState(false);
+
   const base = '/api/bots/' + botId + '/connections';
   const active = connections.filter(
     (row) =>
@@ -46,20 +50,10 @@ export function SchedulerTargets({
   );
   const options = new Map(active.map((row) => [String(row.chat_id ?? row.chatId), row]));
   const all = [...options.keys()];
-  useEffect(() => {
-    const controller = new AbortController();
-    apiFetch<Discovery[]>(base + '/discoveries', { signal: controller.signal })
-      .then((rows) => {
-        if (controller.signal.aborted) return;
-        setDiscoveryFailed(false);
-        setPending(rows.filter((row) => !row.rejected && row.type === 'channel'));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setDiscoveryFailed(true);
-      });
-    return () => controller.abort();
-  }, [base, connections]);
-
+  const { data: discoveries, error: discoveryFailed } = useResource<Discovery[]>(
+    base + '/discoveries',
+  );
+  const pending = (discoveries ?? []).filter((row) => !row.rejected && row.type === 'channel');
   async function connect(pendingId?: string) {
     if (busy) return;
     onBusyChange(true);
@@ -67,12 +61,12 @@ export function SchedulerTargets({
     try {
       let id = pendingId;
       if (id) {
-        await apiFetch(base + '/discoveries/' + id, {
+        await command(base + '/discoveries/' + id, {
           method: 'POST',
           body: JSON.stringify({ approve: true }),
         });
       } else {
-        const row = await apiFetch<ChatConnection>(base + '/channel', {
+        const row = await command<ChatConnection>(base + '/channel', {
           method: 'POST',
           body: JSON.stringify({ chatId: reference.trim() }),
         });
@@ -80,6 +74,10 @@ export function SchedulerTargets({
         setReference('');
       }
       const updated = await refresh(botId);
+      if (!updated) {
+        setError(t('studio.savedRefreshFailed'));
+        return;
+      }
       if (
         id &&
         !excluded.includes(id) &&

@@ -1,3 +1,4 @@
+import { useStudioForm, useFormField, z } from '../hooks/useStudioForm';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
@@ -29,11 +30,20 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import SourceIcon from '@mui/icons-material/Source';
 import { useTranslation } from 'react-i18next';
-import { apiFetch } from '../services/api';
-import ConfirmDialog from './ConfirmDialog';
+import { read, command } from '../services/query';
+import ConfirmDialog from './ui/ConfirmDialog';
 import AiGenerateButton from './AiGenerateButton';
 import { useSnackbar } from '../context/SnackbarContext';
+import { formatNumber } from '../utils/format';
 import { localizedErrorMessage } from '../utils/errors';
+
+const newTitleSchema = z.object({
+  newTitle: z.string(),
+  newContent: z.string(),
+  newTags: z.string(),
+});
+const testQuestionSchema = z.object({ testQuestion: z.string() });
+const periodSchema = z.object({ period: z.string() });
 
 interface KnowledgeDoc {
   id: string;
@@ -69,12 +79,17 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
   const [editingDocId, setEditingDocId] = useState<string | null>(null);
   const [docToView, setDocToView] = useState<KnowledgeDoc | null>(null);
   const [docToDelete, setDocToDelete] = useState<KnowledgeDoc | null>(null);
-  const [newTitle, setNewTitle] = useState('');
-  const [newContent, setNewContent] = useState('');
-  const [newTags, setNewTags] = useState('');
+  const newTitleFormState = useStudioForm(
+    () => ({ newTitle: '', newContent: '', newTags: '' }),
+    newTitleSchema,
+  );
+  const [newTitle, setNewTitle] = useFormField(newTitleFormState, 'newTitle');
+  const [newContent, setNewContent] = useFormField(newTitleFormState, 'newContent');
+  const [newTags, setNewTags] = useFormField(newTitleFormState, 'newTags');
 
   // Interactive RAG test state
-  const [testQuestion, setTestQuestion] = useState('');
+  const testQuestionFormState = useStudioForm(() => ({ testQuestion: '' }), testQuestionSchema);
+  const [testQuestion, setTestQuestion] = useFormField(testQuestionFormState, 'testQuestion');
   const [testAnswer, setTestAnswer] = useState<string | null>(null);
   const [testSources, setTestSources] = useState<TestSource[]>([]);
   const [testLoading, setTestLoading] = useState(false);
@@ -90,7 +105,8 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
     missing: number;
   };
   const [groupRows, setGroupRows] = useState<GroupUsage[]>([]);
-  const [period, setPeriod] = useState('today');
+  const periodFormState = useStudioForm(() => ({ period: 'today' }), periodSchema);
+  const [period, setPeriod] = useFormField(periodFormState, 'period');
   const [groupError, setGroupError] = useState('');
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
@@ -100,7 +116,7 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
     let active = true;
     setGroupError('');
     setGroupRows([]);
-    apiFetch<GroupUsage[]>(
+    read<GroupUsage[]>(
       '/api/bots/' +
         botId +
         '/ai-assistant/group-usage?since=' +
@@ -121,14 +137,14 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
 
   const loadDocs = useCallback(() => {
     setLoading(true);
-    apiFetch<KnowledgeDoc[]>(`/api/bots/${botId}/ai-assistant/docs`)
+    read<KnowledgeDoc[]>(`/api/bots/${botId}/ai-assistant/docs`)
       .then(setDocs)
       .catch((err: Error) => setError(localizedErrorMessage(err)))
       .finally(() => setLoading(false));
   }, [botId]);
 
   const loadMetrics = useCallback(() => {
-    apiFetch<AiMetrics>(`/api/bots/${botId}/ai-assistant/metrics?days=7`)
+    read<AiMetrics>(`/api/bots/${botId}/ai-assistant/metrics?days=7`)
       .then(setMetrics)
       .catch(() => undefined);
   }, [botId]);
@@ -158,7 +174,7 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
     if (!newTitle.trim() || !newContent.trim()) return;
     try {
       if (editingDocId) {
-        await apiFetch(`/api/bots/${botId}/ai-assistant/docs/${editingDocId}`, {
+        await command(`/api/bots/${botId}/ai-assistant/docs/${editingDocId}`, {
           method: 'PUT',
           body: JSON.stringify({
             title: newTitle.trim(),
@@ -168,7 +184,7 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
         });
         showSuccess(t('aiDocs.updated'));
       } else {
-        await apiFetch(`/api/bots/${botId}/ai-assistant/docs`, {
+        await command(`/api/bots/${botId}/ai-assistant/docs`, {
           method: 'POST',
           body: JSON.stringify({
             title: newTitle.trim(),
@@ -195,7 +211,7 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
     if (!docToDelete) return;
     const target = docToDelete;
     try {
-      await apiFetch(`/api/bots/${botId}/ai-assistant/docs/${target.id}`, {
+      await command(`/api/bots/${botId}/ai-assistant/docs/${target.id}`, {
         method: 'DELETE',
       });
       showSuccess(t('aiDocs.deleted'));
@@ -215,7 +231,7 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
     setTestSources([]);
     setError(null);
     try {
-      const res = await apiFetch<{ reply: string; sources: TestSource[] }>(
+      const res = await command<{ reply: string; sources: TestSource[] }>(
         `/api/bots/${botId}/ai-assistant/test`,
         {
           method: 'POST',
@@ -236,7 +252,7 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
   const handleReindex = async () => {
     setReindexing(true);
     try {
-      const res = await apiFetch<{ chunks: number }>(
+      const res = await command<{ chunks: number }>(
         `/api/bots/${botId}/ai-assistant/docs/reindex`,
         { method: 'POST' },
       );
@@ -298,24 +314,26 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
           </Stack>
 
           <Typography variant="body2">
-            Для групповых ответов добавьте документу тег group:ID_чата с числовым Telegram ID
-            группы. Содержимое таких документов доступно участникам соответствующего чата.
+            {t('aiDocs.groupTagHelp', { tag: 'group:-1001234567890' })}
           </Typography>
-          <Typography variant="subtitle1">Расход ИИ в группах</Typography>
+          <Typography variant="subtitle1">{t('aiDocs.groupUsage')}</Typography>
           <Stack direction="row" spacing={1}>
             <Button
               variant={period === 'today' ? 'contained' : 'text'}
               onClick={() => setPeriod('today')}
             >
-              Сегодня
+              {t('aiDocs.today')}
             </Button>
             <Button
               variant={period === 'week' ? 'contained' : 'text'}
               onClick={() => setPeriod('week')}
             >
-              7 дней
+              {t('aiDocs.lastWeek')}
             </Button>
-            <IconButton aria-label="Обновить расход" onClick={() => setRefresh((n) => n + 1)}>
+            <IconButton
+              aria-label={t('aiDocs.refreshUsage')}
+              onClick={() => setRefresh((n) => n + 1)}
+            >
               <RefreshIcon />
             </IconButton>
           </Stack>
@@ -325,20 +343,24 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
             <Box sx={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', textAlign: 'left', borderSpacing: 8 }}>
                 <caption style={{ textAlign: 'left' }}>
-                  Всего запросов: {groupRows.reduce((s, r) => s + r.requests, 0)} · учтено токенов:{' '}
-                  {groupRows.reduce((s, r) => s + r.input + r.output, 0)}
+                  {t('aiDocs.usageSummary', {
+                    requests: formatNumber(groupRows.reduce((sum, row) => sum + row.requests, 0)),
+                    tokens: formatNumber(
+                      groupRows.reduce((sum, row) => sum + row.input + row.output, 0),
+                    ),
+                  })}
                 </caption>
                 <thead>
                   <tr>
                     {[
-                      'Telegram ID',
-                      'Чат',
-                      'Модель',
-                      'Запросы',
-                      'Входные токены',
-                      'Выходные токены',
-                      'Ошибки',
-                      'Без данных о токенах',
+                      t('aiDocs.userId'),
+                      t('aiDocs.chatId'),
+                      t('aiDocs.model'),
+                      t('aiDocs.requests'),
+                      t('aiDocs.inputTokens'),
+                      t('aiDocs.outputTokens'),
+                      t('aiDocs.errors'),
+                      t('aiDocs.missingTokens'),
                     ].map((label) => (
                       <th key={label}>{label}</th>
                     ))}
@@ -350,20 +372,20 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
                       <td>{r.user}</td>
                       <td>{r.chat}</td>
                       <td>{r.model}</td>
-                      <td>{r.requests}</td>
-                      <td>{r.input}</td>
-                      <td>{r.output}</td>
-                      <td>{r.errors}</td>
-                      <td>{r.missing}</td>
+                      <td>{formatNumber(r.requests)}</td>
+                      <td>{formatNumber(r.input)}</td>
+                      <td>{formatNumber(r.output)}</td>
+                      <td>{formatNumber(r.errors)}</td>
+                      <td>{formatNumber(r.missing)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </Box>
           ) : (
-            <Typography variant="body2">За этот период обращений пока нет.</Typography>
+            <Typography variant="body2">{t('aiDocs.noUsage')}</Typography>
           )}
-          {metrics && <Typography variant="subtitle2">Личные диалоги за 7 дней</Typography>}
+          {metrics && <Typography variant="subtitle2">{t('aiDocs.privateUsage')}</Typography>}
           {metrics && (
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
               <Chip size="small" label={t('aiDocs.metricRequests', { count: metrics.requests })} />
@@ -480,7 +502,7 @@ export default function AiKnowledgeDocsManager({ botId }: { botId: string }): Re
                       const titleMatch = text.match(/^#\s+(.+)$/m);
                       const title = (titleMatch?.[1] ?? 'AI FAQ Draft').trim();
                       const body = titleMatch ? text.replace(titleMatch[0], '').trim() : text;
-                      void apiFetch(`/api/bots/${botId}/ai-assistant/docs`, {
+                      void command(`/api/bots/${botId}/ai-assistant/docs`, {
                         method: 'POST',
                         body: JSON.stringify({ title, content: body, tags: 'faq' }),
                       })

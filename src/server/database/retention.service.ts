@@ -1,3 +1,4 @@
+import { recordRuntimeNotice } from '../notifications/runtime';
 import { GameMemory } from '../modules/ai-assistant/game-memory';
 import { pruneGames } from '../modules/ai-assistant/ai-games.controller';
 import { Injectable, Logger, OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
@@ -75,6 +76,13 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
 
       const passes: Array<[string, number, () => Promise<number>]> = [['ai_games', 7, pruneGames]];
 
+      // Outstanding chat approvals stay visible until the chat is reviewed or leaves.
+      passes.push([
+        'studio_notifications',
+        30,
+        () => this.prisma.$executeRaw`
+        DELETE FROM studio_notifications WHERE kind<>'discovery' AND created_at<datetime('now','-30 days')`,
+      ]);
       const formDays = this.window('RETENTION_FORMS_DAYS', 0);
       const formCutoff = lt(formDays);
       // Failed deliveries can still contain answers or support messages. Apply the same
@@ -359,6 +367,7 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
       });
       this.logger.log(`Nightly backup created: ${info.filename}`);
     } catch (error) {
+      await recordRuntimeNotice(this.prisma, 'backupFailed', null, today);
       this.logger.warn(
         `Nightly backup failed: ${error instanceof Error ? error.message : String(error)}`,
       );

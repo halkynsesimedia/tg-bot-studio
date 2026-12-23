@@ -1,7 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext } from 'react';
 import { useMatch } from 'react-router-dom';
 import { useConnections } from './ConnectionsContext';
-import { apiFetch } from '../services/api';
+import { useResource } from '../services/query';
 
 interface ChatModule {
   key: string;
@@ -21,32 +21,15 @@ function useWorkspace() {
   );
   const endpoint =
     botId && connectionId ? `/api/bots/${botId}/connections/${connectionId}/modules` : undefined;
-  const [state, setState] = useState<{ endpoint: string; modules: ChatModule[]; error: boolean }>();
-  const [revision, setRevision] = useState(0);
-  const refresh = useCallback(() => setRevision((value) => value + 1), []);
-
-  useEffect(() => {
-    if (!endpoint) return;
-    const controller = new AbortController();
-    apiFetch<ChatModule[]>(endpoint, { signal: controller.signal })
-      .then((modules) => {
-        if (!controller.signal.aborted) setState({ endpoint, modules, error: false });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ endpoint, modules: [], error: true });
-      });
-    return () => controller.abort();
-  }, [endpoint, revision]);
-
-  const current = state?.endpoint === endpoint ? state : undefined;
+  const { data, error, reload: refresh } = useResource<ChatModule[]>(endpoint ?? null);
   return {
     botId,
     connectionId,
     moduleKey,
     connection,
     connectionsLoading,
-    modules: current?.modules,
-    error: current?.error,
+    modules: data ?? undefined,
+    error: !!error,
     refresh,
   };
 }

@@ -13,8 +13,8 @@ export const moduleGuides = {
     prerequisites:
       'Register a running bot. For rules in groups, make sure the bot can receive the messages the rule should match.',
     setup: [
-      'Enable Commands & Auto-Responder and choose the Quick Reply editor for a simple rule or open the rules list for advanced options.',
-      'Enter a command such as /guide, a keyword, or the list of aliases you want to match. Set the match mode and choose private chats, groups, or both. Optionally restrict the rule to a connected chat.',
+      'Open Commands & Auto-Responder. Choose Quick reply to match one entire message. Save and test here creates a live rule, enables the module if needed and checks the reply in the simulator.',
+      'For more control, choose Add rule. Enter a command such as /guide, a keyword, or a comma-separated list of aliases. Set the match mode and choose private chats, groups, or both. Optionally restrict the rule to a connected chat.',
       'Add the reply text and optional media or buttons. Save and run the trigger in the simulator on the same chat surface.',
     ],
     operation: [
@@ -34,17 +34,21 @@ export const moduleGuides = {
     prerequisites:
       'Use a running bot with an audience that has already started or interacted with it in private chat. Audience segments use language and recent activity.',
     setup: [
-      'Compose the announcement. Add optional media, inline buttons and personalization placeholders.',
+      'Choose text and media, a quiz, poll, location, venue, contact, dice, game, widget or a public channel post. Use Media library to upload or reuse files. You can also drop or paste attachments or supply a URL or Telegram file ID. For a live photo choose the video first and then its still photo.',
       'Choose the audience. For an A/B experiment, enter two or three variants and configure the test split.',
-      'Open Review announcement to inspect the audience and message. Confirm delivery after reviewing the recipient count.',
+      'Leave the delivery time empty for immediate delivery or choose a future time in the displayed local time zone. Review the count, buttons, media, Stars price and each variant before confirming. Cancel pending jobs in History.',
     ],
     operation: [
+      'Choose plain text, HTML or MarkdownV2. Rich HTML and Markdown use the rich message method without separate attachments. Captions allow 1,024 characters. Group 2–10 photos and videos, only files or only audio. Albums cannot carry keyboards. Send stickers and video notes without captions. For paid photos or videos, each recipient must unlock the content for the selected Stars price.',
+      'Use Buttons and keyboard for URLs, callbacks, HTTPS Mini Apps, copy buttons, a custom reply keyboard, keyboard removal or a reply prompt. Callbacks require a matching bot handler. Games need an existing short name. Use the source channel username and message ID to copy or forward an accessible post. Protected messages cannot be forwarded.',
+      'Delivery options include silent delivery, saving and forwarding restrictions, effects and link previews. For quizzes enter correct option numbers starting at 1 in ascending order. Select multiple answers for multiple correct options. Poll timers are in seconds and start separately for each delivery.',
       'The review freezes the intended recipients. Watch queue state, successes and failures in history. Interrupted sends expose resume controls, and uncertain submissions can be checked using the delivery receipt.',
       'For an experiment, compare variants in history and choose a winner for the remaining audience. Tracked buttons need a public Studio URL for redirects.',
     ],
     example:
       'Send a workshop reminder to recently active subscribers in English. Use two variants with different registration buttons, then review their click counts.',
     troubleshooting: [
+      'Keep Studio and the bot online. The server checks for due announcements every ten seconds, including overdue jobs after a restart. If the bot was offline at dispatch, start it and resume the interrupted job. Uploaded files are retained with the campaign. External URLs must remain accessible to Telegram.',
       'A zero audience can mean no subscribers match the filters. Compare language and last activity in Audience CRM.',
       'If the request loses its connection after confirmation, check delivery before submitting again. Use Channel Post Scheduler for group and channel posts.',
     ],
@@ -53,19 +57,25 @@ export const moduleGuides = {
   },
   support: {
     prerequisites:
-      'Create a forum-enabled supergroup for staff, connect it to the bot and give the bot permission to manage topics and send messages there.',
+      'Connect a private staff group. Forum mode needs Manage Topics. For direct replies every group member is trusted to answer and use support commands.',
     setup: [
-      'Enable Support Desk and select the staff forum. Configure the receipt text and its per-user throttle.',
+      'For group replies enable Reply in the staff group and choose English or Turkish. Reply directly to a card or attachment. Unrelated conversations stay private. Deleting a ticket removes its reply mapping.',
+      'For the default forum mode enable Support Desk and select the staff forum. Configure the receipt text and its per-user throttle.',
       'Send the bot a private message as a member. Confirm a thread appears in Studio and a topic appears in the staff forum.',
       'Reply from the Studio conversation or from the corresponding Telegram topic and confirm arrival in the member’s private chat.',
     ],
     operation: [
-      'The inbox groups exchanges by member. Review AI handoffs in the escalation queue and use the optional AI Copilot to draft a reply before sending it.',
+      'Open Telegram tools beside the recipient for more formats and scheduling. A delivered reply updates this thread. Only the regular reply editor mirrors to the staff topic.',
+      'The inbox groups exchanges by member. On narrow screens, return to the list to switch conversations. Drafts stay separate for each member in the current browser tab. If delivery is uncertain, Studio checks the receipt before reporting the result. Review AI handoffs in the escalation queue and use the optional AI Copilot to draft a reply before sending it.',
+      'Awaiting reply puts conversations with unanswered messages first. Use the header count to filter conversations. Each row counts incoming messages since the last staff response. Opening the chat, reacting and automatic acknowledgments leave that count unchanged.',
+      'Select the reply arrow to quote a Telegram message. Drop, paste or attach files, or select a saved asset from this bot’s media library. Check the send type for GIFs, stickers, voice and video messages. For live photos select the video first and the image second. Group up to ten photos and videos, audio tracks only or files only. Albums cannot include a link button. Keep captions within 1,024 characters.',
+      'Options includes silent delivery, hidden media, a link button and special messages such as contacts, places, polls and dice. Use the message menu to copy text, react, or edit and delete panel replies in the private chat where Telegram permits. Staff copies stay unchanged.',
       'In a support topic, /info identifies the sender. Staff can use /ban to block that user from contacting this bot and /unban to lift the block. For a group ban, use Group Moderation Commands in the group. With Support enabled, matching autoresponder rules can still answer incoming messages and the general private AI flow yields to Support.',
     ],
     example:
       'Open a topic for a member asking about an order. Read the member’s thread, draft a response and send it once the order is verified.',
     troubleshooting: [
+      'Older records can lack Telegram message or file IDs. In that case send a standalone reply or check the original attachment in Telegram. Reattach expired drafts. The panel limits photos to 10 MB and cloud uploads to 50 MB per file. Telegram may impose stricter format and download limits.',
       'If topics fail to appear, confirm the selected chat is a forum supergroup and the bot has Manage Topics permission.',
       'If a reply has an uncertain delivery state, check its receipt before retrying. The receipt throttle changes automatic acknowledgments.',
     ],
@@ -73,7 +83,7 @@ export const moduleGuides = {
   },
   'start-menu': {
     prerequisites:
-      'Register a bot with a public Telegram username. Use a public HTTPS Studio URL if you want click tracking.',
+      'For private contact navigation set the button text, instructions and back label. Enable Support separately. Link icons are optional. Register a bot with a public Telegram username. Use a public HTTPS Studio URL if you want click tracking.',
     setup: [
       'Enable the module and write the greeting. Choose a flat list or categorized layout, set the number of buttons per row and decide whether /menu should reopen it.',
       'Add entries for web links, Telegram groups, channels or a shared chat folder. For a folder, use its t.me/addlist link.',
@@ -120,9 +130,10 @@ export const moduleGuides = {
       'Open Channel Post Scheduler → Schedule post. Select active groups and channels together, or select just one channel. For a pending channel use Approve and select. Approve groups in Chat Connections.',
       'Use Select all for every active group and channel connected to this bot. Select all groups includes supergroups. Select all channels selects channels only. Each shortcut replaces the current selection. Pending and disabled chats are excluded. Review the count and remove exceptions before saving.',
       'For a missing channel, enter its @username or private numeric ID under Connect a channel. Approve and select verifies the channel and the running bot’s posting rights, then saves its numeric ID. The connection stays approved even if you close the draft.',
-      'Write the message and use Add files or buttons if needed. Choose a future time on your device, verify the displayed time zone and save. For a new post you can also confirm Send now to queue it immediately.',
+      'Write the message, choose attachments from Media library and add buttons if needed. Choose a future time on your device, verify the displayed time zone and save. For a new post you can also confirm Send now to queue it immediately.',
     ],
     operation: [
+      'Posts from Telegram tools use the reviewed content without the scheduler watermark. Cancel and recreate a pending post to change it. Check delivery in Telegram before retrying.',
       'Studio stores UTC times and checks due posts every 30 seconds for running bots. All targets get the same scheduled time. Delivery runs in sequence, so messages may arrive at different times. One card shows the total, group and channel counts and delivery progress. Expand Delivery details to check each chat or edit one pending copy. Use Refresh to load current results.',
       'Edit all opens the first pending copy. Add or remove destinations, change the text or time and use the attachment and button controls to replace or remove them. Saving changes only the fields you changed on the selected pending copies. New chats inherit the displayed post. Removing a pending chat drops its copy. A chat already processed cannot be added again to the same plan.',
       'Cancel all stops queued posts and scheduled follow-ups. Telegram keeps accepted files and messages. A delivery already in progress may finish. If a status changes while editing, refresh and reopen the plan.',
@@ -190,7 +201,9 @@ export const moduleGuides = {
     ],
     operation: [
       'Private replies can use recent conversation, subscriber points, order context and knowledge. Matching autoresponders take precedence for their messages. Smart handoff routes conversations to the support queue.',
-      'Group knowledge can be tagged with group:<numeric-chat-id>. Optional model overrides cover chat, vision, transcription, fact retrieval, member profiles, drawings, code and games. A voice model needs a provider with a compatible transcription endpoint.',
+      'For group replies, tag a document with group: followed by the numeric chat ID, for example group:-1001234567890. Members of the matching group can receive information from that document.',
+      'In AI usage in groups, choose Today or Last 7 days to see requests, recorded tokens and errors by user, chat and model. Requests without token data are counted separately. Private chat metrics always cover the last seven days.',
+      'Optional model overrides cover chat, vision, transcription, fact retrieval, member profiles, drawings, code and games. A voice model needs a provider with a compatible transcription endpoint.',
       'Control generated files and games separately. Published games use a separate HTTPS AI_GAME_ORIGIN that serves /api/ai-games/ without Studio cookies.',
     ],
     example:

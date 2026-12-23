@@ -3,7 +3,6 @@ import type { ModuleEntry } from './modules';
 /** Presentation order only. Runtime module keys and API categories remain stable. */
 const sections: Record<string, string[]> = {
   messages: [
-    'quick-reply',
     'autoresponder',
     'broadcast',
     'support',
@@ -89,7 +88,13 @@ export function groupFeatures<T extends SearchEntry>(entries: T[]): [string, T[]
 
 export function featurePath(botId: string, key: string): string {
   const base = '/bots/' + botId;
-  if (key === 'quick-reply') return base + '/reply';
   if (key === 'mini-app-list') return base + '/mini-apps';
   return key === 'mini-apps' ? base + '/mini-apps?create=form' : base + '/m/' + key;
+}
+
+export function replyPath(botId: string, ruleId?: string | null) {
+  const query = ruleId
+    ? new URLSearchParams({ rule: ruleId })
+    : new URLSearchParams({ reply: 'new' });
+  return featurePath(botId, 'autoresponder') + '?' + query;
 }

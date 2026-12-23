@@ -1,3 +1,5 @@
+import { recordRuntimeNotice } from '../../notifications/runtime';
+import { PrismaService } from '../../database/prisma.service';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Context } from 'grammy';
 import { BotModuleHandler, type ModuleRuntimeContext } from '../../bot-engine/bot-module-handler';
@@ -47,6 +49,7 @@ export class AntiraidRuntime extends BotModuleHandler {
     private readonly i18n: BotI18nService,
     private readonly chatSettings: ChatSettingsService,
     registry: ModuleHandlerRegistry,
+    private readonly db: PrismaService,
   ) {
     super();
     registry.register(this);
@@ -80,6 +83,7 @@ export class AntiraidRuntime extends BotModuleHandler {
           if (state.until <= Date.now() && state.joins.length >= threshold) {
             const raidTime = Number(config.raidTimeSeconds ?? 21_600);
             state.until = now + raidTime * 1000;
+            void recordRuntimeNotice(this.db, 'raid', botId, String(chatId));
             this.adminLog.emit({
               botId,
               chatId,
