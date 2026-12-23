@@ -25,6 +25,13 @@ import {
   type YoutubeVideoQuality,
 } from './cobalt-downloader.util';
 import {
+  cleanupStagedVideo,
+  getStagedVideo,
+  stageDraftVideo,
+  sweepExpiredStagedVideos,
+  type PreparedVideoMeta,
+} from './video-staging.util';
+import {
   DEFAULT_YOUTUBE_TEMPLATE,
   extractChannelIdFromHtml,
   extractChannelIdFromInput,
@@ -83,6 +90,7 @@ export interface YoutubeDraftDto {
   includeThumbnail: boolean;
   publishMode: YoutubePublishMode;
   videoQuality: YoutubeVideoQuality;
+  preparedVideo: PreparedVideoMeta | null;
   status: string;
   notifyChatId: string | null;
   notifyMessageId: number | null;
@@ -135,7 +143,10 @@ function toFeedDto(row: YoutubeChannelFeed): YoutubeFeedDto {
   };
 }
 
-function toDraftDto(row: YoutubeVideoDraft): YoutubeDraftDto {
+function toDraftDto(
+  row: YoutubeVideoDraft,
+  preparedVideo: PreparedVideoMeta | null = null,
+): YoutubeDraftDto {
   return {
     id: row.id,
     botId: row.botId,
@@ -151,6 +162,7 @@ function toDraftDto(row: YoutubeVideoDraft): YoutubeDraftDto {
     includeThumbnail: row.includeThumbnail === 1,
     publishMode: normalizePublishMode(row.publishMode),
     videoQuality: normalizeVideoQuality(row.videoQuality),
+    preparedVideo,
     status: row.status,
     notifyChatId: row.notifyChatId,
     notifyMessageId: row.notifyMessageId,
@@ -159,6 +171,11 @@ function toDraftDto(row: YoutubeVideoDraft): YoutubeDraftDto {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+async function toDraftDtoWithStaging(row: YoutubeVideoDraft): Promise<YoutubeDraftDto> {
+  const staged = row.status === 'pending' ? await getStagedVideo(row.id) : null;
+  return toDraftDto(row, staged?.meta ?? null);
 }
 
 function clampIntervalMinutes(value: unknown, fallback = 30): number {
@@ -190,11 +207,13 @@ export class YoutubeRssService implements OnApplicationShutdown {
     private readonly scheduler: SchedulerService,
   ) {
     this.startupTimer = setTimeout(() => {
+      void sweepExpiredStagedVideos().catch(() => undefined);
       void this.tickDueFeeds().catch((error: Error) =>
         this.logger.error(`YouTube RSS startup tick failed: ${error.message}`),
       );
     }, 10_000);
     this.ticker = setInterval(() => {
+      void sweepExpiredStagedVideos().catch(() => undefined);
       void this.tickDueFeeds().catch((error: Error) =>
         this.logger.error(`YouTube RSS tick failed: ${error.message}`),
       );
@@ -385,7 +404,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
 
   async listDrafts(botId: string, status?: string): Promise<YoutubeDraftDto[]> {
     const rows = await this.model.listDrafts(botId, status);
-    return rows.map(toDraftDto);
+    return Promise.all(rows.map((row) => toDraftDtoWithStaging(row)));
   }
 
   async updateDraft(
@@ -422,8 +441,65 @@ export class YoutubeRssService implements OnApplicationShutdown {
   }
 
   async removeDraft(botId: string, draftId: string): Promise<void> {
+    await cleanupStagedVideo(draftId);
     const removed = await this.model.removeDraft(botId, draftId);
     if (!removed) throw new NotFoundException(`YouTube draft ${draftId} not found`);
+  }
+
+  /**
+   * Step 1 of the two-step video publish workflow:
+   * downloads and validates the MP4 at the requested quality into an ephemeral
+   * staging file (auto-cleaned on publish, re-prepare, dismiss/delete, or 2h TTL).
+   */
+  async prepareDraftVideo(
+    botId: string,
+    draftId: string,
+    requestedQuality?: unknown,
+  ): Promise<YoutubeDraftDto> {
+    const draft = await this.model.findDraft(botId, draftId);
+    if (!draft) throw new NotFoundException(`YouTube draft ${draftId} not found`);
+
+    const videoQuality =
+      requestedQuality !== undefined
+        ? normalizeVideoQuality(requestedQuality, normalizeVideoQuality(draft.videoQuality))
+        : normalizeVideoQuality(draft.videoQuality);
+
+    // Always clean any previous quality before downloading the new one
+    await cleanupStagedVideo(draftId);
+
+    let downloaded;
+    try {
+      downloaded = await downloadYoutubeVideoViaCobalt(
+        draft.videoUrl,
+        videoQuality,
+        telegramUploadLimit(),
+      );
+      this.logger.log(
+        `Prepared YouTube video ${draft.videoId} (${downloaded.quality}p, ${Math.round(downloaded.sizeBytes / 1024 / 1024)} MB via ${downloaded.source ?? 'cobalt'})`,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`YouTube video prepare failed for ${draft.videoId}: ${msg}`);
+      throw new BadGatewayException(msg);
+    }
+
+    const staged = await stageDraftVideo(draftId, downloaded);
+    const updated = await this.model.updateDraft(botId, draftId, {
+      publishMode: 'video',
+      videoQuality: staged.meta.quality,
+      updatedAt: new Date().toISOString(),
+    });
+    return toDraftDto(updated ?? draft, staged.meta);
+  }
+
+  /**
+   * Deletes any staged video file for a draft immediately to free disk space.
+   */
+  async clearDraftVideo(botId: string, draftId: string): Promise<YoutubeDraftDto> {
+    const draft = await this.model.findDraft(botId, draftId);
+    if (!draft) throw new NotFoundException(`YouTube draft ${draftId} not found`);
+    await cleanupStagedVideo(draftId);
+    return toDraftDto(draft, null);
   }
 
   /**
@@ -479,27 +555,44 @@ export class YoutubeRssService implements OnApplicationShutdown {
     let delivered = 0;
 
     if (publishMode === 'video') {
-      let downloaded;
-      try {
-        downloaded = await downloadYoutubeVideoViaCobalt(
-          draft.videoUrl,
-          videoQuality,
-          telegramUploadLimit(),
-        );
+      const staged = await getStagedVideo(draftId);
+      const useStaged = staged && staged.meta.quality === videoQuality;
+      let filePath: string;
+      let tempCleanup: (() => Promise<void>) | null = null;
+
+      if (useStaged) {
+        filePath = staged.filePath;
         this.logger.log(
-          `Downloaded YouTube video ${draft.videoId} (${downloaded.quality}p, ${Math.round(downloaded.sizeBytes / 1024 / 1024)} MB via ${downloaded.source ?? 'cobalt'})`,
+          `Publishing pre-staged YouTube video ${draft.videoId} (${staged.meta.quality}p, ${Math.round(staged.meta.sizeBytes / 1024 / 1024)} MB)`,
         );
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        this.logger.warn(`YouTube video download failed for ${draft.videoId}: ${msg}`);
-        throw new BadGatewayException(msg);
+      } else {
+        if (staged) {
+          await cleanupStagedVideo(draftId);
+        }
+        try {
+          const downloaded = await downloadYoutubeVideoViaCobalt(
+            draft.videoUrl,
+            videoQuality,
+            telegramUploadLimit(),
+          );
+          filePath = downloaded.filePath;
+          tempCleanup = downloaded.cleanup;
+          this.logger.log(
+            `Downloaded YouTube video ${draft.videoId} (${downloaded.quality}p, ${Math.round(downloaded.sizeBytes / 1024 / 1024)} MB via ${downloaded.source ?? 'cobalt'})`,
+          );
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          this.logger.warn(`YouTube video download failed for ${draft.videoId}: ${msg}`);
+          throw new BadGatewayException(msg);
+        }
       }
+
       try {
         let cachedFileId: string | null = null;
         const captionFits = text.length <= TELEGRAM_CAPTION_LIMIT;
         for (const chatId of targets) {
           try {
-            const mediaInput = cachedFileId ?? new InputFile(downloaded.filePath, `${draft.videoId}.mp4`);
+            const mediaInput = cachedFileId ?? new InputFile(filePath, `${draft.videoId}.mp4`);
             const sent = await bot.api.sendVideo(chatId, mediaInput, {
               ...(captionFits ? { caption: text, parse_mode: 'HTML' as const } : {}),
               supports_streaming: true,
@@ -518,9 +611,16 @@ export class YoutubeRssService implements OnApplicationShutdown {
           }
         }
       } finally {
-        await downloaded.cleanup();
+        if (tempCleanup) {
+          await tempCleanup();
+        }
+        // Always delete staged video once delivered so zero video debris stays on disk.
+        if (delivered > 0) {
+          await cleanupStagedVideo(draftId);
+        }
       }
     } else {
+      await cleanupStagedVideo(draftId);
       const usePhoto =
         draft.includeThumbnail === 1 &&
         Boolean(draft.thumbnailUrl) &&
@@ -593,6 +693,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
       scheduledAt,
     });
 
+    await cleanupStagedVideo(draftId);
     const nowIso = new Date().toISOString();
     const updated = await this.model.updateDraft(botId, draftId, {
       status: 'scheduled',
@@ -611,6 +712,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
     const draft = await this.model.findDraft(botId, draftId);
     if (!draft) throw new NotFoundException(`YouTube draft ${draftId} not found`);
 
+    await cleanupStagedVideo(draftId);
     const updated = await this.model.updateDraft(botId, draftId, {
       status: 'dismissed',
       updatedAt: new Date().toISOString(),
@@ -750,7 +852,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
       return {
         feed: toFeedDto(updatedFeed ?? feed),
         newDraftsCount: createdDrafts.length,
-        drafts: createdDrafts.map(toDraftDto),
+        drafts: createdDrafts.map((row) => toDraftDto(row)),
       };
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);

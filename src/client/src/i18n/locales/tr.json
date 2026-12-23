@@ -2093,7 +2093,16 @@
     "videoQualityLabel": "Varsayılan video kalitesi",
     "modeThumbnail": "Kapak + link",
     "modeVideo": "Video dosyası (Cobalt MP4)",
-    "modeVideoQuality": "Video {{q}}"
+    "modeVideoQuality": "Video {{q}}",
+    "prepareVideo": "1. Videoyu hazırla ({{q}})",
+    "reprepareVideo": "1. Yeniden hazırla ({{q}})",
+    "preparingVideo": "Video hazırlanıyor...",
+    "videoReady": "Video hazır · {{q}} · {{size}}",
+    "videoPreparedToast": "Video hazırlandı ({{q}}, {{size}}). Kontrol edip Şimdi paylaş'a basabilirsin.",
+    "videoClearedToast": "Geçici video dosyası temizlendi.",
+    "publishStep2": "2. Şimdi paylaş",
+    "prepareFirstTooltip": "Paylaşmadan önce 1. adımda videoyu hazırlayın",
+    "clearPreparedTooltip": "Geçici video dosyasını temizle"
   },
   "richText": {
     "bold": "Kalın",

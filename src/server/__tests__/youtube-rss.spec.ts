@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   extractChannelIdFromHtml,
   extractChannelIdFromInput,
@@ -11,6 +14,12 @@ import {
   buildYtDlpArgs,
   qualityFallbackChain,
 } from '../modules/youtube-rss/cobalt-downloader.util';
+import {
+  cleanupStagedVideo,
+  getStagedVideo,
+  stageDraftVideo,
+  sweepExpiredStagedVideos,
+} from '../modules/youtube-rss/video-staging.util';
 
 const SAMPLE_UC = 'UC_x5XG1OV2P6uZZ5FSM9Ttw';
 
@@ -171,5 +180,53 @@ describe('youtube-rss yt-dlp video downloader helpers', () => {
     expect(args).toContain('--cookies');
     expect(args).toContain('/app/cookies.txt');
     expect(args[args.length - 1]).toBe('https://www.youtube.com/watch?v=LtScILd9-oI');
+  });
+
+  it('stages, replaces, cleans up, and expires temporary video files with zero leftovers', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'yt-stage-test-'));
+    try {
+      const src1 = join(dir, 'raw1.mp4');
+      await writeFile(src1, 'fake-360p-video-bytes');
+      const staged1 = await stageDraftVideo(
+        'draft-1',
+        { filePath: src1, sizeBytes: 21, quality: '360', source: 'yt-dlp', cleanup: async () => {} },
+        dir,
+      );
+      expect(staged1.meta.quality).toBe('360');
+      const loaded1 = await getStagedVideo('draft-1', dir);
+      expect(loaded1?.meta.sizeBytes).toBe(21);
+
+      // Re-preparing with 720p replaces the old file cleanly
+      const src2 = join(dir, 'raw2.mp4');
+      await writeFile(src2, 'fake-720p-larger-video-bytes');
+      await stageDraftVideo(
+        'draft-1',
+        { filePath: src2, sizeBytes: 28, quality: '720', source: 'yt-dlp', cleanup: async () => {} },
+        dir,
+      );
+      const loaded2 = await getStagedVideo('draft-1', dir);
+      expect(loaded2?.meta.quality).toBe('720');
+      expect(loaded2?.meta.sizeBytes).toBe(28);
+
+      // Explicit cleanup removes all files
+      await cleanupStagedVideo('draft-1', dir);
+      expect(await getStagedVideo('draft-1', dir)).toBeNull();
+
+      // Expired files are swept automatically
+      const src3 = join(dir, 'raw3.mp4');
+      await writeFile(src3, 'stale-video');
+      const staged3 = await stageDraftVideo(
+        'draft-old',
+        { filePath: src3, sizeBytes: 11, quality: '360', source: 'cobalt', cleanup: async () => {} },
+        dir,
+      );
+      const oldDate = new Date(Date.now() - 10_000);
+      await utimes(staged3.filePath, oldDate, oldDate);
+      const removed = await sweepExpiredStagedVideos(1_000, dir);
+      expect(removed).toBeGreaterThanOrEqual(1);
+      expect(await getStagedVideo('draft-old', dir)).toBeNull();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

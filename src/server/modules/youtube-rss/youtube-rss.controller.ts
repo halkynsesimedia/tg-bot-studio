@@ -67,6 +67,22 @@ export class YoutubeRssController {
   }
 
   @StudioAgentAccess('write')
+  @Post('drafts/:id/prepare-video')
+  prepareDraftVideo(
+    @Param('botId') botId: string,
+    @Param('id') id: string,
+    @Body() body?: Record<string, unknown>,
+  ) {
+    return this.service.prepareDraftVideo(botId, id, body?.videoQuality);
+  }
+
+  @StudioAgentAccess('write')
+  @Delete('drafts/:id/prepared-video')
+  clearDraftVideo(@Param('botId') botId: string, @Param('id') id: string) {
+    return this.service.clearDraftVideo(botId, id);
+  }
+
+  @StudioAgentAccess('write')
   @Post('drafts/:id/publish')
   publishDraft(
     @Param('botId') botId: string,

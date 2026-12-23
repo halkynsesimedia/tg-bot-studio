@@ -33,6 +33,8 @@ import BlockIcon from '@mui/icons-material/Block';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import CloudDownloadOutlinedIcon from '@mui/icons-material/CloudDownloadOutlined';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../services/api';
 import PageHeader from '../../components/ui/PageHeader';
@@ -83,6 +85,12 @@ interface YoutubeDraft {
   includeThumbnail: boolean;
   publishMode: 'thumbnail' | 'video';
   videoQuality: '360' | '480' | '720' | '1080';
+  preparedVideo?: {
+    quality: '360' | '480' | '720' | '1080';
+    sizeBytes: number;
+    source: 'cobalt' | 'yt-dlp';
+    preparedAt: string;
+  } | null;
   status: string;
   createdAt: string | null;
   publishedAtTelegram: string | null;
@@ -390,6 +398,56 @@ export default function YoutubeRssPage({
     }
   }
 
+  function formatMb(bytes: number): string {
+    const mb = bytes / (1024 * 1024);
+    return mb >= 10 ? `${mb.toFixed(1)} MB` : `${mb.toFixed(2)} MB`;
+  }
+
+  async function handlePrepareDraftVideo(draft: YoutubeDraft, videoQuality: string): Promise<void> {
+    setBusyDraftId(draft.id);
+    try {
+      const updated = await apiFetch<YoutubeDraft>(
+        `/api/bots/${botId}/youtube-rss/drafts/${draft.id}/prepare-video`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ videoQuality }),
+        },
+      );
+      if (updated.preparedVideo) {
+        setDraftDeliveryChoice((prev) => ({
+          ...prev,
+          [draft.id]: `video:${updated.preparedVideo!.quality}`,
+        }));
+        showSuccess(
+          t('youtubeRss.videoPreparedToast', {
+            q: `${updated.preparedVideo.quality}p`,
+            size: formatMb(updated.preparedVideo.sizeBytes),
+          }),
+        );
+      }
+      await reloadAll();
+    } catch (err) {
+      showError(localizedErrorMessage(err as Error));
+    } finally {
+      setBusyDraftId(null);
+    }
+  }
+
+  async function handleClearPreparedVideo(draft: YoutubeDraft): Promise<void> {
+    setBusyDraftId(draft.id);
+    try {
+      await apiFetch(`/api/bots/${botId}/youtube-rss/drafts/${draft.id}/prepared-video`, {
+        method: 'DELETE',
+      });
+      showSuccess(t('youtubeRss.videoClearedToast'));
+      await reloadAll();
+    } catch (err) {
+      showError(localizedErrorMessage(err as Error));
+    } finally {
+      setBusyDraftId(null);
+    }
+  }
+
   async function handlePublishDraft(draft: YoutubeDraft): Promise<void> {
     setBusyDraftId(draft.id);
     try {
@@ -615,56 +673,150 @@ export default function YoutubeRssPage({
                           useFlexGap
                           sx={{ alignItems: 'center', flexWrap: 'wrap' }}
                         >
-                          {draft.status === 'pending' && (
-                            <>
-                              <TextField
-                                select
-                                size="small"
-                                value={
-                                  draftDeliveryChoice[draft.id] ??
-                                  (draft.publishMode === 'video'
-                                    ? `video:${draft.videoQuality}`
-                                    : 'thumbnail')
-                                }
-                                onChange={(e) =>
-                                  setDraftDeliveryChoice((prev) => ({
-                                    ...prev,
-                                    [draft.id]: e.target.value,
-                                  }))
-                                }
-                                sx={{ minWidth: 155 }}
-                              >
-                                <MenuItem value="thumbnail">{t('youtubeRss.modeThumbnail')}</MenuItem>
-                                <MenuItem value="video:360">{t('youtubeRss.modeVideoQuality', { q: '360p' })}</MenuItem>
-                                <MenuItem value="video:480">{t('youtubeRss.modeVideoQuality', { q: '480p' })}</MenuItem>
-                                <MenuItem value="video:720">{t('youtubeRss.modeVideoQuality', { q: '720p' })}</MenuItem>
-                                <MenuItem value="video:1080">{t('youtubeRss.modeVideoQuality', { q: '1080p' })}</MenuItem>
-                              </TextField>
-                              <Button
-                                size="small"
-                                variant="contained"
-                                startIcon={
-                                  busy ? <CircularProgress size={14} /> : <SendIcon />
-                                }
-                                disabled={busy || draft.targetChatIds.length === 0}
-                                onClick={() => void handlePublishDraft(draft)}
-                              >
-                                {t('youtubeRss.publishNow')}
-                              </Button>
-                              <Button
-                                size="small"
-                                variant="outlined"
-                                startIcon={<ScheduleSendIcon />}
-                                disabled={busy || draft.targetChatIds.length === 0}
-                                onClick={() => {
-                                  setScheduleAt(defaultScheduleDateTime());
-                                  setSchedulingDraft(draft);
-                                }}
-                              >
-                                {t('youtubeRss.schedule')}
-                              </Button>
-                            </>
-                          )}
+                          {draft.status === 'pending' && (() => {
+                            const choice =
+                              draftDeliveryChoice[draft.id] ??
+                              (draft.publishMode === 'video'
+                                ? `video:${draft.videoQuality}`
+                                : 'thumbnail');
+                            const isVideoMode = choice.startsWith('video:');
+                            const selectedQuality = isVideoMode
+                              ? choice.split(':')[1] || '720'
+                              : draft.videoQuality;
+                            const prepared = draft.preparedVideo ?? null;
+                            const isPreparedForSelected = Boolean(
+                              isVideoMode && prepared && prepared.quality === selectedQuality,
+                            );
+                            const hasOtherPrepared = Boolean(
+                              isVideoMode && prepared && prepared.quality !== selectedQuality,
+                            );
+
+                            return (
+                              <>
+                                <TextField
+                                  select
+                                  size="small"
+                                  disabled={busy}
+                                  value={choice}
+                                  onChange={(e) =>
+                                    setDraftDeliveryChoice((prev) => ({
+                                      ...prev,
+                                      [draft.id]: e.target.value,
+                                    }))
+                                  }
+                                  sx={{ minWidth: 155 }}
+                                >
+                                  <MenuItem value="thumbnail">{t('youtubeRss.modeThumbnail')}</MenuItem>
+                                  <MenuItem value="video:360">{t('youtubeRss.modeVideoQuality', { q: '360p' })}</MenuItem>
+                                  <MenuItem value="video:480">{t('youtubeRss.modeVideoQuality', { q: '480p' })}</MenuItem>
+                                  <MenuItem value="video:720">{t('youtubeRss.modeVideoQuality', { q: '720p' })}</MenuItem>
+                                  <MenuItem value="video:1080">{t('youtubeRss.modeVideoQuality', { q: '1080p' })}</MenuItem>
+                                </TextField>
+
+                                {isVideoMode ? (
+                                  <>
+                                    {isPreparedForSelected && prepared ? (
+                                      <Tooltip title={t('youtubeRss.clearPreparedTooltip')}>
+                                        <Chip
+                                          size="small"
+                                          color="success"
+                                          variant="outlined"
+                                          icon={<CheckCircleOutlineIcon />}
+                                          label={t('youtubeRss.videoReady', {
+                                            q: `${prepared.quality}p`,
+                                            size: formatMb(prepared.sizeBytes),
+                                          })}
+                                          onDelete={busy ? undefined : () => void handleClearPreparedVideo(draft)}
+                                        />
+                                      </Tooltip>
+                                    ) : (
+                                      <Button
+                                        size="small"
+                                        variant="contained"
+                                        startIcon={
+                                          busy ? (
+                                            <CircularProgress size={14} color="inherit" />
+                                          ) : (
+                                            <CloudDownloadOutlinedIcon />
+                                          )
+                                        }
+                                        disabled={busy}
+                                        onClick={() =>
+                                          void handlePrepareDraftVideo(draft, selectedQuality)
+                                        }
+                                      >
+                                        {busy
+                                          ? t('youtubeRss.preparingVideo')
+                                          : hasOtherPrepared
+                                            ? t('youtubeRss.reprepareVideo', {
+                                                q: `${selectedQuality}p`,
+                                              })
+                                            : t('youtubeRss.prepareVideo', {
+                                                q: `${selectedQuality}p`,
+                                              })}
+                                      </Button>
+                                    )}
+
+                                    <Tooltip
+                                      title={
+                                        !isPreparedForSelected
+                                          ? t('youtubeRss.prepareFirstTooltip')
+                                          : ''
+                                      }
+                                    >
+                                      <span>
+                                        <Button
+                                          size="small"
+                                          variant={isPreparedForSelected ? 'contained' : 'outlined'}
+                                          color={isPreparedForSelected ? 'success' : 'primary'}
+                                          startIcon={
+                                            busy && isPreparedForSelected ? (
+                                              <CircularProgress size={14} color="inherit" />
+                                            ) : (
+                                              <SendIcon />
+                                            )
+                                          }
+                                          disabled={
+                                            busy ||
+                                            !isPreparedForSelected ||
+                                            draft.targetChatIds.length === 0
+                                          }
+                                          onClick={() => void handlePublishDraft(draft)}
+                                        >
+                                          {t('youtubeRss.publishStep2')}
+                                        </Button>
+                                      </span>
+                                    </Tooltip>
+                                  </>
+                                ) : (
+                                  <Button
+                                    size="small"
+                                    variant="contained"
+                                    startIcon={
+                                      busy ? <CircularProgress size={14} /> : <SendIcon />
+                                    }
+                                    disabled={busy || draft.targetChatIds.length === 0}
+                                    onClick={() => void handlePublishDraft(draft)}
+                                  >
+                                    {t('youtubeRss.publishNow')}
+                                  </Button>
+                                )}
+
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  startIcon={<ScheduleSendIcon />}
+                                  disabled={busy || draft.targetChatIds.length === 0}
+                                  onClick={() => {
+                                    setScheduleAt(defaultScheduleDateTime());
+                                    setSchedulingDraft(draft);
+                                  }}
+                                >
+                                  {t('youtubeRss.schedule')}
+                                </Button>
+                              </>
+                            );
+                          })()}
                           <Button
                             size="small"
                             variant="outlined"

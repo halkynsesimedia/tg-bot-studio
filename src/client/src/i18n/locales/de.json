@@ -2093,7 +2093,16 @@
     "videoQualityLabel": "Standard-Videoqualität",
     "modeThumbnail": "Vorschaubild + Link",
     "modeVideo": "Videodatei (Cobalt MP4)",
-    "modeVideoQuality": "Video {{q}}"
+    "modeVideoQuality": "Video {{q}}",
+    "prepareVideo": "1. Video vorbereiten ({{q}})",
+    "reprepareVideo": "1. Neu vorbereiten ({{q}})",
+    "preparingVideo": "Video wird vorbereitet...",
+    "videoReady": "Video bereit · {{q}} · {{size}}",
+    "videoPreparedToast": "Video bereit ({{q}}, {{size}}). Prüfe es und klicke auf Veröffentlichen.",
+    "videoClearedToast": "Temporäre Videodatei entfernt.",
+    "publishStep2": "2. Jetzt veröffentlichen",
+    "prepareFirstTooltip": "Bereite das Video zuerst in Schritt 1 vor",
+    "clearPreparedTooltip": "Temporäre Videodatei entfernen"
   },
   "richText": {
     "bold": "Fett",

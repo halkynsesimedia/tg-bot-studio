@@ -2093,7 +2093,16 @@
     "videoQualityLabel": "Default video quality",
     "modeThumbnail": "Thumbnail + link",
     "modeVideo": "Video file (MP4 via Cobalt)",
-    "modeVideoQuality": "Video {{q}}"
+    "modeVideoQuality": "Video {{q}}",
+    "prepareVideo": "1. Prepare video ({{q}})",
+    "reprepareVideo": "1. Re-prepare ({{q}})",
+    "preparingVideo": "Preparing video...",
+    "videoReady": "Video ready · {{q}} · {{size}}",
+    "videoPreparedToast": "Video ready ({{q}}, {{size}}). Review and click Publish when ready.",
+    "videoClearedToast": "Prepared video removed from temporary storage.",
+    "publishStep2": "2. Publish now",
+    "prepareFirstTooltip": "Prepare the video in Step 1 before publishing",
+    "clearPreparedTooltip": "Remove temporary video file"
   },
   "richText": {
     "bold": "Bold",

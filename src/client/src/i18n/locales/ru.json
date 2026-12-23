@@ -2093,7 +2093,16 @@
     "videoQualityLabel": "Качество видео по умолчанию",
     "modeThumbnail": "Превью + ссылка",
     "modeVideo": "Видеофайл (Cobalt MP4)",
-    "modeVideoQuality": "Видео {{q}}"
+    "modeVideoQuality": "Видео {{q}}",
+    "prepareVideo": "1. Подготовить видео ({{q}})",
+    "reprepareVideo": "1. Переподготовить ({{q}})",
+    "preparingVideo": "Подготовка видео...",
+    "videoReady": "Видео готово · {{q}} · {{size}}",
+    "videoPreparedToast": "Видео готово ({{q}}, {{size}}). Проверьте и нажмите Опубликовать.",
+    "videoClearedToast": "Временный видеофайл удалён.",
+    "publishStep2": "2. Опубликовать",
+    "prepareFirstTooltip": "Сначала подготовьте видео на шаге 1",
+    "clearPreparedTooltip": "Удалить временный видеофайл"
   },
   "richText": {
     "bold": "Жирный",
