@@ -55,6 +55,14 @@ RUN bun install --production --frozen-lockfile --network-concurrency 4 --concurr
 
 COPY --from=builder /app/dist ./dist
 
+# Install ffmpeg + python3 + yt-dlp for reliable YouTube MP4 video publishing
+# (used directly or as automatic fallback when Cobalt returns empty/blocked streams).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg python3 ca-certificates curl \
+    && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
+    && chmod a+rx /usr/local/bin/yt-dlp \
+    && rm -rf /var/lib/apt/lists/*
+
 # The production install includes the matching Prisma CLI and datasource config.
 RUN mkdir -p /app/data /app/keys /app/backups \
     && chown bun:bun /app/data /app/keys /app/backups \

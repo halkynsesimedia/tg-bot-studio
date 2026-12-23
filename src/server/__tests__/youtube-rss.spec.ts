@@ -7,6 +7,10 @@ import {
   parseYoutubeAtomFeed,
   renderYoutubeTemplate,
 } from '../modules/youtube-rss/youtube-rss.util';
+import {
+  buildYtDlpArgs,
+  qualityFallbackChain,
+} from '../modules/youtube-rss/cobalt-downloader.util';
 
 const SAMPLE_UC = 'UC_x5XG1OV2P6uZZ5FSM9Ttw';
 
@@ -139,5 +143,29 @@ describe('youtube-rss template rendering', () => {
     expect(rendered).toBe(
       '🎬 <b>A &lt; B &amp; C &gt; D</b> (Dev &amp; Ops)\nhttps://www.youtube.com/watch?v=abc12345678',
     );
+  });
+});
+
+describe('youtube-rss yt-dlp video downloader helpers', () => {
+  it('builds quality fallback ladder from requested resolution down to 360p', () => {
+    expect(qualityFallbackChain('720')).toEqual(['720', '480', '360']);
+    expect(qualityFallbackChain('360')).toEqual(['360']);
+  });
+
+  it('constructs yt-dlp args preferring H.264 MP4 with optional cookies', () => {
+    const args = buildYtDlpArgs(
+      'https://www.youtube.com/watch?v=LtScILd9-oI',
+      '720',
+      50_000_000,
+      '/tmp/test.mp4',
+      '/app/cookies.txt',
+    );
+    expect(args).toContain('--merge-output-format');
+    expect(args).toContain('mp4');
+    expect(args).toContain('--max-filesize');
+    expect(args).toContain('50000000');
+    expect(args).toContain('--cookies');
+    expect(args).toContain('/app/cookies.txt');
+    expect(args[args.length - 1]).toBe('https://www.youtube.com/watch?v=LtScILd9-oI');
   });
 });

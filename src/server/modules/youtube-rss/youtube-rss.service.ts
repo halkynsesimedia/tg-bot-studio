@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   Injectable,
@@ -478,11 +479,21 @@ export class YoutubeRssService implements OnApplicationShutdown {
     let delivered = 0;
 
     if (publishMode === 'video') {
-      const downloaded = await downloadYoutubeVideoViaCobalt(
-        draft.videoUrl,
-        videoQuality,
-        telegramUploadLimit(),
-      );
+      let downloaded;
+      try {
+        downloaded = await downloadYoutubeVideoViaCobalt(
+          draft.videoUrl,
+          videoQuality,
+          telegramUploadLimit(),
+        );
+        this.logger.log(
+          `Downloaded YouTube video ${draft.videoId} (${downloaded.quality}p, ${Math.round(downloaded.sizeBytes / 1024 / 1024)} MB via ${downloaded.source ?? 'cobalt'})`,
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn(`YouTube video download failed for ${draft.videoId}: ${msg}`);
+        throw new BadGatewayException(msg);
+      }
       try {
         let cachedFileId: string | null = null;
         const captionFits = text.length <= TELEGRAM_CAPTION_LIMIT;
