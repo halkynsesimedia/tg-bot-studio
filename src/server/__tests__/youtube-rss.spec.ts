@@ -160,6 +160,10 @@ describe('youtube-rss yt-dlp video downloader helpers', () => {
       '/tmp/test.mp4',
       '/app/cookies.txt',
     );
+    expect(args).toContain('--js-runtimes');
+    expect(args).toContain('bun');
+    expect(args).toContain('--remote-components');
+    expect(args).toContain('ejs:github');
     expect(args).toContain('--merge-output-format');
     expect(args).toContain('mp4');
     expect(args).toContain('--max-filesize');
