@@ -232,9 +232,11 @@
         "Destek ayarlarından ekip grubunu seç. Alındı mesajını ve tekrar aralığını belirleyip özelliği etkinleştir ve kaydet.",
         "Deneme hesabından bota özel mesaj gönder. Gelen kutusundaki görüşmeyi aç. Forumda ilgili konudan, normal grupta bilgi kartını veya eki yanıtlayarak cevap ver.",
         "İnsan yardımı bekleyen bir istek varsa listeden o kişiyi aç. Tamamladığında isteği çözüldü olarak işaretle.",
-        "Yanıt bekleyen sohbetler üstte görünür. Üstteki sayıya basarak filtrele. Sohbeti açmak veya tepki vermek sayacı sıfırlamaz. Ekip yanıtı sıfırlar.",
+        "Yanıt bekleyenler varsayılan olarak üsttedir. Okunmamış ve yanıt bekleyen filtrelerini birlikte kullanabilirsin. Okunmamış sohbeti açmak okundu olarak işaretler. Yanıt bekleyen sayısını yalnızca ekip yanıtı sıfırlar.",
         "Alıntı için mesajdaki yanıt okunu kullan. Dosya veya GIF ekleyip türünü seç. Uyumlu en fazla 10 eki albüm olarak gönderebilirsin. Sessiz gönderim, gizli medya, bağlantı düğmesi, konum ve anket için Seçenekler’i aç. Botun medya kütüphanesinden kayıtlı bir içerik de seçebilirsin.",
-        "Alıcının yanından Telegram işlemlerini açarak diğer biçimlere ve zamanlamaya ulaş. Teslim edilen yanıt bu sohbete işlenir. Ekip konusuna yansıtmak için normal yanıt editörünü kullan."
+        "Ada, kimliğe veya son mesaja göre ara. Tarih, ad veya sayı seçip okla sıralamayı tersine çevir. Son okunma saati ekip için ortaktır. Telegram fotoğrafı yoksa baş harfler görünür.",
+        "Satır menüsünü veya kutuları kullanarak tek seferde en fazla 1.000 sohbeti okundu ya da okunmadı işaretle veya sil. Tümünü seç yalnızca filtredeki sonuçları kapsar. Silme, Studio geçmişini ve eski grup kartlarının yanıt bağlantılarını kaldırır. Telegram mesajları kalır.",
+        "Yanıt alanında Gelişmiş gönderim ile biçim, zamanlama ve Telegram işlemlerine ulaş. Göndermeden önce aynı yerde kontrol et. Ekip konusuna kopya için hızlı yanıtı kullan."
       ],
       "troubleshooting": [
         "Konu oluşturmak, botun can_manage_topics yetkili yönetici olmasını gerektirir.",

@@ -31,6 +31,18 @@ export class BotsController {
     return response.type('jpeg').set('Cache-Control', 'private, max-age=300').send(image);
   }
 
+  @Get(':id/support/threads/:telegramId/avatar')
+  async supportAvatar(
+    @Param('id') id: string,
+    @Param('telegramId') telegramId: string,
+    @Res() response: Response,
+  ) {
+    const image = await this.avatars.supportAvatar(id, Number(telegramId));
+    response.setHeader('Cache-Control', 'private, max-age=300');
+    if (!image) return response.status(404).end();
+    return response.type('image/jpeg').send(image);
+  }
+
   @Get(':id/avatar')
   async avatar(@Param('id') id: string, @Res() response: Response) {
     const image = await this.avatars.get(id);

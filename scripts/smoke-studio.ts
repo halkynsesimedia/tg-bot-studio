@@ -357,6 +357,17 @@ try {
   assert.equal(conversation.sender_name, 'Ada Visitor');
   assert.equal(conversation.last_message, 'Question from the Mini App');
 
+  assert.equal(conversation.unread, true);
+  const mark = await ctx.request.post(origin + root + '/support/threads/action', {
+    data: {
+      action: 'read',
+      threads: [{ telegramId: member.id, latestId: conversation.latest_id }],
+    },
+  });
+  assert.ok(mark.ok(), 'Failed to mark the support thread read');
+  const [seen] = (await (await ctx.request.get(origin + root + '/support/threads')).json()).data;
+  assert.ok(seen.read_at && !seen.unread && seen.unanswered_count === 1);
+
   phase = 'Mini App invoice recovery';
   await view.goto(origin + '/tma/store', { waitUntil: 'domcontentloaded' });
   await view.getByRole('button', { name: 'Add', exact: true }).click();

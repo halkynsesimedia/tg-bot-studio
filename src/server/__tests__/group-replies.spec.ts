@@ -37,7 +37,7 @@ test('staff group replies are opt-in and scoped, including both media anchors, h
   try {
     await db.$executeRawUnsafe('pragma foreign_keys=on');
     await db.$executeRawUnsafe(
-      'create table support_messages(id text primary key,bot_id text,telegram_id bigint,user_message_id integer,admin_chat_id bigint,forum_topic_id integer,direction text,sender_name text,message_text text,media_type text,telegram_json text,created_at text)',
+      'create table support_messages(id text primary key,bot_id text,telegram_id bigint,user_message_id integer,admin_chat_id bigint,forum_topic_id integer,direction text,sender_name text,message_text text,media_type text,telegram_json text,created_at text,read_at text,marked_unread integer default 0)',
     );
     for (const sql of readFileSync(
       'prisma/migrations/20261222000100_support_replies/migration.sql',

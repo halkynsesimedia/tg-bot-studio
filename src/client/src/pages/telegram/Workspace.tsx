@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -104,13 +104,31 @@ export default function Workspace({
         description: '',
         recent: [],
       };
-  const form = useStudioForm(
-    () => ({ draft: blank(), route: initialRoute, values: {} as Values }),
-    schema,
-  );
+  const storageKey = support ? 'studio-support-advanced/' + botId + '/' + target : null;
+  const form = useStudioForm(() => {
+    if (storageKey) {
+      try {
+        const saved = schema.parse(JSON.parse(sessionStorage.getItem(storageKey) ?? 'null'));
+        return {
+          draft: saved.draft,
+          route: { ...initialRoute, ...saved.route },
+          values: {} as Values,
+        };
+      } catch {
+        /* Invalid or expired draft. */
+      }
+    }
+    return { draft: blank(), route: initialRoute, values: {} as Values };
+  }, schema);
   const [draft, setDraft] = useFormField(form, 'draft'),
     [route, setRoute] = useFormField(form, 'route'),
     [values, setValues] = useFormField(form, 'values');
+  useEffect(() => {
+    if (!storageKey) return;
+    if (hasContent(draft) || Object.values(route).some(Boolean))
+      sessionStorage.setItem(storageKey, JSON.stringify({ draft, route, values: {} }));
+    else sessionStorage.removeItem(storageKey);
+  }, [storageKey, draft, route]);
   const [action, setAction] = useState<Action>('send'),
     [message, select] = useState<RecentMessage>();
   const [busy, setBusy] = useState(false),
@@ -202,7 +220,10 @@ export default function Workspace({
       attempt.current = { payload: '', id: '' };
       setResult(res);
       if (send) {
-        if (support) void invalidatePath('/api/bots/' + botId + '/support');
+        if (support) {
+          if (storageKey) sessionStorage.removeItem(storageKey);
+          void invalidatePath('/api/bots/' + botId + '/support');
+        }
         if (!route.at) discardUploads(draft.files);
         else void invalidatePath('/api/bots/' + botId + '/scheduler/posts');
         setDraft(blank());
@@ -282,6 +303,271 @@ export default function Workspace({
       ))}
     </Stack>
   );
+
+  const tabs = (
+    <Tabs
+      variant="scrollable"
+      allowScrollButtonsMobile
+      value={section}
+      onChange={(_, s) => choose(available.find((k) => actions[k].section === s)!)}
+    >
+      {sections
+        .filter((s) => available.some((k) => actions[k].section === s) || s === section)
+        .map((s) => (
+          <Tab key={s} disabled={blocked} value={s} label={label('tab.' + s)} />
+        ))}
+    </Tabs>
+  );
+  const fields = (
+    <Stack
+      spacing={2.2}
+      sx={{ p: support ? 0 : 2.5, overflow: mobile || support ? 'visible' : 'auto', minWidth: 0 }}
+      key={section}
+    >
+      {error && (
+        <Alert severity="warning">
+          {error} {label('offline')}
+        </Alert>
+      )}
+      {(mobile || support) && (
+        <Box component="details">
+          <summary>
+            {label('recent')} ({info.recent.length})
+          </summary>
+          <Box sx={{ maxHeight: 280, overflowY: 'auto' }}>{history}</Box>
+        </Box>
+      )}
+      {send ? (
+        <>
+          {support && (
+            <Typography variant="caption" color="text.secondary">
+              {t('support.advancedHint')}
+            </Typography>
+          )}
+          <Composer
+            chatType={info.type}
+            botId={botId}
+            value={draft}
+            update={(patch) => setDraft((v) => ({ ...v, ...patch }))}
+            uploading={setUpload}
+          />
+          <Divider />
+          <Stack spacing={2} direction={{ xs: 'column', sm: 'row' }}>
+            {routeField('reply')}
+            {(info.forum || info.direct) && routeField('thread')}
+            {routeField('at')}
+          </Stack>
+          {route.reply && routeField('quote')}
+          {draft.mode === 'location' && routeField('live')}
+          {incompatible && <Alert severity="warning">{label('incompatible')}</Alert>}
+          {badTime && <Alert severity="warning">{t('errors.SCHEDULE_FUTURE')}</Alert>}
+        </>
+      ) : (
+        <>
+          <TextField
+            select
+            size="small"
+            label={t('common.actions')}
+            value={action}
+            onChange={(e) => choose(e.target.value as Action)}
+            disabled={blocked}
+          >
+            {available
+              .filter((a) => actions[a].section === section)
+              .map((a) => (
+                <MenuItem key={a} value={a}>
+                  {label(a)}
+                </MenuItem>
+              ))}
+          </TextField>
+          {section === 'members' && !!info.requests?.length && (
+            <Box>
+              <Typography variant="subtitle2">{label('requests')}</Typography>
+              {info.requests.map((r) => (
+                <Stack
+                  key={r.user}
+                  direction="row"
+                  sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
+                >
+                  <Typography variant="body2">
+                    {r.name} · {r.user}
+                  </Typography>
+                  {(['approve', 'decline'] as const).map((a) => (
+                    <Button
+                      key={a}
+                      size="small"
+                      disabled={blocked || !!requiredRight(a, info)}
+                      onClick={() => {
+                        choose(a);
+                        setValues({ user: String(r.user) });
+                      }}
+                    >
+                      {label(a)}
+                    </Button>
+                  ))}
+                </Stack>
+              ))}
+            </Box>
+          )}
+          <ActionFields
+            key={action}
+            info={info}
+            action={action}
+            values={values}
+            botId={botId}
+            change={(k, v) =>
+              setValues((old) => ({
+                ...old,
+                [k]: v,
+                ...(k === 'approval' && v === 'yes' && { limit: '' }),
+              }))
+            }
+          />
+          {!!Object.keys(values).length && !valid && !missing && (
+            <Typography color="text.secondary" variant="body2">
+              {label('invalid')}
+            </Typography>
+          )}
+        </>
+      )}
+      {missing && !loading && (
+        <Alert severity="warning">
+          {label('required')} · {label('right.' + missing)}
+        </Alert>
+      )}
+      {result?.members?.map((m) => (
+        <Box key={m.user} sx={{ overflowWrap: 'anywhere' }}>
+          <Typography variant="subtitle2">
+            {m.name} · {m.user} · {label('role.' + m.role)} {m.tag}
+          </Typography>
+          <Typography variant="caption">
+            {m.rights.map((k) => t('tg.right.' + k, { defaultValue: k })).join(', ')}
+          </Typography>
+        </Box>
+      ))}
+    </Stack>
+  );
+  const feedback = (
+    <>
+      {' '}
+      {failure && (
+        <Alert severity="error" onClose={() => setFailure('')}>
+          {failure}
+        </Alert>
+      )}
+      {result && (
+        <Alert
+          severity="success"
+          sx={{ overflowWrap: 'anywhere' }}
+          onClose={() => setResult(undefined)}
+        >
+          {result.scheduled
+            ? label('plan') + ' · ' + new Date(result.scheduled).toLocaleString()
+            : label('success')}{' '}
+          {result.ids?.join(', ') ?? result.messageId} {result.link}{' '}
+          {result.topic && '#' + result.topic}
+        </Alert>
+      )}
+    </>
+  );
+  const review = (
+    <Stack spacing={2} sx={{ overflowWrap: 'anywhere' }}>
+      <Typography>
+        {info.title} · {target}
+      </Typography>
+      {send && <Review variant={draft} />}
+      {Object.entries(
+        send
+          ? {
+              ...route,
+              live: draft.mode === 'location' ? route.live : '',
+              quote: route.reply ? route.quote : '',
+            }
+          : values,
+      )
+        .filter(([k, v]) => v || k === 'rights')
+        .map(([k, v]) => (
+          <Typography variant="body2" key={k}>
+            {label((send ? '' : 'field.') + k)} ·{' '}
+            {k === 'photo' || k === 'media'
+              ? label('attached')
+              : k === 'grants' || k === 'rights'
+                ? !v
+                  ? label('none')
+                  : v
+                      .split(',')
+                      .map((s) => label('right.' + s))
+                      .join(', ')
+                : v === 'yes' || v === 'no'
+                  ? label(v)
+                  : v}
+          </Typography>
+        ))}
+      {actions[action].danger && <Alert severity="warning">{label('warning')}</Alert>}
+    </Stack>
+  );
+  const confirmButtons = (
+    <>
+      {' '}
+      <Button disabled={busy} onClick={() => setConfirm(false)}>
+        {t('actions.cancel')}
+      </Button>
+      <Button
+        variant="contained"
+        color={actions[action].danger ? 'error' : 'primary'}
+        disabled={pending}
+        loading={busy}
+        onClick={() => void submit()}
+      >
+        {operation}
+      </Button>
+    </>
+  );
+  const submitButton = (
+    <Button
+      variant="contained"
+      disabled={pending}
+      onClick={() => (read ? void submit() : setConfirm(true))}
+    >
+      {read ? operation : label('review') + ' · ' + operation}
+    </Button>
+  );
+  const refreshButton = (
+    <IconButton disabled={blocked || refreshing} aria-label={t('actions.refresh')} onClick={reload}>
+      <Refresh />
+    </IconButton>
+  );
+  if (support)
+    return (
+      <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+        <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+          <Button size="small" variant="outlined" disabled={blocked} onClick={close}>
+            {t('support.quick')}
+          </Button>
+          <Typography variant="subtitle2" noWrap sx={{ flex: 1 }}>
+            {info.title} · {target}
+          </Typography>
+          {refreshButton}
+        </Stack>
+        {refreshing && <LinearProgress />}
+        {feedback}
+        {confirm ? (
+          <>
+            <Typography variant="subtitle2">{operation}</Typography>
+            {review}
+            <Stack direction="row" sx={{ justifyContent: 'flex-end', gap: 1 }}>
+              {confirmButtons}
+            </Stack>
+          </>
+        ) : (
+          <>
+            {tabs}
+            {fields}
+            {submitButton}
+          </>
+        )}
+      </Stack>
+    );
   return (
     <Dialog
       open
@@ -309,29 +595,12 @@ export default function Workspace({
             {info.pinned && ' · 📌 #' + info.pinned}
           </Typography>
         </Box>
-        <IconButton
-          disabled={blocked || refreshing}
-          aria-label={t('actions.refresh')}
-          onClick={reload}
-        >
-          <Refresh />
-        </IconButton>
+        {refreshButton}
         <IconButton aria-label={t('actions.close')} disabled={blocked} onClick={requestClose}>
           <Close />
         </IconButton>
       </DialogTitle>
-      <Tabs
-        variant="scrollable"
-        allowScrollButtonsMobile
-        value={section}
-        onChange={(_, s) => choose(available.find((k) => actions[k].section === s)!)}
-      >
-        {sections
-          .filter((s) => available.some((k) => actions[k].section === s) || s === section)
-          .map((s) => (
-            <Tab key={s} disabled={blocked} value={s} label={label('tab.' + s)} />
-          ))}
-      </Tabs>
+      {tabs}
       {refreshing && <LinearProgress />}
       <DialogContent
         dividers
@@ -342,128 +611,7 @@ export default function Workspace({
           overflow: mobile ? 'auto' : 'hidden',
         }}
       >
-        <Stack
-          spacing={2.2}
-          sx={{ p: 2.5, overflow: mobile ? 'visible' : 'auto', minWidth: 0 }}
-          key={section}
-        >
-          {error && (
-            <Alert severity="warning">
-              {error} {label('offline')}
-            </Alert>
-          )}
-          {mobile && (
-            <Box component="details">
-              <summary>
-                {label('recent')} ({info.recent.length})
-              </summary>
-              {history}
-            </Box>
-          )}
-          {send ? (
-            <>
-              <Composer
-                chatType={info.type}
-                botId={botId}
-                value={draft}
-                update={(patch) => setDraft((v) => ({ ...v, ...patch }))}
-                uploading={setUpload}
-              />
-              <Divider />
-              <Stack spacing={2} direction={{ xs: 'column', sm: 'row' }}>
-                {routeField('reply')}
-                {(info.forum || info.direct) && routeField('thread')}
-                {routeField('at')}
-              </Stack>
-              {route.reply && routeField('quote')}
-              {draft.mode === 'location' && routeField('live')}
-              {incompatible && <Alert severity="warning">{label('incompatible')}</Alert>}
-              {badTime && <Alert severity="warning">{t('errors.SCHEDULE_FUTURE')}</Alert>}
-            </>
-          ) : (
-            <>
-              <TextField
-                select
-                size="small"
-                label={t('common.actions')}
-                value={action}
-                onChange={(e) => choose(e.target.value as Action)}
-                disabled={blocked}
-              >
-                {available
-                  .filter((a) => actions[a].section === section)
-                  .map((a) => (
-                    <MenuItem key={a} value={a}>
-                      {label(a)}
-                    </MenuItem>
-                  ))}
-              </TextField>
-              {section === 'members' && !!info.requests?.length && (
-                <Box>
-                  <Typography variant="subtitle2">{label('requests')}</Typography>
-                  {info.requests.map((r) => (
-                    <Stack
-                      key={r.user}
-                      direction="row"
-                      sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
-                    >
-                      <Typography variant="body2">
-                        {r.name} · {r.user}
-                      </Typography>
-                      {(['approve', 'decline'] as const).map((a) => (
-                        <Button
-                          key={a}
-                          size="small"
-                          disabled={blocked || !!requiredRight(a, info)}
-                          onClick={() => {
-                            choose(a);
-                            setValues({ user: String(r.user) });
-                          }}
-                        >
-                          {label(a)}
-                        </Button>
-                      ))}
-                    </Stack>
-                  ))}
-                </Box>
-              )}
-              <ActionFields
-                key={action}
-                info={info}
-                action={action}
-                values={values}
-                botId={botId}
-                change={(k, v) =>
-                  setValues((old) => ({
-                    ...old,
-                    [k]: v,
-                    ...(k === 'approval' && v === 'yes' && { limit: '' }),
-                  }))
-                }
-              />
-              {!!Object.keys(values).length && !valid && !missing && (
-                <Typography color="text.secondary" variant="body2">
-                  {label('invalid')}
-                </Typography>
-              )}
-            </>
-          )}
-          {missing && !loading && (
-            <Alert severity="warning">
-              {label('required')} · {label('right.' + missing)}
-            </Alert>
-          )}
-          {result?.members?.map((m) => (
-            <Box key={m.user} sx={{ overflowWrap: 'anywhere' }}>
-              <Typography variant="subtitle2">
-                {m.name} · {m.user} · {label('role.' + m.role)} {m.tag}
-              </Typography>
-              <Typography variant="caption">
-                {m.rights.map((k) => t('tg.right.' + k, { defaultValue: k })).join(', ')}
-              </Typography>
-            </Box>
-          ))}
-        </Stack>
+        {fields}
         {!mobile && (
           <Box
             sx={{
@@ -481,35 +629,12 @@ export default function Workspace({
           </Box>
         )}
       </DialogContent>
-      {failure && (
-        <Alert severity="error" onClose={() => setFailure('')}>
-          {failure}
-        </Alert>
-      )}
-      {result && (
-        <Alert
-          severity="success"
-          sx={{ overflowWrap: 'anywhere' }}
-          onClose={() => setResult(undefined)}
-        >
-          {result.scheduled
-            ? label('plan') + ' · ' + new Date(result.scheduled).toLocaleString()
-            : label('success')}{' '}
-          {result.ids?.join(', ') ?? result.messageId} {result.link}{' '}
-          {result.topic && '#' + result.topic}
-        </Alert>
-      )}
+      {feedback}
       <DialogActions sx={{ px: 2, py: 1.5 }}>
         <Button disabled={blocked} onClick={requestClose}>
           {t('actions.close')}
         </Button>
-        <Button
-          variant="contained"
-          disabled={pending}
-          onClick={() => (read ? void submit() : setConfirm(true))}
-        >
-          {read ? operation : label('review') + ' · ' + operation}
-        </Button>
+        {submitButton}
       </DialogActions>
       <Dialog
         open={confirm}
@@ -518,56 +643,8 @@ export default function Workspace({
         onClose={busy ? undefined : () => setConfirm(false)}
       >
         <DialogTitle>{operation}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ overflowWrap: 'anywhere' }}>
-            <Typography>
-              {info.title} · {target}
-            </Typography>
-            {send && <Review variant={draft} />}
-            {Object.entries(
-              send
-                ? {
-                    ...route,
-                    live: draft.mode === 'location' ? route.live : '',
-                    quote: route.reply ? route.quote : '',
-                  }
-                : values,
-            )
-              .filter(([k, v]) => v || k === 'rights')
-              .map(([k, v]) => (
-                <Typography variant="body2" key={k}>
-                  {label((send ? '' : 'field.') + k)} ·{' '}
-                  {k === 'photo' || k === 'media'
-                    ? label('attached')
-                    : k === 'grants' || k === 'rights'
-                      ? !v
-                        ? label('none')
-                        : v
-                            .split(',')
-                            .map((s) => label('right.' + s))
-                            .join(', ')
-                      : v === 'yes' || v === 'no'
-                        ? label(v)
-                        : v}
-                </Typography>
-              ))}
-            {actions[action].danger && <Alert severity="warning">{label('warning')}</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={busy} onClick={() => setConfirm(false)}>
-            {t('actions.cancel')}
-          </Button>
-          <Button
-            variant="contained"
-            color={actions[action].danger ? 'error' : 'primary'}
-            disabled={pending}
-            loading={busy}
-            onClick={() => void submit()}
-          >
-            {operation}
-          </Button>
-        </DialogActions>
+        <DialogContent>{review}</DialogContent>
+        <DialogActions>{confirmButtons}</DialogActions>
       </Dialog>
       <ConfirmDialog
         open={discard}

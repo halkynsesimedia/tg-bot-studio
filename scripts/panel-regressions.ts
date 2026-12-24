@@ -171,6 +171,9 @@ async function verifyReplies(page: Page, url: string) {
         success: true,
         data: [71, 72].map((telegram_id) => ({
           telegram_id,
+          latest_id: telegram_id === 71 ? 'first-incoming' : 'another-message',
+          unread: false,
+          read_at: null,
           sender_name: 'Test ' + telegram_id,
           unanswered_count: telegram_id === 71 ? 2 : 0,
           message_count: 1,
@@ -216,7 +219,35 @@ async function verifyReplies(page: Page, url: string) {
   await filter.click();
   await page.locator('#thread-72').waitFor({ state: 'detached' });
   await filter.click();
+  const search = page.getByPlaceholder(en.support.search);
+  await search.fill('Test 72');
+  await page.locator('#thread-71').waitFor({ state: 'detached' });
+  await page.getByRole('checkbox', { name: en.support.selectAll }).check();
+  await page.getByRole('button', { name: en.support.read, exact: true }).waitFor();
+  await search.fill('');
   await page.locator('#thread-71').click();
+  await page.route('**/api/bots/smoke/telegram/71', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          id: 71,
+          type: 'private',
+          title: 'Test 71',
+          role: 'private',
+          rights: [],
+          defaults: [],
+          recent: [],
+          forum: false,
+          direct: false,
+        },
+      },
+    }),
+  );
+  await page.getByRole('button', { name: en.support.advanced }).click();
+  await page.getByRole('tab', { name: en.tg.tab.send, exact: true }).waitFor();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  await page.getByRole('button', { name: en.support.quick }).click();
   await page.getByRole('button', { name: en.actions.reply, exact: true }).click();
   await page
     .getByRole('button', { name: en.mediaLibrary.pickerTitle, exact: true })

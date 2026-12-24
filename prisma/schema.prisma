@@ -694,6 +694,8 @@ model SupportMessage {
   messageText   String? @map("message_text")
   mediaType     String? @map("media_type")
   telegramJson  String?    @map("telegram_json")
+  readAt        String? @map("read_at")
+  markedUnread  Int @default(0) @map("marked_unread")
   createdAt     String? @map("created_at")
 
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)

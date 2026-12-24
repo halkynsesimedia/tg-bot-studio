@@ -416,7 +416,8 @@
     "SUPPORT_INVALID": "İçeriği, medya türünü ve uzunluğu kontrol et.",
     "SUPPORT_FILE": "Dosyaya erişilemiyor. Telegram’dan kontrol et.",
     "TELEGRAM_REJECTED": "Telegram işlemi reddetti. Yetki, kimlik, içerik ve süre sınırlarını kontrol et.",
-    "SUPPORT_GROUP_REQUIRED": "Bu bot için onaylı ve etkin bir destek grubu seç."
+    "SUPPORT_GROUP_REQUIRED": "Bu bot için onaylı ve etkin bir destek grubu seç.",
+    "SUPPORT_CHANGED": "Sohbet değişti. Listeyi kontrol edip tekrar dene."
   },
   "common": {
     "search": "Ara",
@@ -607,6 +608,38 @@
       "unconfirmed": "Panele kaydedildi. Gruba iletim doğrulanamadı. Botun yazma iznini kontrol et.",
       "attachment": "Kart iletildi. Eki panelden kontrol et.",
       "mapping": "Grup yanıtı eşleştirilemedi. Panelden yanıtla."
+    },
+    "search": "Ad, ID veya son mesaj ara",
+    "order": "Sıralama",
+    "ascending": "Artan sıra",
+    "descending": "Azalan sıra",
+    "unreadChats": "Okunmamış ({{count}})",
+    "selectAll": "Listedeki tüm sohbetleri seç",
+    "selected": "{{count}} seçili",
+    "showing": "{{count}} sonuç",
+    "choose": "{{name}} sohbetini seç",
+    "noMatches": "Bu filtrelere uyan sohbet yok.",
+    "batchLimit": "Tek seferde en fazla 1.000 sohbet seçebilirsin.",
+    "read": "Okundu olarak işaretle",
+    "unread": "Okunmadı olarak işaretle",
+    "updated": "{{count}} sohbet güncellendi.",
+    "deleteTitle": "{{count}} sohbet silinsin mi?",
+    "deleteHint": "Studio’daki destek geçmişi, bu sekmedeki taslaklar ve eski ekip kartlarının yanıt bağlantıları kalıcı olarak silinir. Telegram mesajları ve planlı gönderiler korunur.",
+    "quick": "Hızlı yanıta dön",
+    "advanced": "Gelişmiş gönderim",
+    "advancedHint": "Bu taslak ayrı saklanır. Ekip konusuna da göndermek için hızlı yanıtı kullan.",
+    "sort": {
+      "priority": "Önce yanıt bekleyenler",
+      "last_activity": "Son hareket",
+      "last_incoming": "Son gelen mesaj",
+      "read_at": "Son okunma",
+      "last_reply": "Son ekip yanıtı",
+      "first_activity": "İlk mesaj",
+      "message_count": "Mesaj sayısı",
+      "unanswered_count": "Yanıtsız mesaj sayısı",
+      "sender_name": "Kullanıcı adı",
+      "telegram_id": "Telegram ID",
+      "unread": "Okunmamış"
     }
   },
   "buttons": {

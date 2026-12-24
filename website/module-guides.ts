@@ -66,7 +66,9 @@ export const moduleGuides = {
       'Reply from the Studio conversation or from the corresponding Telegram topic and confirm arrival in the member’s private chat.',
     ],
     operation: [
-      'Open Telegram tools beside the recipient for more formats and scheduling. A delivered reply updates this thread. Only the regular reply editor mirrors to the staff topic.',
+      'Search by name, ID or last message. Choose a date, name or count and reverse the order with the arrow. The team shares the last read time. Initials replace unavailable Telegram photos.',
+      'Use the row menu or checkboxes to mark up to 1,000 chats read or unread, or delete them. Select all applies to filtered results. Deleting removes Studio history and old staff card reply links. Telegram messages remain.',
+      'Choose Advanced sending in the reply area for formatting, scheduling and Telegram actions. Review them inline. Use quick reply to mirror a message to the staff topic.',
       'The inbox groups exchanges by member. On narrow screens, return to the list to switch conversations. Drafts stay separate for each member in the current browser tab. If delivery is uncertain, Studio checks the receipt before reporting the result. Review AI handoffs in the escalation queue and use the optional AI Copilot to draft a reply before sending it.',
       'Awaiting reply puts conversations with unanswered messages first. Use the header count to filter conversations. Each row counts incoming messages since the last staff response. Opening the chat, reacting and automatic acknowledgments leave that count unchanged.',
       'Select the reply arrow to quote a Telegram message. Drop, paste or attach files, or select a saved asset from this bot’s media library. Check the send type for GIFs, stickers, voice and video messages. For live photos select the video first and the image second. Group up to ten photos and videos, audio tracks only or files only. Albums cannot include a link button. Keep captions within 1,024 characters.',

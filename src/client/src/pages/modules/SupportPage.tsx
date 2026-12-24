@@ -1,5 +1,5 @@
 import { useBotModules } from '../../services/modules';
-import { TelegramTools } from '../telegram/TelegramTools';
+import { SupportAvatar } from './support/SupportAvatar';
 import { FormProvider } from 'react-hook-form';
 import { ReplyEditor } from './support/ReplyEditor';
 import ModuleGuide from '../../components/ModuleGuide';
@@ -19,7 +19,8 @@ import { useResource } from '../../services/query';
 import type { ModuleEntry } from '../../registry/modules';
 import { localizedErrorMessage } from '../../utils/errors';
 
-import { Threads, type SupportThread } from './support/Threads';
+import { Threads } from './support/Threads';
+import type { SupportThread, ThreadAction } from './support/threadList';
 import { MessageBubble, type SupportMessage } from './support/MessageBubble';
 import { draftSchema, type ReplyDrafts, validation, empty, payload } from './support/draft';
 import { discardUploads } from './composer/Attachments';
@@ -68,17 +69,22 @@ export default function SupportPage({
     settings.data?.allowedGroupId &&
     support?.isEnabled &&
     (config?.allowRestrictedSupport !== true || config?.groupReplies !== true);
+  const [advanced, setAdvanced] = useState(false);
   const [params, setParams] = useSearchParams();
   const selectedUser =
     z.coerce.number().int().positive().safeParse(params.get('person')).data ?? null;
-  const setSelectedUser = (id: number | null) => {
-    setParams((current) => {
-      current = new URLSearchParams(current);
-      if (id) current.set('person', String(id));
-      else current.delete('person');
-      return current;
-    });
-  };
+  const setSelectedUser = useCallback(
+    (id: number | null) => {
+      setAdvanced(false);
+      setParams((current) => {
+        current = new URLSearchParams(current);
+        if (id) current.set('person', String(id));
+        else current.delete('person');
+        return current;
+      });
+    },
+    [setParams],
+  );
   const [error, setError] = useState<string | null>(null);
   const storageKey = 'studio-support-drafts/' + botId;
   const draftsFormState = useStudioForm<ReplyDrafts>(
@@ -98,6 +104,7 @@ export default function SupportPage({
   }, [storageKey, drafts]);
   const draftKey = botId + '/' + selectedUser;
   const replyText = drafts[draftKey] ?? '';
+  const [changing, setChanging] = useState(false);
   const [sending, setSending] = useState(false);
   const [copilotLoading, setCopilotLoading] = useState(false);
 
@@ -117,9 +124,8 @@ export default function SupportPage({
   );
   const threads = threadsQuery.data ?? [],
     messages = messagesQuery.data ?? [];
-  const recipient =
-    threads.find((person) => person.telegram_id === selectedUser)?.sender_name ||
-    String(selectedUser ?? '');
+  const currentThread = threads.find((person) => person.telegram_id === selectedUser);
+  const recipient = currentThread?.sender_name || String(selectedUser ?? '');
   const listError = threadsQuery.error ?? messagesQuery.error;
   const listReady = threadsQuery.data !== null && messagesQuery.data !== null;
   const { reload: reloadThreads } = threadsQuery;
@@ -130,6 +136,13 @@ export default function SupportPage({
   }, [reloadThreads, reloadMessages]);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const lastThread = useRef<number | null>(null);
+  const selectThread = useCallback(
+    (id: number) => {
+      lastThread.current = id;
+      setSelectedUser(id);
+    },
+    [setSelectedUser],
+  );
   useEffect(() => {
     if (!listReady) return;
     if (selectedUser && window.matchMedia('(max-width:899px)').matches) titleRef.current?.focus();
@@ -169,7 +182,66 @@ export default function SupportPage({
   useEffect(() => {
     if (stream.current && follow.current) stream.current.scrollTop = stream.current.scrollHeight;
   }, [newest, selectedUser]);
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedUser) {
+      opened.current = null;
+      return;
+    }
+    if (!currentThread || !listReady || opened.current === draftKey) return;
+    if (!visible.some((m) => m.id === currentThread.latest_id)) return;
+    opened.current = draftKey;
+    if (!currentThread.unread) return;
+    void command(base + 'threads/action', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'read',
+        threads: [{ telegramId: selectedUser, latestId: currentThread.latest_id }],
+      }),
+    }).catch((err) => {
+      showError(localizedErrorMessage(err));
+      reloadThreads();
+    });
+  }, [base, currentThread, draftKey, listReady, selectedUser, visible, showError, reloadThreads]);
+
+  async function changeThreads(action: ThreadAction, rows: SupportThread[]) {
+    if (changing || !rows.length) return false;
+    setChanging(true);
+    try {
+      const ids = rows.map((row) => ({ telegramId: row.telegram_id, latestId: row.latest_id }));
+      await command(base + 'threads/action', {
+        method: 'POST',
+        body: JSON.stringify({ action, threads: ids }),
+      });
+      if (action === 'delete') {
+        const keys = ids.map((row) => botId + '/' + row.telegramId);
+        for (const key of keys) {
+          discardUploads(options[key]?.files ?? []);
+          sessionStorage.removeItem('studio-delivery/support/' + key);
+          sessionStorage.removeItem('studio-support-advanced/' + key);
+        }
+        function clean<T>(previous: Record<string, T>) {
+          const next = { ...previous };
+          for (const key of keys) delete next[key];
+          return next;
+        }
+        setOptions(clean);
+        setDrafts(clean);
+        if (keys.includes(draftKey)) setSelectedUser(null);
+      }
+      showSuccess(t('support.updated', { count: rows.length }));
+      return true;
+    } catch (err) {
+      showError(localizedErrorMessage(err));
+      refreshAll();
+      return false;
+    } finally {
+      setChanging(false);
+    }
+  }
+
   const composeReply = (m: SupportMessage, summary: string) => {
+    setAdvanced(false);
     const key = botId + '/' + m.telegram_id;
     setOptions((all) => ({
       ...all,
@@ -377,7 +449,7 @@ export default function SupportPage({
                       variant="outlined"
                       onClick={() => setSelectedUser(escalation.telegramId)}
                     >
-                      {t('support.title')}
+                      {t('support.threadTitle', { id: escalation.telegramId })}
                     </Button>
                     <Button
                       size="small"
@@ -416,18 +488,30 @@ export default function SupportPage({
           <Card
             sx={{
               display: { xs: selectedUser ? 'none' : 'block', md: 'block' },
-              width: { xs: '100%', md: 320 },
+              width: { xs: '100%', md: 328, lg: 360 },
+              position: 'relative',
+              minHeight: { md: 620 },
               flexShrink: 0,
             }}
           >
-            <CardContent>
+            <CardContent
+              sx={{
+                position: { md: 'absolute' },
+                '&:last-child': { pb: 1.5 },
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                minHeight: 0,
+              }}
+            >
               <Threads
+                key={botId}
+                botId={botId}
+                disabled={changing || sending || copilotLoading}
+                change={changeThreads}
                 threads={threads}
                 selected={selectedUser}
-                select={(id) => {
-                  lastThread.current = id;
-                  setSelectedUser(id);
-                }}
+                select={selectThread}
               />
             </CardContent>
           </Card>
@@ -452,23 +536,37 @@ export default function SupportPage({
                   mb: 2,
                 }}
               >
-                <Typography ref={titleRef} tabIndex={-1} variant="subtitle2" component="h3">
-                  {selectedUser ? recipient : t('support.allMessages')}
-                </Typography>
-                {selectedUser && (
-                  <TelegramTools
-                    compact
-                    support
-                    botId={botId}
-                    target={String(selectedUser)}
-                    title={recipient}
-                    type="private"
-                  />
-                )}
+                <Stack direction="row" sx={{ minWidth: 0, alignItems: 'center', gap: 1.25, mr: 1 }}>
+                  {selectedUser && (
+                    <SupportAvatar botId={botId} id={selectedUser} name={recipient} size={42} />
+                  )}
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography
+                      ref={titleRef}
+                      tabIndex={-1}
+                      variant="subtitle2"
+                      component="h3"
+                      noWrap
+                    >
+                      {selectedUser ? recipient : t('support.allMessages')}
+                    </Typography>
+                    {selectedUser && (
+                      <Typography variant="caption" color="text.secondary">
+                        #{selectedUser}
+                        {currentThread?.read_at &&
+                          ' · ' +
+                            t('support.sort.read_at') +
+                            ' ' +
+                            formatDateTime(currentThread.read_at)}
+                      </Typography>
+                    )}
+                  </Box>
+                </Stack>
                 {selectedUser && (
                   <Chip
                     size="small"
                     label={t('support.clearFilter')}
+                    sx={{ flexShrink: 0 }}
                     onClick={() => setSelectedUser(null)}
                   />
                 )}
@@ -539,7 +637,10 @@ export default function SupportPage({
                     key={draftKey}
                     draftKey={draftKey}
                     recipient={recipient}
-                    sending={sending}
+                    telegramId={selectedUser}
+                    advanced={advanced}
+                    setAdvanced={setAdvanced}
+                    sending={sending || changing}
                     copilotLoading={copilotLoading}
                     onSend={handleSendReply}
                     onSuggest={handleCopilotDraft}

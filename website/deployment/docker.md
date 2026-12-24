@@ -5,13 +5,13 @@ Use a Linux VPS, home server or VM with Docker Engine, the Compose plugin, Git a
 - Install Docker Engine and the Compose plugin using the [Docker Ubuntu guide](https://docs.docker.com/engine/install/ubuntu/) or the guide for your host OS.
 - Confirm `docker version` and `docker compose version` work for the deployment user. Docker group access grants host-level control.
 - Reserve one deployment for each set of bot tokens. The checked-in stack uses fixed host names for its data, keys and backup volumes. Give staging distinct names for all three as well as separate bot tokens.
-- Choose a stable tag in the [release archive](#releases). `v1.0.15` below is a concrete example. Substitute your chosen tag.
+- Choose a stable tag in the [release archive](#releases). `v1.0.16` below is a concrete example. Substitute your chosen tag.
 
 ```bash
 git clone https://github.com/sametcn99/tg-bot-studio.git
 cd tg-bot-studio
 git fetch --tags
-git switch --detach v1.0.15
+git switch --detach v1.0.16
 umask 077
 cp .env.example .env
 openssl rand -hex 32

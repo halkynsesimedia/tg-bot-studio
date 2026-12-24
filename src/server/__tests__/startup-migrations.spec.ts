@@ -10,7 +10,7 @@ import { studioDb } from './helpers/studio-db';
 import { StudioKeys } from '../database/studio-keys';
 
 const repo = resolve(__dirname, '../../..');
-const release = '20261223000500_notifications';
+const release = '20261225000100_support_read_state';
 
 async function legacy(check: (path: string, dir: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), 'studio-legacy-'));

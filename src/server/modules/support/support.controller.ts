@@ -120,6 +120,30 @@ export class SupportController {
     return this.supportModel.listThreads(botId);
   }
 
+  @Post('threads/action')
+  async changeThreads(@Param('botId') botId: string, @Body() body: unknown) {
+    const parsed = z
+      .object({
+        action: z.enum(['read', 'unread', 'delete']),
+        threads: z
+          .array(
+            z.object({
+              telegramId: z.number().int().positive(),
+              latestId: z.string().min(1).max(128),
+            }),
+          )
+          .min(1)
+          .max(1000),
+      })
+      .safeParse(body);
+    if (
+      !parsed.success ||
+      new Set(parsed.data.threads.map((row) => row.telegramId)).size !== parsed.data.threads.length
+    )
+      throw new StudioException('SUPPORT_INVALID', 'Invalid thread selection');
+    return this.supportModel.changeThreads(botId, parsed.data.action, parsed.data.threads);
+  }
+
   /**
    * Sends an admin reply to a user directly from the web dashboard.
    */

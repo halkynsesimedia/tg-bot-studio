@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.16
+
+### Support inbox
+
+- Search by sender, Telegram ID or last message. Combine the unread and awaiting reply filters. Choose from 11 sort options, including last read time and last incoming message, and reverse the order. Studio remembers the order for each bot.
+- Open a conversation to mark it read for the team. Reading keeps the request in the awaiting reply queue until staff answer. Use the row menu or select up to 1,000 matching chats to mark them read or unread, or delete their Studio history.
+- Deleting a conversation removes its saved support messages and old staff card reply links. Telegram messages and scheduled deliveries remain. A new message arriving during confirmation stops the batch so you can review it again.
+- See Telegram profile photos in the list and conversation header, with initials for unavailable photos. The list now fills the height of the conversation panel.
+
+### Replies and routing
+
+- Use **Advanced sending** in the reply area to format, schedule and review Telegram messages inline. Quick replies and advanced messages have separate drafts. Use quick reply to send a copy to the staff topic.
+- Bots restricted to a single supergroup can opt in to private support with staff group replies. Studio saves incoming tickets before relaying them so staff can reply from the inbox if forwarding fails.
+
+### Upgrade
+
+- Back up the data directory and keys before upgrading. Apply the bundled SQLite migration before starting the new server. Existing conversations ending in an incoming message start unread. Earlier read times are unknown.
+
 ## 1.0.15
 
 ### Group Welcome & Goodbye

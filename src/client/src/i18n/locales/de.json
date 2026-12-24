@@ -416,7 +416,8 @@
     "SUPPORT_INVALID": "Inhalt, Medientyp und Länge prüfen.",
     "SUPPORT_FILE": "Datei nicht verfügbar. In Telegram prüfen.",
     "TELEGRAM_REJECTED": "Telegram hat abgelehnt. Rechte, IDs, Inhalte und Fristen prüfen.",
-    "SUPPORT_GROUP_REQUIRED": "Wähle für diesen Bot eine aktive, bestätigte Teamgruppe."
+    "SUPPORT_GROUP_REQUIRED": "Wähle für diesen Bot eine aktive, bestätigte Teamgruppe.",
+    "SUPPORT_CHANGED": "Ein Chat hat sich geändert. Liste prüfen und erneut versuchen."
   },
   "common": {
     "search": "Suche",
@@ -607,6 +608,38 @@
       "unconfirmed": "Gespeichert. Zustellung unbestätigt. Prüfe die Schreibrechte.",
       "attachment": "Karte zugestellt. Prüfe den Anhang im Posteingang.",
       "mapping": "Zuordnung nicht bestätigt. Antworte im Posteingang."
+    },
+    "search": "Name, ID oder letzte Nachricht",
+    "order": "Sortieren nach",
+    "ascending": "Aufsteigend",
+    "descending": "Absteigend",
+    "unreadChats": "Ungelesen ({{count}})",
+    "selectAll": "Alle angezeigten Chats auswählen",
+    "selected": "{{count}} ausgewählt",
+    "showing": "{{count}} Treffer",
+    "choose": "Chat mit {{name}} auswählen",
+    "noMatches": "Keine passenden Chats.",
+    "batchLimit": "Bis zu 1.000 Chats gleichzeitig auswählen.",
+    "read": "Als gelesen markieren",
+    "unread": "Als ungelesen markieren",
+    "updated": "{{count}} Chats aktualisiert.",
+    "deleteTitle": "Ausgewählte Chats löschen ({{count}})?",
+    "deleteHint": "Studio-Verlauf, Entwürfe in diesem Tab und Antwortzuordnungen alter Teamkarten werden endgültig gelöscht. Telegram-Nachrichten und geplante Beiträge bleiben erhalten.",
+    "quick": "Zurück zur Schnellantwort",
+    "advanced": "Erweiterter Versand",
+    "advancedHint": "Dieser Entwurf wird separat gespeichert. Nur die Schnellantwort sendet eine Kopie ins Teamthema.",
+    "sort": {
+      "priority": "Offene Anfragen zuerst",
+      "last_activity": "Letzte Aktivität",
+      "last_incoming": "Letzter Eingang",
+      "read_at": "Zuletzt gelesen",
+      "last_reply": "Letzte Teamantwort",
+      "first_activity": "Erste Nachricht",
+      "message_count": "Nachrichtenzahl",
+      "unanswered_count": "Unbeantwortete Nachrichten",
+      "sender_name": "Absendername",
+      "telegram_id": "Telegram-ID",
+      "unread": "Ungelesen"
     }
   },
   "buttons": {

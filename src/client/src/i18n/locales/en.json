@@ -416,7 +416,8 @@
     "SUPPORT_INVALID": "Check the content, media type and length.",
     "SUPPORT_FILE": "The file is unavailable. Check it in Telegram.",
     "TELEGRAM_REJECTED": "Telegram declined the request. Check permissions, IDs, content and time limits.",
-    "SUPPORT_GROUP_REQUIRED": "Select an active, approved staff group for this bot."
+    "SUPPORT_GROUP_REQUIRED": "Select an active, approved staff group for this bot.",
+    "SUPPORT_CHANGED": "A conversation changed. Check the list and try again."
   },
   "common": {
     "search": "Search",
@@ -607,6 +608,38 @@
       "unconfirmed": "Saved in the inbox. Staff delivery unconfirmed. Check posting rights.",
       "attachment": "Staff card sent. Check the attachment in the inbox.",
       "mapping": "Reply from the inbox. Staff reply mapping unconfirmed."
+    },
+    "search": "Search name, ID or last message",
+    "order": "Sort by",
+    "ascending": "Ascending",
+    "descending": "Descending",
+    "unreadChats": "Unread ({{count}})",
+    "selectAll": "Select all matching conversations",
+    "selected": "{{count}} selected",
+    "showing": "{{count}} results",
+    "choose": "Select chat with {{name}}",
+    "noMatches": "No conversations match these filters.",
+    "batchLimit": "Select up to 1,000 chats at a time.",
+    "read": "Mark as read",
+    "unread": "Mark as unread",
+    "updated": "Updated {{count}} conversations.",
+    "deleteTitle": "Delete selected chats ({{count}})?",
+    "deleteHint": "This permanently removes Studio support history, drafts in this tab and reply links on old staff cards. Telegram messages and scheduled posts stay intact.",
+    "quick": "Back to quick reply",
+    "advanced": "Advanced sending",
+    "advancedHint": "This draft is saved separately. Use quick reply to also send a copy to the staff topic.",
+    "sort": {
+      "priority": "Awaiting reply first",
+      "last_activity": "Last activity",
+      "last_incoming": "Last incoming message",
+      "read_at": "Last read",
+      "last_reply": "Last staff reply",
+      "first_activity": "First message",
+      "message_count": "Message count",
+      "unanswered_count": "Unanswered messages",
+      "sender_name": "Sender name",
+      "telegram_id": "Telegram ID",
+      "unread": "Unread"
     }
   },
   "buttons": {

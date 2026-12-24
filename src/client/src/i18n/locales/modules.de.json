@@ -206,9 +206,11 @@
         "Kopiere die Superguppen-ID in die Konfiguration und speichere.",
         "Support nutzt ein Forum oder eine private Teamgruppe mit aktivierten Gruppenantworten.",
         "KI-Eskalationen landen automatisch hier — lass das Modul (auch ohne KI) aktiviert, um Übergabe-Tickets zu erhalten.",
-        "Offene Chats stehen oben. Zum Filtern auf die Anzahl klicken. Erst eine Teamantwort setzt den Zähler zurück.",
+        "Offene Anfragen stehen standardmäßig oben. Die Filter für ungelesene und offene Chats lassen sich kombinieren. Öffnen markiert einen ungelesenen Chat als gelesen. Nur eine Teamantwort setzt den Zähler offener Nachrichten zurück.",
         "Mit dem Antwortpfeil zitieren. Dateien oder GIFs anhängen und den Typ wählen. Bis zu 10 passende Anhänge gruppieren. Unter Optionen stehen lautloser Versand, Spoiler, Links, Standorte und Umfragen bereit. Alternativ ein Medium aus der Bibliothek des Bots auswählen.",
-        "Telegram-Werkzeuge neben dem Empfänger für weitere Formate und Planung öffnen. Zugestellte Antworten erscheinen hier. Für Kopien im Teamthema den normalen Antworteditor verwenden."
+        "Nach Name, ID oder letzter Nachricht suchen. Datum, Name oder Anzahl wählen und die Reihenfolge mit dem Pfeil umkehren. Die Lesezeit gilt für das ganze Team. Ohne Telegram-Foto erscheinen Initialen.",
+        "Über Zeilenmenü oder Kontrollkästchen bis zu 1.000 Chats als gelesen oder ungelesen markieren oder löschen. Alle auswählen gilt für die Treffer. Löschen entfernt Studio-Verlauf und Antwortzuordnungen alter Teamkarten. Telegram-Nachrichten bleiben erhalten.",
+        "Erweiterter Versand im Antwortbereich bietet Formatierung, Planung und Telegram-Aktionen mit direkter Vorschau. Für Kopien im Teamthema die Schnellantwort verwenden."
       ],
       "troubleshooting": [
         "Das Erstellen von Themen erfordert, dass der Bot Administrator mit can_manage_topics ist.",

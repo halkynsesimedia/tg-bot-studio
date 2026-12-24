@@ -438,9 +438,11 @@ export const MODULES: ModuleEntry[] = [
         'Copy the supergroup id into the configuration and save.',
         'Test a private message and reply to its card or topic.',
         'AI escalations land here automatically — keep the module enabled (even without AI) to receive human-handoff tickets.',
-        'Awaiting reply lists chats with new messages since the last staff reply. Click the count to filter. Reading or reacting keeps them open.',
+        'Chats awaiting a reply appear first by default. Combine the unread and waiting filters. Opening an unread chat marks it read. Only a staff reply clears the waiting count.',
         'Use the reply arrow to quote a message. Attach a file or GIF, choose the type or group up to 10 compatible items. Options includes silent delivery, spoilers, link buttons, location and polls. Or choose an asset from the bot’s media library.',
-        'Open Telegram tools beside the recipient for more formats and scheduling. A delivered reply updates this thread. Only the regular reply editor mirrors to the staff topic.',
+        'Search by name, ID or last message. Choose a date, name or count and reverse the order with the arrow. The team shares the last read time. Initials replace unavailable Telegram photos.',
+        'Use the row menu or checkboxes to mark up to 1,000 chats read or unread, or delete them. Select all applies to filtered results. Deleting removes Studio history and old staff card reply links. Telegram messages remain.',
+        'Choose Advanced sending in the reply area for formatting, scheduling and Telegram actions. Review them inline. Use quick reply to mirror a message to the staff topic.',
       ],
       troubleshooting: [
         'Topic creation requires the bot to be an administrator with can_manage_topics.',
