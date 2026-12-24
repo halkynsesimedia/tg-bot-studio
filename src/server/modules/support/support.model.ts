@@ -145,6 +145,37 @@ export class SupportModel {
     return this.toEntity(created);
   }
 
+  /** Save each delivered card/attachment immediately so partial sends remain replyable. */
+  async recordRelay(
+    botId: string,
+    messageId: string,
+    admin: number,
+    status: TelegramDetails['relay'],
+    adminMessageId?: number,
+  ) {
+    await withDbRetry(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          if (adminMessageId !== undefined) {
+            await tx.supportReply.create({
+              data: {
+                botId,
+                adminChatId: BigInt(admin),
+                adminMessageId,
+                messageId,
+              },
+            });
+          }
+          // Patch only the relay flag. A simultaneous reaction may have updated other fields.
+          await tx.$executeRaw`UPDATE support_messages
+        SET telegram_json=json_patch(coalesce(telegram_json,'{}'),json_object('relay',${status ?? null}))
+        WHERE bot_id=${botId} AND id=${messageId} AND direction='in'`;
+        }),
+      'support relay',
+    );
+    this.live.emit('support', botId);
+  }
+
   async getAsset(botId: string, id: string, kind: string) {
     const asset = await this.prisma.mediaAsset.findFirst({ where: { botId, id, kind } });
     if (!asset) throw new StudioException('SUPPORT_FILE', 'Missing library asset', 404);

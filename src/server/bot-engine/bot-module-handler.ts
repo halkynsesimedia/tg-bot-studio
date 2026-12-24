@@ -1,4 +1,4 @@
-import type { Bot } from 'grammy';
+import type { Bot, Composer, Context } from 'grammy';
 
 /**
  * Context handed to a module runtime when its middleware is attached to a
@@ -15,6 +15,8 @@ import type { Bot } from 'grammy';
  */
 export interface ModuleRuntimeContext {
   bot: Bot;
+  /** Isolated middleware for the optional support route on a restricted bot. */
+  routes?: Composer<Context>;
   botId: string;
   config: Record<string, unknown>;
   sandbox?: boolean;

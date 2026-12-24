@@ -76,6 +76,7 @@ export const MODULE_REGISTRY: readonly ModuleDefinition[] = [
       'Relay requests to a staff forum or reply to individual messages in a trusted private group.',
     defaultConfig: {
       groupReplies: false,
+      allowRestrictedSupport: false,
       replyLanguage: 'en',
       adminChatId: 0,
       welcomeText: 'Your message has been delivered to our support team.',

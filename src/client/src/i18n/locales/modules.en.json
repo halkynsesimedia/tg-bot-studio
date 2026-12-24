@@ -214,7 +214,9 @@
         "Topic creation requires the bot to be an administrator with can_manage_topics.",
         "The auto-reply is throttled per user to avoid spamming receipts.",
         "Topics only appear in the configured forum supergroup; regular groups cannot host topics.",
-        "The message menu can edit or delete panel replies in the private chat, subject to Telegram limits. Staff copies stay unchanged. Older attachments may lack previews. Reattach expired uploads."
+        "The message menu can edit or delete panel replies in the private chat, subject to Telegram limits. Staff copies stay unchanged. Older attachments may lack previews. Reattach expired uploads.",
+        "The single-group restriction blocks private support. In Settings, enable group replies and allow support with a single-group restriction.",
+        "If the staff copy fails, answer from the inbox and check group approval and posting rights. Anonymous administrators can reply as the staff group. Use a personal account for commands."
       ],
       "example": "Send a photo privately. In group reply mode, reply to the photo and confirm the sender receives one answer. A separate staff message should stay in the group."
     },
@@ -238,6 +240,10 @@
       "replyLanguage": {
         "label": "Reply language (en or tr)",
         "help": "Choose English or Turkish for direct group replies."
+      },
+      "allowRestrictedSupport": {
+        "label": "Allow support with a single-group restriction",
+        "help": "Requires group replies. Allows private support, the enabled Start Menu and replies from the approved staff group. Other modules stay restricted."
       }
     },
     "searchTerms": "Support Desk (Livegram)"

@@ -339,6 +339,7 @@ export default function ConnectionsPage({
                 select
                 size="small"
                 label={t('connections.groupRestriction')}
+                helperText={groupRestriction ? t('connections.restrictionHint') : undefined}
                 value={groupRestriction}
                 disabled={changingRestriction || restriction.loading || !!restriction.error}
                 onChange={(event) =>

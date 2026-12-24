@@ -145,6 +145,7 @@ describe('ChatSettingsService & SimulatorService module execution', () => {
             botId,
             moduleKey: key,
             enabled: true,
+            isEnabled: 1,
             configJson: JSON.stringify(cfg),
           })),
         findUnique: async ({
@@ -158,6 +159,7 @@ describe('ChatSettingsService & SimulatorService module execution', () => {
             botId,
             moduleKey: where.botId_moduleKey.moduleKey,
             enabled: true,
+            isEnabled: 1,
             configJson: JSON.stringify(cfg),
           };
         },
@@ -328,5 +330,16 @@ describe('ChatSettingsService & SimulatorService module execution', () => {
     expect(privateRules.unmatched).toBe(true);
     const groupRules = await simulator.send(botId, { text: '/rules', chatType: 'supergroup' });
     expect(groupRules.unmatched).toBe(false);
+    Object.assign(enabledMap.support, {
+      adminChatId: -100111,
+      groupReplies: true,
+      allowRestrictedSupport: true,
+    });
+    expect((await simulator.send(botId, { text: 'Help', chatType: 'private' })).text).toContain(
+      'Support received',
+    );
+    expect((await simulator.send(botId, { text: '/rules', chatType: 'private' })).unmatched).toBe(
+      true,
+    );
   });
 });

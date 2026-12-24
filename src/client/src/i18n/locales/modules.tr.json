@@ -214,6 +214,10 @@
       "replyLanguage": {
         "label": "Yanıt dili (en veya tr)",
         "help": "Gruptaki destek yanıtları için İngilizce veya Türkçe seç."
+      },
+      "allowRestrictedSupport": {
+        "label": "Tek grup kısıtlamasında desteğe izin ver",
+        "help": "Grupta yanıtlama açık olmalı. Özelden destek almaya, etkin başlangıç menüsüne ve onaylı destek grubundan yanıtlara izin verir. Diğer modüller kısıtlı kalır."
       }
     },
     "docs": {
@@ -236,7 +240,9 @@
         "Konu oluşturmak, botun can_manage_topics yetkili yönetici olmasını gerektirir.",
         "Otomatik yanıt, alındı spamini önlemek için kullanıcı başına sınırlıdır.",
         "Konular yalnızca yapılandırılmış forum süpergrubunda görünür; normal gruplar konu barındıramaz.",
-        "Mesaj menüsünden panel yanıtlarını Telegram’ın izin verdiği sürece özel sohbette düzenleyebilir veya silebilirsin. Ekipteki kopyalar değişmez. Eski eklerin önizlemesi olmayabilir. Süresi dolan dosyayı yeniden ekle."
+        "Mesaj menüsünden panel yanıtlarını Telegram’ın izin verdiği sürece özel sohbette düzenleyebilir veya silebilirsin. Ekipteki kopyalar değişmez. Eski eklerin önizlemesi olmayabilir. Süresi dolan dosyayı yeniden ekle.",
+        "Tek grup kısıtlaması özelden desteği engelliyor. Ayarlardan grupta yanıtlamayı ve tek grup kısıtlamasında desteğe izin verme seçeneğini aç.",
+        "Gruba iletim başarısızsa panelden yanıtla. Grubun onayını ve botun yazma iznini kontrol et. Anonim yöneticiler grup adına yanıt verebilir. Komutlar için kişisel hesabını kullan."
       ],
       "example": "Özelden bir fotoğraf gönder. Ekip grubunda fotoğrafa yanıt verip cevabın doğru kişiye bir kez ulaştığını kontrol et. Yanıt vermeden yazılan ekip içi mesaj grupta kalmalı."
     },

@@ -263,6 +263,8 @@ Test commands (`/start`, `/help`, etc.), interactive inline buttons, and AI assi
 
 Manage and reply to customer tickets directly from the web dashboard. Features canned replies and an AI Copilot that drafts contextual answers based on conversation history.
 
+When a bot is restricted to one supergroup, private support is off by default. In Support Desk, select an approved staff group, enable group replies and turn on **Allow support with a single-group restriction** to permit private support and the enabled Start Menu. Other modules stay restricted. Incoming group-mode requests are saved before forwarding. If the staff copy fails, reply from the inbox and check the connection and posting rights.
+
 Support uses forum topics by default. For a private staff group, enable group replies and choose English or Turkish. Every member can reply to cards and attachments and run support commands. Only connect a trusted team. Reply mappings expire with support history. The Start Menu can show a contact button when both its label and instructions are filled.
 
 ## Documentation

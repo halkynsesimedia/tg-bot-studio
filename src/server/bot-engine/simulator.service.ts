@@ -1,3 +1,4 @@
+import { isSupportRoute, restrictedSupportChat } from './restricted-support';
 import { replyInCommandThread } from './reply-in-command-thread';
 import { Injectable, Logger } from '@nestjs/common';
 import { Bot } from 'grammy';
@@ -191,8 +192,14 @@ export class SimulatorService {
     const allowedGroup = await this.prisma.botSetting.findUnique({
       where: { botId_key: { botId, key: 'allowed_group_id' } },
     });
-    if (allowedGroup && input.chatType !== 'group' && input.chatType !== 'supergroup') {
-      return { text: 'Личные сообщения отключены для этого бота.', unmatched: true };
+    const supportOnly =
+      !!allowedGroup && input.chatType !== 'group' && input.chatType !== 'supergroup';
+    if (supportOnly) {
+      const row = await this.prisma.botModule.findUnique({
+        where: { botId_moduleKey: { botId, moduleKey: 'support' } },
+      });
+      if (input.flowId || row?.isEnabled !== 1 || !restrictedSupportChat(row))
+        return { text: 'Private messages are disabled for this bot.', unmatched: true };
     }
 
     // Cast keeps this resilient across grammy/@grammyjs/types versions; the
@@ -223,7 +230,7 @@ export class SimulatorService {
       });
     });
 
-    await this.attachEnabledModules(simBot, botId, input.flowId);
+    await this.attachEnabledModules(simBot, botId, input.flowId, supportOnly);
 
     const inGroup = input.chatType === 'supergroup' || input.chatType === 'group';
     const testerId = input.flowId ? SIMULATOR_TELEGRAM_ID - 1 : SIMULATOR_TELEGRAM_ID;
@@ -497,12 +504,18 @@ export class SimulatorService {
    * @param {number} botId - Studio bot id.
    * @returns {Promise<void>} Resolves once all handlers attached.
    */
-  private async attachEnabledModules(simBot: Bot, botId: string, flowId?: string): Promise<void> {
+  private async attachEnabledModules(
+    simBot: Bot,
+    botId: string,
+    flowId?: string,
+    supportOnly = false,
+  ): Promise<void> {
     const rows = await this.prisma.botModule.findMany({
       where: flowId ? { botId, moduleKey: 'flows' } : { botId, isEnabled: 1 },
       orderBy: { moduleKey: 'asc' },
     });
     for (const row of runtimeOrder(rows)) {
+      if (supportOnly && !isSupportRoute(row.moduleKey)) continue;
       const handler = this.handlerRegistry.get(row.moduleKey);
       const definition = findModule(row.moduleKey);
       if (!handler || !definition) continue;

@@ -43,6 +43,7 @@ export class SupportRuntime extends BotModuleHandler {
         this.supportModel,
         this.helpers,
         this.settings,
+        ctx.routes,
       );
     const adminChatId = ctx.sandbox ? 0 : Number(ctx.config.adminChatId ?? 0);
     const welcomeText = String(

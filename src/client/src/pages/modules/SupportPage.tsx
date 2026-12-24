@@ -1,3 +1,4 @@
+import { useBotModules } from '../../services/modules';
 import { TelegramTools } from '../telegram/TelegramTools';
 import { FormProvider } from 'react-hook-form';
 import { ReplyEditor } from './support/ReplyEditor';
@@ -58,6 +59,15 @@ export default function SupportPage({
 }): React.ReactElement {
   const { t } = useTranslation();
   const { showSuccess, showError } = useSnackbar();
+  const settings = useResource<{ allowedGroupId?: string }>(`/api/bots/${botId}/settings`);
+  const support = useBotModules(botId).data?.find((entry) => entry.key === 'support');
+  const config = support?.config;
+  const needsGroup =
+    support?.isEnabled && config?.groupReplies === true && !(Number(config.adminChatId) < 0);
+  const restricted =
+    settings.data?.allowedGroupId &&
+    support?.isEnabled &&
+    (config?.allowRestrictedSupport !== true || config?.groupReplies !== true);
   const [params, setParams] = useSearchParams();
   const selectedUser =
     z.coerce.number().int().positive().safeParse(params.get('person')).data ?? null;
@@ -278,6 +288,11 @@ export default function SupportPage({
         </Alert>
       )}
 
+      {(needsGroup || restricted) && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {needsGroup ? t('errors.SUPPORT_GROUP_REQUIRED') : t('support.restricted')}
+        </Alert>
+      )}
       <Box component="details" sx={{ mb: 3 }}>
         <summary>{t('modules.settings')}</summary>
         <ModuleConfigPage botId={botId} module={module} embedded={true} />

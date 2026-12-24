@@ -122,6 +122,33 @@ describe('bot export/import round-trip', () => {
     }
   });
 
+  it('requires an approved active group on the same bot before enabling direct replies', async () => {
+    const bot = await prisma.bot.create({
+      data: { name: 'Help', token: '111222:test', isActive: 0 },
+    });
+    const save = (adminChatId: number) =>
+      bots.updateModule(bot.id, 'support', {
+        isEnabled: true,
+        config: { groupReplies: true, adminChatId },
+      });
+    for (const id of [0, 42, -1009])
+      await expect(save(id)).rejects.toMatchObject({ code: 'SUPPORT_GROUP_REQUIRED' });
+    const connection = await prisma.chatConnection.create({
+      data: {
+        botId: bot.id,
+        chatId: '-1009',
+        title: 'Staff',
+        type: 'group',
+        isActive: 0,
+      },
+    });
+    await expect(save(-1009)).rejects.toMatchObject({ code: 'SUPPORT_GROUP_REQUIRED' });
+    await prisma.chatConnection.update({ where: { id: connection.id }, data: { isActive: 1 } });
+    await expect(save(-1009)).resolves.toMatchObject({ isEnabled: true });
+    await expect(save(0)).rejects.toMatchObject({ code: 'SUPPORT_GROUP_REQUIRED' });
+    await prisma.bot.delete({ where: { id: bot.id } });
+  });
+
   it('keeps concurrent and replayed deliveries idempotent across service instances', async () => {
     const bot = await prisma.bot.create({
       data: { name: 'Receipts', token: 'offline-delivery', isActive: 0 },

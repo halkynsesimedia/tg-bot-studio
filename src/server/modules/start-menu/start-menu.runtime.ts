@@ -38,7 +38,7 @@ export class StartMenuRuntime extends BotModuleHandler {
    * @returns {void}
    */
   register(ctx: ModuleRuntimeContext): void {
-    const { bot } = ctx;
+    const bot = ctx.routes ?? ctx.bot;
 
     bot.command('start', async (update: Context, next) => {
       try {

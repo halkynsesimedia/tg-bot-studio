@@ -405,6 +405,12 @@ export const MODULES: ModuleEntry[] = [
         help: 'Use a private group with trusted staff only. Every member can reply to tickets and run support commands.',
       },
       {
+        key: 'allowRestrictedSupport',
+        type: 'switch',
+        label: 'Allow support with a single-group restriction',
+        help: 'Requires group replies. Allows private support, the enabled Start Menu and replies from the approved staff group. Other modules stay restricted.',
+      },
+      {
         key: 'replyLanguage',
         label: 'Group reply language',
         type: 'select',
@@ -441,6 +447,8 @@ export const MODULES: ModuleEntry[] = [
         'The auto-reply is throttled per user to avoid spamming receipts.',
         'Topics only appear in the configured forum supergroup; regular groups cannot host topics.',
         'The message menu can edit or delete panel replies in the private chat, subject to Telegram limits. Staff copies stay unchanged. Older attachments may lack previews. Reattach expired uploads.',
+        'If restricted to one supergroup, enable group replies and the support exception.',
+        'If the staff copy fails, answer from the inbox and check group approval and posting rights. Anonymous administrators can reply as the staff group. Use a personal account for commands.',
       ],
     },
   },

@@ -1,5 +1,8 @@
 import { messageContent } from './support-content';
-import type { Bot } from 'grammy';
+import type { Bot, Composer, Context } from 'grammy';
+import { staffGroupId } from '../../bot-engine/restricted-support';
+import { ChatNotApprovedError } from '../../bot-engine/chat-approval';
+import type { TelegramDetails } from './support-content';
 
 import type { EngineHelpersService } from '../../bot-engine/engine-helpers.service';
 import type { SupportModel } from './support.model';
@@ -17,18 +20,23 @@ export function registerGroupReplies(
   model: SupportModel,
   h: EngineHelpersService,
   settings: SystemSettingsService,
+  routes: Composer<Context> = bot,
 ) {
-  const admin = Number(c.adminChatId);
-  if (!Number.isSafeInteger(admin) || admin >= 0) return;
+  const admin = staffGroupId(c.adminChatId) ?? 0;
+  if (!admin) console.warn('Support staff group missing', id);
   const lookup = (mid: number) => model.replyTarget(id, admin, mid);
-  bot.on('message', async (ctx, next) => {
+  routes.on('message', async (ctx, next) => {
     const m = ctx.msg;
     const from = ctx.from;
-    if (!from || from.is_bot || m.business_connection_id) return next();
-    const tr = c.replyLanguage === 'tr';
     const staff = ctx.chat.id === admin;
+    const anonymous = staff && m.sender_chat?.id === admin && !m.is_automatic_forward;
+    if (!from || m.business_connection_id || (!anonymous && (from.is_bot || m.sender_chat)))
+      return next();
+    const tr = c.replyLanguage === 'tr';
     if (!staff && ctx.chat.type !== 'private') return next();
     const cmd = m.text?.trim().toLowerCase();
+    // Anonymous staff may answer a mapped ticket, but cannot run operator commands.
+    if (anonymous && cmd?.startsWith('/')) return;
     if (staff && (cmd === '/id' || cmd === '/chatid')) {
       await ctx.reply('Chat ID: ' + admin);
       return;
@@ -48,29 +56,14 @@ export function registerGroupReplies(
     if (!m.text && kind === 'text') return next();
     const name = [from.first_name, from.last_name].filter(Boolean).join(' ');
     const body = m.text ?? m.caption ?? '[' + kind + ']';
-    const save = async (mids: number[], delivered?: number) =>
-      withDbRetry(
-        () =>
-          model.createMessage(
-            {
-              botId: id,
-              telegramId: uid,
-              adminChatId: admin,
-              userMessageId: staff ? delivered : m.message_id,
-              telegram: { ...content.telegram, replyTo },
-              direction: staff ? 'out' : 'in',
-              senderName: name,
-              messageText: content.messageText,
-              mediaType: kind,
-            },
-            async (tx, key) => {
-              for (const mid of mids)
-                await tx.$executeRaw`INSERT INTO support_replies(bot_id,admin_chat_id,admin_message_id,message_id,operator_id)
-   VALUES(${id},${BigInt(admin)},${mid},${key},${staff ? BigInt(from.id) : null})`;
-            },
-          ),
-        'registerGroupReplies',
-      );
+    const base = {
+      botId: id,
+      telegramId: uid,
+      adminChatId: admin || null,
+      senderName: name,
+      messageText: content.messageText,
+      mediaType: kind,
+    };
     if (staff) {
       if (cmd?.startsWith('/')) {
         const u = await h.getUser(id, uid);
@@ -113,7 +106,29 @@ export function registerGroupReplies(
                 { parse_mode: 'HTML', reply_parameters },
               )
             : await ctx.copyMessage(uid, { reply_parameters });
-        await save([m.message_id], sent.message_id);
+        await withDbRetry(
+          () =>
+            model.createMessage(
+              {
+                ...base,
+                direction: 'out',
+                userMessageId: sent.message_id,
+                telegram: { ...content.telegram, replyTo },
+              },
+              async (tx, messageId) => {
+                await tx.supportReply.create({
+                  data: {
+                    botId: id,
+                    adminChatId: BigInt(admin),
+                    adminMessageId: m.message_id,
+                    messageId,
+                    operatorId: anonymous ? null : BigInt(from.id),
+                  },
+                });
+              },
+            ),
+          'support staff reply',
+        );
         await ctx.react('👍').catch(() => undefined);
       } catch {
         await ctx.reply(
@@ -136,27 +151,47 @@ export function registerGroupReplies(
       '\n\n' +
       (copy ? '[' + kind + ']' : body) +
       (tr ? '\n\n👉 Yanıtlamak için bu mesaja yanıt verin.' : '\n\nReply to this message.');
-    const refs: number[] = [];
+    let saved: string | undefined;
+    let stage: NonNullable<TelegramDetails['relay']> = 'unconfirmed';
     try {
-      refs.push((await bot.api.sendMessage(admin, intro)).message_id);
-      if (copy) {
-        try {
-          refs.push((await ctx.copyMessage(admin)).message_id);
-        } catch (error) {
-          // The staff card was already delivered. Keep that card replyable.
-          await save(refs);
-          throw error;
+      const row = await withDbRetry(
+        () =>
+          model.createMessage({
+            ...base,
+            direction: 'in',
+            userMessageId: m.message_id,
+            telegram: { ...content.telegram, relay: admin ? 'pending' : 'unavailable' },
+          }),
+        'support inbox',
+      );
+      saved = row.id;
+      if (admin) {
+        const card = await bot.api.sendMessage(admin, intro);
+        stage = 'mapping';
+        await model.recordRelay(id, saved, admin, copy ? 'pending' : undefined, card.message_id);
+        if (copy) {
+          stage = 'attachment';
+          const media = await ctx.copyMessage(admin);
+          stage = 'mapping';
+          await model.recordRelay(id, saved, admin, undefined, media.message_id);
         }
       }
-      await save(refs);
-    } catch {
-      await ctx
-        .reply(
-          tr ? '⚠️ Mesajınızın iletildiğini doğrulayamadık.' : 'Delivery could not be confirmed.',
-        )
-        .catch(() => undefined);
-      console.warn('Group support delivery or persistence uncertain', id);
-      return;
+    } catch (error) {
+      if (stage === 'unconfirmed' && error instanceof ChatNotApprovedError) stage = 'unavailable';
+      console.warn('Support relay failed', id, saved ? stage : 'inbox');
+      if (!saved) {
+        await ctx
+          .reply(
+            tr
+              ? 'Mesajınız kaydedilemedi. Lütfen tekrar deneyin.'
+              : 'Your message could not be saved. Please try again.',
+          )
+          .catch(() => undefined);
+        return;
+      }
+      await model
+        .recordRelay(id, saved, admin, stage)
+        .catch(() => console.warn('Support relay status unavailable', id));
     }
     const key = 'support_last_auto_' + uid;
     const last = Date.parse(settings.getBotSetting(id, key) ?? '');

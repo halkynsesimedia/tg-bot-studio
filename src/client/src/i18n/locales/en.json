@@ -324,7 +324,8 @@
     "selectAllGroups": "Select all groups",
     "selectAllChannels": "Select all channels",
     "selectedTargets": "Selected ({{total}})",
-    "clearTargets": "Clear selection"
+    "clearTargets": "Clear selection",
+    "restrictionHint": "This restricts private messages too. You can allow support and the Start Menu in Support Desk settings."
   },
   "help": {
     "open": "Guide sections",
@@ -414,7 +415,8 @@
     "SUPPORT_TARGET": "Message unavailable. Clear the quote or select another message.",
     "SUPPORT_INVALID": "Check the content, media type and length.",
     "SUPPORT_FILE": "The file is unavailable. Check it in Telegram.",
-    "TELEGRAM_REJECTED": "Telegram declined the request. Check permissions, IDs, content and time limits."
+    "TELEGRAM_REJECTED": "Telegram declined the request. Check permissions, IDs, content and time limits.",
+    "SUPPORT_GROUP_REQUIRED": "Select an active, approved staff group for this bot."
   },
   "common": {
     "search": "Search",
@@ -597,7 +599,15 @@
       "dice": "Dice",
       "deleted": "Message deleted"
     },
-    "awaitingChats": "{{count}} awaiting reply"
+    "awaitingChats": "{{count}} awaiting reply",
+    "restricted": "The single-group restriction blocks private support. In Settings, enable group replies and allow support with a single-group restriction.",
+    "relay": {
+      "pending": "Saved in the inbox. Sending to staff…",
+      "unavailable": "Saved in the inbox. Check staff group approval.",
+      "unconfirmed": "Saved in the inbox. Staff delivery unconfirmed. Check posting rights.",
+      "attachment": "Staff card sent. Check the attachment in the inbox.",
+      "mapping": "Reply from the inbox. Staff reply mapping unconfirmed."
+    }
   },
   "buttons": {
     "builderTitle": "Inline Buttons Builder",

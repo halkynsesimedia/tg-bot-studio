@@ -60,6 +60,7 @@ export const moduleGuides = {
       'Connect a private staff group. Forum mode needs Manage Topics. For direct replies every group member is trusted to answer and use support commands.',
     setup: [
       'For group replies enable Reply in the staff group and choose English or Turkish. Reply directly to a card or attachment. Unrelated conversations stay private. Deleting a ticket removes its reply mapping.',
+      'If Connections restricts this bot to one supergroup, private support is off by default. With group replies enabled, turn on Allow support with a single-group restriction. This permits private support, the enabled Start Menu and support replies from the approved staff group. Other modules stay restricted.',
       'For the default forum mode enable Support Desk and select the staff forum. Configure the receipt text and its per-user throttle.',
       'Send the bot a private message as a member. Confirm a thread appears in Studio and a topic appears in the staff forum.',
       'Reply from the Studio conversation or from the corresponding Telegram topic and confirm arrival in the member’s private chat.',
@@ -75,6 +76,7 @@ export const moduleGuides = {
     example:
       'Open a topic for a member asking about an order. Read the member’s thread, draft a response and send it once the order is verified.',
     troubleshooting: [
+      'In group reply mode, Studio saves the private message before posting the staff card. If a warning appears, answer from Studio and check the staff connection and posting rights. If only the attachment failed, the card still works. Anonymous administrators speaking as the staff group can answer mapped messages. Use a personal account for commands.',
       'Older records can lack Telegram message or file IDs. In that case send a standalone reply or check the original attachment in Telegram. Reattach expired drafts. The panel limits photos to 10 MB and cloud uploads to 50 MB per file. Telegram may impose stricter format and download limits.',
       'If topics fail to appear, confirm the selected chat is a forum supergroup and the bot has Manage Topics permission.',
       'If a reply has an uncertain delivery state, check its receipt before retrying. The receipt throttle changes automatic acknowledgments.',
