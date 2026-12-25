@@ -67,7 +67,11 @@ export class SupportModel {
   async listThreads(botId: string): Promise<SupportThreadEntity[]> {
     const threads = await this.prisma.$queryRaw<
       Array<
-        Omit<SupportThreadEntity, 'telegram_id' | 'message_count' | 'unanswered_count'> & {
+        Omit<
+          SupportThreadEntity,
+          'telegram_id' | 'message_count' | 'unanswered_count' | 'unread'
+        > & {
+          unread: bigint;
           telegram_id: bigint;
           message_count: bigint;
           unanswered_count: bigint;
@@ -75,17 +79,22 @@ export class SupportModel {
       >
     >`
       WITH ranked AS (
-        SELECT rowid AS seq, telegram_id,direction, row_number() OVER recent AS pos,
+        SELECT rowid AS seq, telegram_id,direction,created_at,read_at,media_type, row_number() OVER recent AS pos,
           sum(CASE WHEN direction='out' AND coalesce(media_type,'')!='deleted' THEN 1 ELSE 0 END)
             OVER recent AS newer_replies
         FROM support_messages WHERE bot_id=${botId}
         WINDOW recent AS (PARTITION BY telegram_id ORDER BY created_at DESC,rowid DESC)
       ), totals AS (
         SELECT telegram_id, max(CASE WHEN pos=1 THEN seq END) AS latest,count(*) AS message_count,
+          min(created_at) AS first_activity, max(read_at) AS read_at,
+          max(CASE WHEN direction='in' THEN created_at END) AS last_incoming,
+          max(CASE WHEN direction='out' AND coalesce(media_type,'')!='deleted' THEN created_at END) AS last_reply,
           sum(CASE WHEN direction='in' AND newer_replies=0 THEN 1 ELSE 0 END) AS unanswered_count
         FROM ranked GROUP BY telegram_id
       )
-      SELECT t.telegram_id,t.message_count,t.unanswered_count,m.created_at AS last_activity,m.message_text AS last_message,m.media_type AS last_media_type,
+      SELECT t.telegram_id,t.message_count,t.unanswered_count,t.first_activity,t.read_at,t.last_incoming,t.last_reply,
+        m.id AS latest_id,(m.marked_unread=1 OR (m.direction='in' AND m.read_at IS NULL)) AS unread,
+        m.created_at AS last_activity,m.message_text AS last_message,m.media_type AS last_media_type,
         (SELECT n.sender_name FROM support_messages n
           WHERE n.bot_id=${botId} AND n.telegram_id=t.telegram_id AND n.direction='in'
             AND n.sender_name IS NOT NULL AND trim(n.sender_name)<>''
@@ -95,9 +104,45 @@ export class SupportModel {
     return threads.map((row) => ({
       ...row,
       telegram_id: Number(row.telegram_id),
+      unread: Boolean(row.unread),
       message_count: Number(row.message_count),
       unanswered_count: Number(row.unanswered_count),
     }));
+  }
+
+  /** Compare every selected head before writing. A new arrival aborts the whole batch. */
+  async changeThreads(
+    botId: string,
+    action: 'read' | 'unread' | 'delete',
+    threads: { telegramId: number; latestId: string }[],
+  ) {
+    // Drive the lookup by the selected IDs, even for a large message archive.
+    const batch = JSON.stringify(threads);
+    const selection = Prisma.sql`SELECT m.telegram_id FROM json_each(${batch}) j
+      CROSS JOIN support_messages m ON m.id=json_extract(j.value,'$.latestId')
+      WHERE m.bot_id=${botId} AND m.telegram_id=json_extract(j.value,'$.telegramId')
+      AND m.rowid=(SELECT n.rowid FROM support_messages n
+        WHERE n.bot_id=m.bot_id AND n.telegram_id=m.telegram_id
+        ORDER BY n.created_at DESC,n.rowid DESC LIMIT 1)`;
+    await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ telegram_id: bigint }[]>(selection);
+      if (rows.length !== threads.length)
+        throw new StudioException('SUPPORT_CHANGED', 'Conversation changed', 409);
+      if (action === 'delete') {
+        // The support_replies foreign key also retires staff card mappings.
+        await tx.$executeRaw`DELETE FROM support_messages WHERE bot_id=${botId}
+          AND telegram_id IN (SELECT json_extract(value,'$.telegramId') FROM json_each(${batch}))`;
+      } else {
+        const state =
+          action === 'read'
+            ? Prisma.sql`read_at=${new Date().toISOString()}, marked_unread=0`
+            : Prisma.sql`marked_unread=1`;
+        await tx.$executeRaw`UPDATE support_messages SET ${state} WHERE bot_id=${botId}
+          AND id IN (SELECT json_extract(value,'$.latestId') FROM json_each(${batch}))`;
+      }
+    });
+    this.live.emit('support', botId);
+    return { count: threads.length };
   }
 
   /**
@@ -143,6 +188,37 @@ export class SupportModel {
       : await insert(this.prisma);
     this.live.emit('support', data.botId);
     return this.toEntity(created);
+  }
+
+  /** Save each delivered card/attachment immediately so partial sends remain replyable. */
+  async recordRelay(
+    botId: string,
+    messageId: string,
+    admin: number,
+    status: TelegramDetails['relay'],
+    adminMessageId?: number,
+  ) {
+    await withDbRetry(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          if (adminMessageId !== undefined) {
+            await tx.supportReply.create({
+              data: {
+                botId,
+                adminChatId: BigInt(admin),
+                adminMessageId,
+                messageId,
+              },
+            });
+          }
+          // Patch only the relay flag. A simultaneous reaction may have updated other fields.
+          await tx.$executeRaw`UPDATE support_messages
+        SET telegram_json=json_patch(coalesce(telegram_json,'{}'),json_object('relay',${status ?? null}))
+        WHERE bot_id=${botId} AND id=${messageId} AND direction='in'`;
+        }),
+      'support relay',
+    );
+    this.live.emit('support', botId);
   }
 
   async getAsset(botId: string, id: string, kind: string) {

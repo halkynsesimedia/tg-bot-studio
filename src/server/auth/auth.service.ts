@@ -36,6 +36,7 @@ export function revokeSessionsOnKeyChange(db: PrismaService, secret: string) {
       ? await tx.session.updateMany({ where: { isRevoked: 0 }, data: { isRevoked: 1 } })
       : { count: 0 };
     await tx.systemSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
+    if (previous) await tx.notificationTarget.deleteMany({ where: { type: 'push' } });
     return revoked.count;
   });
 }

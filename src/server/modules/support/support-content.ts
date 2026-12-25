@@ -29,6 +29,7 @@ export interface TelegramDetails {
   deleted?: boolean;
   edited?: boolean;
   reaction?: string;
+  relay?: 'pending' | 'unavailable' | 'unconfirmed' | 'attachment' | 'mapping';
 }
 
 export function readDetails(row: Pick<SupportMessage, 'telegramJson'>): TelegramDetails {

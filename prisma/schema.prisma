@@ -696,6 +696,8 @@ model SupportMessage {
   messageText   String? @map("message_text")
   mediaType     String? @map("media_type")
   telegramJson  String?    @map("telegram_json")
+  readAt        String? @map("read_at")
+  markedUnread  Int @default(0) @map("marked_unread")
   createdAt     String? @map("created_at")
 
   bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
@@ -1410,6 +1412,8 @@ model SupportReply {
 }
 
 model StudioNotification {
+  pending NotificationOutbox[]
+  digestItems NotificationDigestItem[]
   id        Int      @id @default(autoincrement())
   kind      String
   botId     String?  @map("bot_id")
@@ -1420,4 +1424,127 @@ model StudioNotification {
   @@index([botId,kind,ref])
   @@index([createdAt])
   @@map("studio_notifications")
+}
+
+model NotificationTarget {
+ id String @id @default(uuid())
+ physical String @unique
+ name String
+ type String
+ lang String
+ enabled Boolean @default(true)
+ version Int @default(1)
+ reason String?
+ route NotificationRoute?
+ schedule NotificationSchedule?
+ push PushSubscription?
+ grant NotificationDeviceGrant?
+ telegram TelegramDestination?
+ queue NotificationOutbox[]
+ deliveries NotificationDelivery[]
+ digests NotificationDigest[]
+ @@map("notification_targets")
+}
+model NotificationRoute {
+ targetId String @id
+ target NotificationTarget @relation(fields:[targetId],references:[id],onDelete:Cascade)
+ bots String
+ events String
+ @@map("notification_routes")
+}
+model NotificationSchedule {
+ targetId String @id
+ target NotificationTarget @relation(fields:[targetId],references:[id],onDelete:Cascade)
+ rules String
+ @@map("notification_schedules")
+}
+model PushSubscription {
+ targetId String @id
+ target NotificationTarget @relation(fields:[targetId],references:[id],onDelete:Cascade)
+ sealed String
+ @@map("push_subscriptions")
+}
+model NotificationDeviceGrant {
+ targetId String @id
+ target NotificationTarget @relation(fields:[targetId],references:[id],onDelete:Cascade)
+ owner String
+ sessionId String
+ fingerprint String?
+ expires DateTime
+ persistent Boolean @default(false)
+ @@index([sessionId])
+ @@map("notification_device_grants")
+}
+model TelegramDestination {
+ targetId String @id
+ target NotificationTarget @relation(fields:[targetId],references:[id],onDelete:Cascade)
+ chatId String
+ topic Int @default(0)
+ sender String
+ identity String
+ @@map("telegram_destinations")
+}
+model NotificationOutbox {
+ id Int @id @default(autoincrement())
+ eventId Int
+ event StudioNotification @relation(fields:[eventId],references:[id],onDelete:Cascade)
+ targetId String
+ target NotificationTarget @relation(fields:[targetId],references:[id],onDelete:Cascade)
+ version Int
+ @@unique([eventId,targetId])
+ @@map("notification_outbox")
+}
+model NotificationDelivery {
+ id String @id @default(uuid())
+ targetId String
+ target NotificationTarget @relation(fields:[targetId],references:[id],onDelete:Cascade)
+ version Int
+ source String
+ kind String
+ botId String?
+ state String
+ code String?
+ tries Int @default(0)
+ created DateTime @default(now())
+ due DateTime @default(now())
+ attempts NotificationAttempt[]
+ @@unique([targetId,source])
+ @@index([state,due])
+ @@index([targetId,created])
+ @@index([source], map:"notification_source_idx")
+ @@map("notification_deliveries")
+}
+model NotificationAttempt {
+ id String @id @default(uuid())
+ deliveryId String
+ delivery NotificationDelivery @relation(fields:[deliveryId],references:[id],onDelete:Cascade)
+ sequence Int
+ manual Boolean
+ result String
+ code String?
+ created DateTime @default(now())
+ @@unique([deliveryId,sequence])
+ @@map("notification_attempts")
+}
+model NotificationDigest {
+ id String @id @default(uuid())
+ targetId String
+ target NotificationTarget @relation(fields:[targetId],references:[id],onDelete:Cascade)
+ version Int
+ until DateTime
+ start DateTime
+ queued Boolean @default(false)
+ items NotificationDigestItem[]
+ @@unique([targetId,version,until])
+ @@index([queued,until])
+ @@map("notification_digests")
+}
+model NotificationDigestItem {
+ digestId String
+ digest NotificationDigest @relation(fields:[digestId],references:[id],onDelete:Cascade)
+ eventId Int
+ event StudioNotification @relation(fields:[eventId],references:[id],onDelete:Cascade)
+ @@id([digestId,eventId])
+ @@index([eventId])
+ @@map("notification_digest_items")
 }

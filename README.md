@@ -123,6 +123,12 @@ Before upgrading an existing installation, read the [recovery and migration guid
 - **Visual flow builder**: multi-step conversation trees (message, input, condition, delay, tag nodes) triggered by commands, keywords, or `/start`, with persistent per-user sessions, inline-button navigation, and sandbox testing through the real middleware chain.
 - **[Group Welcome & Goodbye](https://sametcn99.github.io/tg-bot-studio/#screen/welcome)** lets each group choose separate messages for arrivals and departures. Send formatted text, files, albums, quizzes, locations and other Telegram messages with independent keyboards and topic routing. Cleanup covers the whole welcome album.
 - **[Notifications](https://sametcn99.github.io/tg-bot-studio/#screen/notifications)** collects pending chat approvals, join requests, support messages, sign-ins, delivery results, moderation alerts, bot health, backup failures, Studio updates, Mini App and payment events across bots. The sidebar bell turns amber for unread activity. Opening the list clears this session’s count. Select an event to open the relevant page and take action.
+  - **My devices** enables Web Push on HTTPS. On iOS and iPadOS 16.4+ launch Studio from the Home Screen. Start on a trusted device because detailed previews may appear on its lock screen. Continuing after the seven-day session expires is opt-in. Sign-out and device removal stop future deliveries.
+  - **Telegram destinations** accept independent private channels, groups and forum topics. Configure an HTTPS `APP_URL`, grant the bot posting rights and approve its connection. Select a default sender or override it for a destination. Verify the chat, connect, choose sources, enable it and send a test. Linked discussions and public destinations are blocked. A channel can retain old messages when its audience changes.
+  - **Preferences** start with 18 of 36 events. No source filter means all bots plus Studio. Quiet hours start disabled. Choose weekdays, local times, immediate exceptions and one optional end-of-period summary. A period that spans midnight belongs to its starting day.
+  - **Delivery history** shows each attempt. The counters show pending jobs, the longest wait, invalid subscriptions and uncertain outcomes. Temporary refusals retry up to three times. Check the destination before manually retrying an unknown outcome. Push acceptance does not establish device receipt. Mark as read checks that the conversation has no newer message.
+  - **Operations** uses the existing SQLite database and a versioned key in `STUDIO_KEYS_DIR` (default `DATA_DIR/keys`). Preserve the keys separately when backing up. Set `WEB_PUSH_SUBJECT` to an administrator mailto URI or use the HTTPS app origin for VAPID. Use `NOTIFICATIONS_PAUSED=1` during recovery, check the restored destinations, then remove the flag and restart. Pending deliveries can resume. Revoke lost devices before restarting. A managed chat also configured for legacy health alerts uses the managed delivery rules. Removing the managed destination restores any previous health settings. Independent legacy alerts keep their existing setup.
+
 - **Telegram tools** let you compose, schedule and manage messages from active chats, subscriber records and support threads. Review the destination before changing members, permissions, topics or invite links. Recent previews are held in memory for the running bot.
 - **Subscriber announcements** support direct uploads, albums, GIFs, voice and video messages, polls, quizzes, keyboards and Stars-locked photos or videos. Review fixes the audience. Choose a local send time or leave it blank for immediate dispatch.
 - **Broadcast A/B experiments**: up to 3 variants sent to a deterministic test split, per-variant click-through tracking via redirect links, and one-click winner roll-out to the remaining audience.
@@ -263,6 +269,12 @@ Test commands (`/start`, `/help`, etc.), interactive inline buttons, and AI assi
 
 Manage and reply to customer tickets directly from the web dashboard. Features canned replies and an AI Copilot that drafts contextual answers based on conversation history.
 
+Filter unread and unanswered conversations independently. Search by sender, Telegram ID or last message. Sort both ways by activity, incoming message, read time, staff reply, first message, counts, name, ID or read status. Opening an unread thread marks it read for the team. Use the row menu or select up to 1,000 matching conversations to change read status or delete Studio history. Deletion also removes old staff card reply links. Telegram messages and scheduled deliveries remain.
+
+Use **Advanced sending** in the reply area to format, schedule and review Telegram operations inline. Quick replies and advanced messages have separate drafts. Only quick replies mirror to the staff topic.
+
+When a bot is restricted to one supergroup, private support is off by default. In Support Desk, select an approved staff group, enable group replies and turn on **Allow support with a single-group restriction** to permit private support and the enabled Start Menu. Other modules stay restricted. Incoming group-mode requests are saved before forwarding. If the staff copy fails, reply from the inbox and check the connection and posting rights.
+
 Support uses forum topics by default. For a private staff group, enable group replies and choose English or Turkish. Every member can reply to cards and attachments and run support commands. Only connect a trusted team. Reply mappings expire with support history. The Start Menu can show a contact button when both its label and instructions are filled.
 
 ## Documentation
@@ -318,7 +330,7 @@ Save a full-message rule and test it within Commands & Auto-Responder.
 
 #### Notifications
 
-Review new sign-ins, chat approvals, support, deliveries, payments and bot health. Select an event to open its source.
+Review activity, enable Web Push and connect private Telegram destinations. Choose bots, events and quiet hours, then inspect delivery attempts.
 
 ![Notifications](website/public/screens/notifications.webp)
 

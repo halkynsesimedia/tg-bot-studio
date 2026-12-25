@@ -115,6 +115,7 @@ export default function AuthenticatedRoutes(): React.ReactElement {
           >
             <Route path="/" element={<BotsOverviewPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/notifications/open/:deliveryId" element={<NotificationsPage />} />
             <Route path="/security" element={<SecurityPage />} />
             <Route
               path="/bots/:botId"

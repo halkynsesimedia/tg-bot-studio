@@ -3,7 +3,8 @@ import { attachChatApproval } from './chat-approval';
 import { CaptchaRuntime } from '../modules/moderation/captcha.runtime';
 import { replyInCommandThread } from './reply-in-command-thread';
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import type { Bot } from 'grammy';
+import { Composer, type Bot, type Context } from 'grammy';
+import { isSupportRoute, restrictedSupportChat } from './restricted-support';
 import { autoRetry } from '@grammyjs/auto-retry';
 import { PrismaService } from '../database/prisma.service';
 import { withDbRetry } from '../database/db-retry';
@@ -223,20 +224,7 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
         where: { botId_key: { botId: row.id, key: 'allowed_group_id' } },
       });
       const allowedGroup = chatSetting?.value;
-      if (allowedGroup !== undefined) {
-        bot.use(async (ctx, next) => {
-          const captcha = this.handlerRegistry.get('captcha');
-          if (
-            (ctx.chat?.type === 'supergroup' && String(ctx.chat.id) === allowedGroup) ||
-            (captcha instanceof CaptchaRuntime &&
-              captcha.acceptsPrivateChallenge(row.id, allowedGroup, ctx))
-          ) {
-            await next();
-          }
-        });
-      }
-      this.attachEngineMiddleware(bot, row.id);
-      await this.attachModules(bot, row.id);
+      await this.attachModules(bot, row.id, allowedGroup);
       await bot.init();
 
       this.runtimes.set(row.id, {
@@ -364,7 +352,7 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
    * @param {number} botId - Studio bot identifier.
    * @returns {void}
    */
-  private attachEngineMiddleware(bot: Bot, botId: string): void {
+  private attachEngineMiddleware(bot: Composer<Context>, botId: string): void {
     bot.use(async (ctx, next) => {
       const membership = ctx.chatMember ?? ctx.myChatMember;
       if (membership) this.adminGate.refresh(membership.chat.id);
@@ -442,13 +430,40 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
    * @param {number} botId - Studio bot identifier.
    * @returns {Promise<void>} Resolves once all handlers registered.
    */
-  private async attachModules(bot: Bot, botId: string): Promise<void> {
+  private async attachModules(bot: Bot, botId: string, allowedGroup?: string): Promise<void> {
     // Deterministic attach order: middleware sequencing must not depend on
     // SQLite's storage order.
     const rows = await this.prisma.botModule.findMany({
       where: { botId, isEnabled: 1 },
       orderBy: { moduleKey: 'asc' },
     });
+    const staff =
+      allowedGroup === undefined
+        ? null
+        : restrictedSupportChat(rows.find((row) => row.moduleKey === 'support'));
+    const support = staff === null ? undefined : new Composer<Context>();
+    if (support) this.attachEngineMiddleware(support, botId);
+    if (allowedGroup !== undefined) {
+      bot.use(async (ctx, next) => {
+        const captcha = this.handlerRegistry.get('captcha');
+        if (
+          (ctx.chat?.type === 'supergroup' && String(ctx.chat.id) === allowedGroup) ||
+          (captcha instanceof CaptchaRuntime &&
+            captcha.acceptsPrivateChallenge(botId, allowedGroup, ctx))
+        )
+          return next();
+
+        // Chat approval already ran. Never fall through to other modules on this route.
+        if (
+          support &&
+          ((ctx.chat?.type === 'private' && (ctx.message || ctx.callbackQuery)) ||
+            (ctx.message && ctx.chat?.id === staff))
+        ) {
+          await support.middleware()(ctx, async () => {});
+        }
+      });
+    }
+    this.attachEngineMiddleware(bot, botId);
     for (const row of runtimeOrder(rows)) {
       const handler = this.handlerRegistry.get(row.moduleKey);
       const definition = findModule(row.moduleKey);
@@ -461,6 +476,9 @@ export class BotPoolService implements OnApplicationBootstrap, OnApplicationShut
       const config = { ...definition.defaultConfig, ...stored };
       try {
         await handler.register({ bot, botId, config });
+        if (support && isSupportRoute(row.moduleKey)) {
+          await handler.register({ bot, botId, config, routes: support });
+        }
       } catch (error) {
         this.logger.error(
           `Module ${row.moduleKey} failed to attach on bot ${botId}: ${error instanceof Error ? error.message : String(error)}`,

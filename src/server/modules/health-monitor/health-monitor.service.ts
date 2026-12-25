@@ -153,7 +153,12 @@ export class HealthMonitorService implements OnModuleInit, OnModuleDestroy {
     const undelivered = await this.healthModel.listUndelivered();
     for (const event of undelivered) {
       const config = await this.getSettings(event.botId);
-      if (!config.enabled || !config.alertChatId) continue;
+      if (
+        !config.enabled ||
+        !config.alertChatId ||
+        (await this.healthModel.managed(config.alertChatId))
+      )
+        continue;
       const bot = await this.botModel.findById(event.botId);
       const text = `🔁 ${event.message} (${bot?.name ?? `bot ${event.botId}`})`;
       if (await this.deliver(event.botId, config.alertChatId, text)) {
@@ -276,24 +281,21 @@ export class HealthMonitorService implements OnModuleInit, OnModuleDestroy {
     detail: string,
   ): Promise<void> {
     const config = await this.getSettings(botId);
-    let notified = 0;
-    if (config.enabled && config.alertChatId) {
-      const emoji = level === 'failed' ? '🚨' : level === 'recovering' ? '⚠️' : '✅';
-      notified = (await this.deliver(
-        botId,
-        config.alertChatId,
-        `${emoji} ${title}: ${botName}\n${detail}`,
-      ))
-        ? 1
-        : 0;
-    }
-    await this.healthModel.create({
+    // The database trigger routes managed destinations. Never let the legacy
+    // fallback bypass quiet hours, visibility checks or a paused subscription.
+    const managed = config.alertChatId && (await this.healthModel.managed(config.alertChatId));
+    const event = await this.healthModel.create({
       botId,
       level,
-      reason: null,
+      reason: managed ? 'managed' : null,
       message: `${title}: ${detail}`,
-      notified,
+      notified: 0,
     });
+    if (!managed && config.enabled && config.alertChatId) {
+      const emoji = level === 'failed' ? '🚨' : level === 'recovering' ? '⚠️' : '✅';
+      if (await this.deliver(botId, config.alertChatId, `${emoji} ${title}: ${botName}\n${detail}`))
+        await this.healthModel.markNotified(event.id);
+    }
     this.live.emit('health', botId);
     this.logger.log(`Health event (${level}) for bot ${botId}: ${title}`);
   }

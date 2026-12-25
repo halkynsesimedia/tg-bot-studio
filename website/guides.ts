@@ -50,7 +50,22 @@ export const guides = [
       },
       {
         title: 'Review notifications across bots',
-        text: 'Open the amber bell in the sidebar or mobile menu. The count refreshes every ten seconds while the panel is visible. Opening Notifications marks all current alerts as read for this session, including older pages. Other sessions keep their own unread counts. Filter by bot or category, or select a row to open the source. Refresh to see new arrivals. Reading an alert never approves a chat, answers a message or releases a payment. Check unfamiliar sign-ins and bot removals under Security & Sessions. Group alerts include automatic raid protection and night mode failures. System alerts include bot health, failed webhooks, new Studio releases and failed nightly backups. The last two open the release list and backup guide in a new tab.',
+        text: 'Open the amber bell in the sidebar or mobile menu. The count refreshes every ten seconds while the panel is visible. Opening the notification inbox marks all current alerts as read for this session, including older pages. Other sessions keep their own unread counts. Filter by bot or category, or select a row to open the source. Refresh to see new arrivals. Reading an alert never approves a chat, answers a message or releases a payment. Check unfamiliar sign-ins and bot removals under Security & Sessions. Group alerts include automatic raid protection and night mode failures. System alerts include bot health, failed webhooks, new Studio releases and failed nightly backups. The last two open the release list and backup guide in a new tab.',
+        screen: 'notifications',
+      },
+      {
+        title: 'Enable Web Push on this device',
+        text: 'Set APP_URL to the public HTTPS origin or configure WEB_PUSH_SUBJECT with an administrator mailto URI. Back up the versioned keys in STUDIO_KEYS_DIR separately from the database. Open Notifications → My devices on HTTPS and grant permission when prompted. On iOS or iPadOS 16.4 or later add Studio to the Home Screen and launch it there. Send a test and check that the device receives it with the tab closed. Use a trusted device because lock screens may display support messages. The optional setting keeps delivery active after the seven-day session expires. Signing out, revoking access or removing the device stops future sends. Opening a notification still requires sign-in.',
+        screen: 'notifications',
+      },
+      {
+        title: 'Connect a private Telegram destination',
+        text: 'Set APP_URL to the public HTTPS panel origin. Add the sending bot to an independent private channel, group or forum. Grant posting rights and approve the connection for a managed bot. In Telegram destinations choose a default operator bot or an active Studio bot. Pick the sender, chat and optional numeric topic ID. Verify, connect, select source bots and activate. Verification checks the chat and permissions. Send a test to check the topic. Public chats, direct messages and linked discussions are excluded. Changing the default pauses affected destinations for verification. Check existing health targets in the same tab. After activation the main topic uses your new rules. Removing it restores any previous health settings.',
+        screen: 'notifications',
+      },
+      {
+        title: 'Choose events and review delivery',
+        text: 'Each destination starts with 18 of 36 events. An empty bot selection includes all bots and Studio events. Configure quiet hours by weekday and time zone. Selected exceptions go through immediately. An optional summary replaces individual muted alerts. Check its next scheduled time before saving. Delivery history shows pending jobs, the oldest wait, invalid subscriptions and uncertain results across your targets. Temporary refusals get up to three retries. Accepted means that a push service accepted the request. Check for a copy before resending an unknown result. A new support message prevents an old button from marking it as read.',
         screen: 'notifications',
       },
       {

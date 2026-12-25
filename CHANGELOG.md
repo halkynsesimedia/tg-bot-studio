@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.0.17
+
+### Web Push and private Telegram notifications
+
+- Register trusted browsers in **Notifications → My devices** and decide per device whether delivery continues after session expiry. Sign-out and revocation stop future sends. On iOS and iPadOS, launch Studio from the Home Screen.
+- Connect multiple private channels, groups, supergroups and forum topics for all of Studio or selected bots. Choose a default sender and override it per destination. Public chats and linked discussions are blocked. Studio checks posting rights before each delivery.
+- Choose from 36 events, with 18 enabled by default. Set quiet weekdays, local times, immediate exceptions and one optional end-of-period summary. Detailed previews can appear on lock screens and are visible to destination members.
+- Open the matching screen from an alert. Support messages include a conversation shortcut and a separate read action that requires confirmation and protects newer messages.
+
+### Delivery and recovery
+
+- Review attempts, queue age, invalid subscriptions and uncertain results in **Delivery history**. Temporary refusals get up to three automatic retries. Check for an existing copy before manually retrying an uncertain outcome.
+- Back up the database, data files and key directory before applying the SQLite migration. Existing notifications are not replayed externally. Set `APP_URL` to your full HTTPS origin. Preserve the versioned push keys in `STUDIO_KEYS_DIR`. Use `NOTIFICATIONS_PAUSED=1` while reviewing a restored installation.
+- Activating the main topic of an existing health alert chat applies the new delivery rules. Removing that destination restores the previous health settings.
+
+### Verification
+
+- Checked upgrades from v1.0.16, the event matrix, retries, quiet hours and four panel languages. Telegram and push providers were simulated. The Chromium service worker was tested with a local push event. Live provider delivery and physical mobile devices were not tested.
+
+## 1.0.16
+
+### Support inbox
+
+- Search by sender, Telegram ID or last message. Combine the unread and awaiting reply filters. Choose from 11 sort options, including last read time and last incoming message, and reverse the order. Studio remembers the order for each bot.
+- Open a conversation to mark it read for the team. Reading keeps the request in the awaiting reply queue until staff answer. Use the row menu or select up to 1,000 matching chats to mark them read or unread, or delete their Studio history.
+- Deleting a conversation removes its saved support messages and old staff card reply links. Telegram messages and scheduled deliveries remain. A new message arriving during confirmation stops the batch so you can review it again.
+- See Telegram profile photos in the list and conversation header, with initials for unavailable photos. The list now fills the height of the conversation panel.
+
+### Replies and routing
+
+- Use **Advanced sending** in the reply area to format, schedule and review Telegram messages inline. Quick replies and advanced messages have separate drafts. Use quick reply to send a copy to the staff topic.
+- Bots restricted to a single supergroup can opt in to private support with staff group replies. Studio saves incoming tickets before relaying them so staff can reply from the inbox if forwarding fails.
+
+### Upgrade
+
+- Back up the data directory and keys before upgrading. Apply the bundled SQLite migration before starting the new server. Existing conversations ending in an incoming message start unread. Earlier read times are unknown.
+
 ## 1.0.15
 
 ### Group Welcome & Goodbye

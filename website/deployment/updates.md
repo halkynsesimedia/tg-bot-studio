@@ -5,6 +5,18 @@
 3. Check available disk and memory. A failed backup, image build or migration can leave temporary files. Keep the upgrade window free of large uploads and check any active broadcasts before stopping.
 4. If validating on staging, use a separate volume, separate bot tokens and isolated outgoing integrations. A copy of production data can contain active bot tokens, scheduled jobs, payment-related settings and webhook destinations.
 
+## Enabling push and private Telegram destinations
+
+Back up the database, other data files and the separate key directory before installing v1.0.17. Apply the bundled migration. New destinations only receive matching events created after activation. Existing panel notifications and reading positions are preserved.
+
+Set `APP_URL` to the full public HTTPS origin, including the scheme. For Web Push you can also set `WEB_PUSH_SUBJECT` to an administrator mailto URI. Keep the versioned push keys under `STUDIO_KEYS_DIR` with the other recovery keys. Restoring an old backup can bring back revoked devices. Set `NOTIFICATIONS_PAUSED=1` before starting a restored copy, review pending deliveries, devices and Telegram destinations, then clear the flag and restart. It pauses the new worker only. Check independent legacy health alert settings separately.
+
+Use [the workspace guide](#guide/workspace) to set up a trusted device or private chat. Activating the main topic of a chat with legacy health alerts puts that chat under the new rules. Pausing it keeps those rules in force. Removing the destination restores the old settings.
+
+## Support inbox read status
+
+Apply the bundled database migrations before starting the updated server. The support migration adds the last read time and unread flag to support messages. Existing chats ending in an incoming message start unread. Earlier read times are unknown. Open a test chat and check its read time. This status is shared by the team and independent of the notification bell.
+
 ## Enabling dashboard notifications
 
 Apply the bundled database migrations before running the updated server. SQLite triggers write events to `studio_notifications` as the source transaction commits. The first upgrade includes pending group and channel approvals, the most recent unanswered message per support conversation and Stars receipts awaiting review. Historical sign-ins and completed deliveries are skipped.
@@ -44,7 +56,7 @@ The example uses the Compose files from the VPS guide. Omit the override file if
 ```bash
 git status --short
 git fetch --tags origin
-git switch --detach v1.0.15
+git switch --detach v1.0.17
 
 compose=(docker compose -f docker-compose.yml -f compose.override.yml)
 "${compose[@]}" config --quiet

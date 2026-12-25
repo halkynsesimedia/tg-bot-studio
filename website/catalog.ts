@@ -98,7 +98,7 @@ export const screens: Screen[] = [
   workspace(
     'notifications',
     'Notifications',
-    'Review new sign-ins, chat approvals, support, deliveries, payments and bot health. Select an event to open its source.',
+    'Review activity, enable Web Push and connect private Telegram destinations. Choose bots, events and quiet hours, then inspect delivery attempts.',
     '/notifications',
   ),
   workspace(

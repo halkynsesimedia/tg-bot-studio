@@ -25,6 +25,12 @@ export interface SupportThreadEntity {
   sender_name: string | null;
   message_count: number;
   unanswered_count: number;
+  latest_id: string;
+  unread: boolean;
+  read_at: string | null;
+  first_activity: string | null;
+  last_incoming: string | null;
+  last_reply: string | null;
   last_activity: string | null;
   last_message: string | null;
   last_media_type: string | null;

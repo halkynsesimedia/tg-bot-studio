@@ -83,6 +83,30 @@ export class RetentionService implements OnModuleInit, OnApplicationShutdown {
         () => this.prisma.$executeRaw`
         DELETE FROM studio_notifications WHERE kind<>'discovery' AND created_at<datetime('now','-30 days')`,
       ]);
+      const cutoff = new Date(Date.now() - 30 * 86400000);
+      passes.push(
+        [
+          'notification_deliveries',
+          30,
+          () =>
+            this.prisma.notificationDelivery
+              .deleteMany({
+                where: {
+                  created: { lt: cutoff },
+                  state: { notIn: ['queued', 'manual', 'retry', 'sending'] },
+                },
+              })
+              .then((r) => r.count),
+        ],
+        [
+          'notification_digests',
+          30,
+          () =>
+            this.prisma.notificationDigest
+              .deleteMany({ where: { until: { lt: cutoff }, queued: true } })
+              .then((r) => r.count),
+        ],
+      );
       const formDays = this.window('RETENTION_FORMS_DAYS', 0);
       const formCutoff = lt(formDays);
       // Failed deliveries can still contain answers or support messages. Apply the same

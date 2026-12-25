@@ -237,3 +237,65 @@ test('a saved attachment belongs to a single bot and keeps its media type', asyn
     await state.close();
   }
 });
+
+test('shared read state, sort dates and atomic batch actions respect the last seen message and bot', async () => {
+  const { state, api, model, calls } = await inbox();
+  try {
+    const save = (telegramId: number, direction: 'in' | 'out', botId = 'a') =>
+      model.createMessage({ botId, telegramId, direction });
+    const first = await save(11, 'in');
+    const second = await save(22, 'in');
+    await save(11, 'in', 'b');
+    const selection = [first, second].map((m) => ({ telegramId: m.telegram_id, latestId: m.id }));
+    const apply = (action: string, threads = selection) =>
+      api.changeThreads('a', { action, threads });
+    expect((await api.threads('a')).every((row) => row.unread && !row.read_at)).toBe(true);
+    await apply('read');
+    const read = (await api.threads('a')).find((row) => row.telegram_id === 11)!;
+    expect(read).toMatchObject({
+      unread: false,
+      unanswered_count: 1,
+      last_incoming: first.created_at,
+      first_activity: first.created_at,
+      last_reply: null,
+    });
+    expect(read.read_at).toBeTruthy();
+    expect((await api.threads('b'))[0].unread).toBe(true);
+    await apply('unread', [selection[1]]);
+    expect((await api.threads('a')).find((row) => row.telegram_id === 22)?.unread).toBe(true);
+    const latest = await save(11, 'in');
+    expect((await api.threads('a'))[0]).toMatchObject({
+      unread: true,
+      read_at: read.read_at,
+      latest_id: latest.id,
+    });
+    await expect(apply('delete')).rejects.toThrow('Conversation changed');
+    await expect(apply('read')).rejects.toThrow('Conversation changed');
+    await expect(apply('delete', [])).rejects.toThrow();
+    await expect(apply('delete', [selection[1], selection[1]])).rejects.toThrow();
+    await expect(apply('delete', [{ telegramId: 11, latestId: second.id }])).rejects.toThrow();
+    expect(await api.messages('a')).toHaveLength(3);
+    expect((await api.threads('a')).every((row) => row.unread)).toBe(true);
+    const reply = await save(11, 'out');
+    const answered = (await api.threads('a')).find((row) => row.telegram_id === 11)!;
+    expect(answered).toMatchObject({
+      unread: false,
+      last_reply: reply.created_at,
+      last_incoming: latest.created_at,
+      unanswered_count: 0,
+    });
+    selection[0].latestId = reply.id;
+    await apply('unread');
+    expect((await api.threads('a')).every((row) => row.unread)).toBe(true);
+    await state.db.supportReply.create({
+      data: { botId: 'a', messageId: first.id, adminChatId: -55n, adminMessageId: 13 },
+    });
+    await apply('delete');
+    expect(await api.messages('a')).toHaveLength(0);
+    expect(await state.db.supportReply.count()).toBe(0);
+    expect(await api.messages('b')).toHaveLength(1);
+    expect(calls).toEqual([]);
+  } finally {
+    await state.close();
+  }
+});

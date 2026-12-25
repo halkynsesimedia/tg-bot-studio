@@ -14,7 +14,9 @@ import SendIcon from '@mui/icons-material/Send';
 import { useTranslation } from 'react-i18next';
 import { useFormContext, useWatch } from 'react-hook-form';
 
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
+import { LinearProgress } from '@mui/material';
+import Tune from '@mui/icons-material/Tune';
 import MediaPicker from '../../../components/MediaPicker';
 
 import { Alert, Typography } from '@mui/material';
@@ -22,7 +24,11 @@ import Close from '@mui/icons-material/Close';
 import { Attachments, useAttachments } from '../composer/Attachments';
 import { empty, validation, type ReplyDrafts, type Options } from './draft';
 import { SendOptions } from './SendOptions';
+const Workspace = lazy(() => import('../../telegram/Workspace'));
 interface ReplyEditorProps {
+  telegramId: number;
+  advanced: boolean;
+  setAdvanced: (value: boolean) => void;
   botId: string;
   draftKey: string;
   recipient: string;
@@ -33,6 +39,9 @@ interface ReplyEditorProps {
 }
 export function ReplyEditor({
   botId,
+  telegramId,
+  advanced,
+  setAdvanced,
   draftKey,
   recipient,
   sending,
@@ -70,6 +79,21 @@ export function ReplyEditor({
   const problem = validation(options, replyText);
   const handleSendReply = handleSubmit(() => !busy && !problem && onSend());
   const handleCopilotDraft = onSuggest;
+  if (advanced)
+    return (
+      <Box sx={{ mt: 'auto', pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
+        <Suspense fallback={<LinearProgress />}>
+          <Workspace
+            support
+            botId={botId}
+            target={String(telegramId)}
+            title={recipient}
+            type="private"
+            close={() => setAdvanced(false)}
+          />
+        </Suspense>
+      </Box>
+    );
   return (
     <Box
       onDragOver={(e) => e.preventDefault()}
@@ -151,6 +175,15 @@ export function ReplyEditor({
           onClick={() => setExpanded(!expanded)}
         >
           {t('support.more')}
+        </Button>
+        <Button
+          variant="outlined"
+          size="small"
+          startIcon={<Tune />}
+          disabled={busy}
+          onClick={() => setAdvanced(true)}
+        >
+          {t('support.advanced')}
         </Button>
         {!extra && (
           <>

@@ -16,7 +16,7 @@ import { resolveJwtSecret } from '../auth/auth-defaults';
 import { openSecret, sealSecret } from '../common/utils/secret-box.util';
 import { StudioException } from '../common/errors/studio-error';
 
-export type KeyPurpose = 'session' | 'backup';
+export type KeyPurpose = 'session' | 'backup' | 'push';
 const validId = /^[a-f0-9]{32}$/;
 
 export function privateDirectory(path: string) {
@@ -47,7 +47,7 @@ function writePrivate(file: string, value: Buffer | string) {
 }
 
 /**
- * Two separate key families. Each version is immutable. Updating a pointer never
+ * Separate key families. Each version is immutable. Updating a pointer never
  * destroys older keys, which are needed by retained backups and previous exports.
  */
 export class StudioKeys {

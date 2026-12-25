@@ -43,6 +43,7 @@ export interface SupportMessage {
     edited?: boolean;
     deleted?: boolean;
     reaction?: string;
+    relay?: 'pending' | 'unavailable' | 'unconfirmed' | 'attachment' | 'mapping';
     link?: { label: string; url: string };
   };
 }
@@ -192,6 +193,16 @@ export function MessageBubble({
           </IconButton>
         )}
       </Stack>
+      {meta?.relay && (
+        <Typography
+          component="div"
+          variant="caption"
+          color={meta.relay === 'pending' ? 'text.secondary' : 'warning.main'}
+          role="status"
+        >
+          {t('support.relay.' + meta.relay)}
+        </Typography>
+      )}
       {meta?.replyTo && (
         <Typography
           variant="caption"

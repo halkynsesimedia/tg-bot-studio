@@ -206,15 +206,19 @@
         "Kopiere die Superguppen-ID in die Konfiguration und speichere.",
         "Support nutzt ein Forum oder eine private Teamgruppe mit aktivierten Gruppenantworten.",
         "KI-Eskalationen landen automatisch hier — lass das Modul (auch ohne KI) aktiviert, um Übergabe-Tickets zu erhalten.",
-        "Offene Chats stehen oben. Zum Filtern auf die Anzahl klicken. Erst eine Teamantwort setzt den Zähler zurück.",
+        "Offene Anfragen stehen standardmäßig oben. Die Filter für ungelesene und offene Chats lassen sich kombinieren. Öffnen markiert einen ungelesenen Chat als gelesen. Nur eine Teamantwort setzt den Zähler offener Nachrichten zurück.",
         "Mit dem Antwortpfeil zitieren. Dateien oder GIFs anhängen und den Typ wählen. Bis zu 10 passende Anhänge gruppieren. Unter Optionen stehen lautloser Versand, Spoiler, Links, Standorte und Umfragen bereit. Alternativ ein Medium aus der Bibliothek des Bots auswählen.",
-        "Telegram-Werkzeuge neben dem Empfänger für weitere Formate und Planung öffnen. Zugestellte Antworten erscheinen hier. Für Kopien im Teamthema den normalen Antworteditor verwenden."
+        "Nach Name, ID oder letzter Nachricht suchen. Datum, Name oder Anzahl wählen und die Reihenfolge mit dem Pfeil umkehren. Die Lesezeit gilt für das ganze Team. Ohne Telegram-Foto erscheinen Initialen.",
+        "Über Zeilenmenü oder Kontrollkästchen bis zu 1.000 Chats als gelesen oder ungelesen markieren oder löschen. Alle auswählen gilt für die Treffer. Löschen entfernt Studio-Verlauf und Antwortzuordnungen alter Teamkarten. Telegram-Nachrichten bleiben erhalten.",
+        "Erweiterter Versand im Antwortbereich bietet Formatierung, Planung und Telegram-Aktionen mit direkter Vorschau. Für Kopien im Teamthema die Schnellantwort verwenden."
       ],
       "troubleshooting": [
         "Das Erstellen von Themen erfordert, dass der Bot Administrator mit can_manage_topics ist.",
         "Die automatische Antwort wird pro Benutzer gedrosselt, um Empfangsbestätigungs-Spam zu vermeiden.",
         "Themen erscheinen nur in der konfigurierten Forum-Superguppe; normale Gruppen können keine Themen hosten.",
-        "Panelantworten im privaten Chat über das Menü bearbeiten oder löschen, soweit Telegram es erlaubt. Teamkopien bleiben unverändert. Bei alten Anhängen kann die Vorschau fehlen. Abgelaufene Uploads erneut anhängen."
+        "Panelantworten im privaten Chat über das Menü bearbeiten oder löschen, soweit Telegram es erlaubt. Teamkopien bleiben unverändert. Bei alten Anhängen kann die Vorschau fehlen. Abgelaufene Uploads erneut anhängen.",
+        "Die Gruppenbeschränkung blockiert privaten Support. Aktiviere in den Einstellungen Gruppenantworten und die Support-Ausnahme.",
+        "Bei Problemen mit der Weiterleitung antworte im Posteingang und prüfe Gruppenfreigabe und Schreibrechte. Anonyme Admins dürfen im Namen der Teamgruppe antworten. Für Befehle ist ein persönliches Konto nötig."
       ],
       "example": "Sende privat ein Foto. Antworte im Gruppenmodus auf das Foto und prüfe, ob der Absender genau eine Antwort erhält. Eine separate Teamnachricht bleibt in der Gruppe."
     },
@@ -238,6 +242,10 @@
       "replyLanguage": {
         "label": "Antwortsprache (en oder tr)",
         "help": "Englisch oder Türkisch für direkte Gruppenantworten auswählen."
+      },
+      "allowRestrictedSupport": {
+        "label": "Support trotz Gruppenbeschränkung erlauben",
+        "help": "Erfordert Gruppenantworten. Erlaubt privaten Support, das aktive Startmenü und Antworten aus der bestätigten Teamgruppe. Andere Module bleiben eingeschränkt."
       }
     },
     "searchTerms": "Support-Desk (Livegram)"

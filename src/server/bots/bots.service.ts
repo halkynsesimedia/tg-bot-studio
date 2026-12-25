@@ -1,3 +1,4 @@
+import { staffGroupId } from '../bot-engine/restricted-support';
 import { recordRuntimeNotice } from '../notifications/runtime';
 import { NightModeService } from '../modules/night-mode/night-mode.service';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -439,6 +440,22 @@ export class BotsService {
       merged[key] = value;
     }
 
+    if (moduleKey === 'support' && dto.isEnabled && merged.groupReplies === true) {
+      const chat = staffGroupId(merged.adminChatId);
+      const active =
+        chat &&
+        (await this.prisma.chatConnection.findFirst({
+          where: {
+            botId,
+            chatId: String(chat),
+            type: { in: ['group', 'supergroup'] },
+            isActive: 1,
+          },
+          select: { id: true },
+        }));
+      if (!active)
+        throw new StudioException('SUPPORT_GROUP_REQUIRED', 'Select an active staff group');
+    }
     if (moduleKey === 'welcome') await this.uploads.claimConfigUploads(merged, undefined, botId);
 
     await this.botModel.upsertModule(
