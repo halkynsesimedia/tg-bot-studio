@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Targets } from './Targets';
+import { History } from './History';
+import { base, write } from './push';
+import { useResource } from '../../services/query';
+import { Link, useLocation, useParams, useSearchParams, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
+  Tabs,
+  Tab,
   IconButton,
   useMediaQuery,
   useTheme,
@@ -367,11 +373,136 @@ function Feed({ refresh }: { refresh: () => void }) {
     </>
   );
 }
+function OpenNotice({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const [index, paginate] = useState(0);
+  const { data, error } = useResource<{ item?: Notice; items?: Notice[]; total?: number }>(
+    base + 'open/' + id + '?page=' + index,
+  );
+  const [state, set] = useState('');
+  if (error) return <Alert severity="warning">{t('delivery.source')}</Alert>;
+  if (!data) return <CircularProgress />;
+  if (data.items)
+    return (
+      <Stack>
+        <Typography variant="h6">
+          {t('delivery.digest')} · {data.total}
+        </Typography>
+        <List>
+          {data.items.map((item) => (
+            <Row key={item.id} item={item} fresh={false} />
+          ))}
+        </List>
+        <Stack direction="row">
+          <Button disabled={!index} onClick={() => paginate(index - 1)}>
+            {t('notifications.newer')}
+          </Button>
+          <Button
+            disabled={(index + 1) * 30 >= (data.total ?? 0)}
+            onClick={() => paginate(index + 1)}
+          >
+            {t('notifications.older')}
+          </Button>
+        </Stack>
+      </Stack>
+    );
+  const item = data.item!;
+  if (params.get('action') === 'read' && item.kind === 'support')
+    return (
+      <Stack spacing={2}>
+        <Typography variant="h6">
+          {item.botName} · {item.detail}
+        </Typography>
+        <Alert severity="info">{t('delivery.' + (state || 'readHelp'))}</Alert>
+        <Stack direction="row">
+          <Button
+            disabled={!!state}
+            onClick={async () => {
+              set('sending');
+              try {
+                await write('open/' + id + '/read');
+                set('readDone');
+              } catch {
+                set('changed');
+              }
+            }}
+          >
+            {t('delivery.read')}
+          </Button>
+          <Button component={Link} to={destination(item)}>
+            {t('delivery.open')}
+          </Button>
+        </Stack>
+      </Stack>
+    );
+  const path = destination(item);
+  return path.startsWith('/') ? (
+    <Navigate to={path} replace />
+  ) : (
+    <Button href={path}>{t('notifications.events.' + item.kind)}</Button>
+  );
+}
 export default function NotificationsPage() {
+  const { deliveryId } = useParams();
   const location = useLocation();
+  const [params, set] = useSearchParams();
+  const { t } = useTranslation();
   const version = useSessionVersion();
   const [revision, reset] = useState(0);
+  const tabs = ['feed', 'push', 'telegram', 'history'];
+  const tab = tabs.find((v) => v === params.get('tab')) || 'feed';
+  const catalog = useResource<{ paused: boolean }>(tab === 'feed' ? null : base + 'catalog');
+  if (deliveryId) return <OpenNotice id={deliveryId} />;
   return (
-    <Feed key={[location.key, version, revision].join('-')} refresh={() => reset((r) => r + 1)} />
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
+      <Tabs
+        value={tab}
+        variant="scrollable"
+        aria-label={t('notifications.title')}
+        onChange={(_, v) => set(v === 'feed' ? {} : { tab: v })}
+        sx={(theme) => ({
+          borderBottom: 1,
+          borderColor: 'divider',
+          [theme.breakpoints.down('sm')]: {
+            '& .MuiTabs-list': {
+              display: 'grid',
+              gridTemplateColumns: 'repeat(2,minmax(0,1fr))',
+              gap: 0.5,
+              pb: 1,
+            },
+            '& .MuiTabs-indicator, & .MuiTabs-scrollButtons': { display: 'none' },
+            '& .MuiTab-root': {
+              px: 0.75,
+              py: 1,
+              minHeight: 42,
+              minWidth: 0,
+              borderRadius: 1.5,
+              fontSize: 13,
+              overflowWrap: 'anywhere',
+              whiteSpace: 'normal',
+            },
+            '& .MuiTab-root.Mui-selected': {
+              bgcolor: theme.alpha(theme.palette.primary.main, 0.14),
+            },
+          },
+        })}
+      >
+        {tabs.map((v) => (
+          <Tab key={v} value={v} label={t('delivery.' + v)} />
+        ))}
+      </Tabs>
+      {catalog.data?.paused && <Alert severity="warning">{t('delivery.stopped')}</Alert>}
+      {tab === 'feed' ? (
+        <Feed
+          key={[location.key, version, revision].join('-')}
+          refresh={() => reset((r) => r + 1)}
+        />
+      ) : tab === 'history' ? (
+        <History />
+      ) : (
+        <Targets key={tab} type={tab === 'push' ? 'push' : 'telegram'} />
+      )}
+    </Stack>
   );
 }

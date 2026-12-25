@@ -11,12 +11,12 @@ sudo install -d -o tgstudio -g tgstudio /opt/tg-bot-studio /var/lib/tg-bot-studi
 sudo install -d -m 0700 -o tgstudio -g tgstudio /var/lib/tg-bot-studio/keys /var/lib/tg-bot-studio/backups
 sudo -u tgstudio -H git clone https://github.com/sametcn99/tg-bot-studio.git /opt/tg-bot-studio
 cd /opt/tg-bot-studio
-sudo -u tgstudio -H git switch --detach v1.0.16
+sudo -u tgstudio -H git switch --detach v1.0.17
 sudo -u tgstudio -H /usr/local/bin/bun install --frozen-lockfile
 sudo -u tgstudio -H /usr/local/bin/bun run build
 ```
 
-Replace `v1.0.16` with your chosen release. The build compiles the dashboard, Mini App shell and API into `dist/`. Keep the installed dependencies because `bun run start` needs the Prisma CLI.
+Replace `v1.0.17` with your chosen release. The build compiles the dashboard, Mini App shell and API into `dist/`. Keep the installed dependencies because `bun run start` needs the Prisma CLI.
 
 ## Set the runtime environment
 

@@ -103,12 +103,15 @@ export class SessionModel {
    * Revokes all sessions except the current one.
    */
   async revokeOtherSessions(currentId: string): Promise<void> {
-    await this.prisma.session.updateMany({
-      where: {
-        id: { not: currentId },
-        isRevoked: 0,
-      },
-      data: { isRevoked: 1 },
+    // Retention may already have pruned the session behind a persistent grant.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.session.updateMany({
+        where: { id: { not: currentId }, isRevoked: 0 },
+        data: { isRevoked: 1 },
+      });
+      await tx.notificationTarget.deleteMany({
+        where: { grant: { is: { sessionId: { not: currentId } } } },
+      });
     });
   }
 

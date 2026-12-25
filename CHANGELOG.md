@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.17
+
+### Web Push and private Telegram notifications
+
+- Register trusted browsers in **Notifications → My devices** and decide per device whether delivery continues after session expiry. Sign-out and revocation stop future sends. On iOS and iPadOS, launch Studio from the Home Screen.
+- Connect multiple private channels, groups, supergroups and forum topics for all of Studio or selected bots. Choose a default sender and override it per destination. Public chats and linked discussions are blocked. Studio checks posting rights before each delivery.
+- Choose from 36 events, with 18 enabled by default. Set quiet weekdays, local times, immediate exceptions and one optional end-of-period summary. Detailed previews can appear on lock screens and are visible to destination members.
+- Open the matching screen from an alert. Support messages include a conversation shortcut and a separate read action that requires confirmation and protects newer messages.
+
+### Delivery and recovery
+
+- Review attempts, queue age, invalid subscriptions and uncertain results in **Delivery history**. Temporary refusals get up to three automatic retries. Check for an existing copy before manually retrying an uncertain outcome.
+- Back up the database, data files and key directory before applying the SQLite migration. Existing notifications are not replayed externally. Set `APP_URL` to your full HTTPS origin. Preserve the versioned push keys in `STUDIO_KEYS_DIR`. Use `NOTIFICATIONS_PAUSED=1` while reviewing a restored installation.
+- Activating the main topic of an existing health alert chat applies the new delivery rules. Removing that destination restores the previous health settings.
+
+### Verification
+
+- Checked upgrades from v1.0.16, the event matrix, retries, quiet hours and four panel languages. Telegram and push providers were simulated. The Chromium service worker was tested with a local push event. Live provider delivery and physical mobile devices were not tested.
+
 ## 1.0.16
 
 ### Support inbox

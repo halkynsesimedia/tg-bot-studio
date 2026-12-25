@@ -12,6 +12,13 @@ export class HealthModel {
    */
   constructor(private readonly prisma: PrismaService) {}
 
+  /** New destinations take ownership after the first explicit activation. */
+  async managed(chatId: string) {
+    return !!(await this.prisma.telegramDestination.findFirst({
+      where: { chatId, topic: 0, target: { OR: [{ enabled: true }, { reason: { not: null } }] } },
+    }));
+  }
+
   /**
    * Records a health event.
    * @param {object} data - Event fields.
@@ -52,7 +59,12 @@ export class HealthModel {
   async listUndelivered(limit = 25): Promise<HealthEvent[]> {
     const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     return this.prisma.healthEvent.findMany({
-      where: { notified: 0, createdAt: { gte: cutoff }, level: { not: 'stopped' } },
+      where: {
+        OR: [{ reason: null }, { reason: { not: 'managed' } }],
+        notified: 0,
+        createdAt: { gte: cutoff },
+        level: { not: 'stopped' },
+      },
       orderBy: { createdAt: 'asc' },
       take: limit,
     });

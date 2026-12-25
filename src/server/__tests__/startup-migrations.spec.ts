@@ -10,9 +10,12 @@ import { studioDb } from './helpers/studio-db';
 import { StudioKeys } from '../database/studio-keys';
 
 const repo = resolve(__dirname, '../../..');
-const release = '20261225000100_support_read_state';
+const release = '20261225000200_notification_delivery';
 
-async function legacy(check: (path: string, dir: string) => Promise<void>) {
+async function legacy(
+  check: (path: string, dir: string) => Promise<void>,
+  before = '20261219000100_reliable_delivery',
+) {
   const dir = mkdtempSync(join(tmpdir(), 'studio-legacy-'));
   const path = join(dir, 'previous.sqlite');
   const env: Record<string, string> = {
@@ -27,8 +30,7 @@ async function legacy(check: (path: string, dir: string) => Promise<void>) {
     cpSync(join(repo, 'prisma'), join(dir, 'prisma'), {
       recursive: true,
       // Reproduce an actual historical schema, without later migrations that depend on missing tables.
-      filter: (from) =>
-        !/^\d{14}_/.test(basename(from)) || basename(from) < '20261219000100_reliable_delivery',
+      filter: (from) => !/^\d{14}_/.test(basename(from)) || basename(from) < before,
     });
     copyFileSync(join(repo, 'prisma.config.ts'), join(dir, 'prisma.config.ts'));
     symlinkSync(join(repo, 'node_modules'), join(dir, 'node_modules'), 'junction');
@@ -97,6 +99,7 @@ test('rehearses on an encrypted recovery copy, preserves WAL data and skips an a
     expect(await prepareUpgrade(path)).toBeNull();
     const migrated = new Database(path, { readonly: true });
     try {
+      expect(migrated.query('SELECT count(*) FROM notification_outbox').values()).toEqual([[0]]);
       expect(
         migrated.query('SELECT kind,ref FROM studio_notifications ORDER BY kind').values(),
       ).toEqual([
@@ -173,3 +176,37 @@ test('health probes check storage and hide internal database failure details', a
     await state.close();
   }
 });
+
+test('v1.0.16 retains 398 existing support conversations and the read cursor without external backfill', async () => {
+  await legacy(async (path) => {
+    const db = new Database(path);
+    try {
+      db.exec(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<398)
+        INSERT INTO support_messages(id,bot_id,telegram_id,direction,created_at)
+        SELECT 'm-'||x,'old',x,'in','2026-12-22' FROM n;
+        INSERT INTO sessions(id,ip,browser,os,device_type) VALUES ('fixture','127.0.0.1','Test','Linux','Desktop');
+        UPDATE sessions SET notification_cursor=300 WHERE id='fixture';`);
+    } finally {
+      db.close();
+    }
+    await migrateAtStartup();
+    await migrateAtStartup();
+    const current = new Database(path, { readonly: true });
+    try {
+      expect(
+        current.query("SELECT count(*) FROM studio_notifications WHERE kind='support'").values(),
+      ).toEqual([[398]]);
+      expect(
+        current.query("SELECT notification_cursor FROM sessions WHERE id='fixture'").values(),
+      ).toEqual([[300]]);
+      for (const table of [
+        'notification_targets',
+        'notification_outbox',
+        'notification_deliveries',
+      ])
+        expect(current.query('SELECT count(*) FROM ' + table).values()).toEqual([[0]]);
+    } finally {
+      current.close();
+    }
+  }, release);
+}, 30000);

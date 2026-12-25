@@ -1,0 +1,10 @@
+{
+  "name": "Telegram Bot Studio",
+  "short_name": "TG Studio",
+  "start_url": "/notifications",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#101c29",
+  "background_color": "#08111c",
+  "icons": [{ "src": "/studio-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

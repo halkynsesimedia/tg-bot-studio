@@ -92,6 +92,20 @@ export async function verifyPanel(page: Page, origin: string) {
     await open('/notifications');
     await login.waitFor();
     assert.equal(await bell.locator('[aria-live]').count(), 0);
+    // Visiting destinations must not consume new feed receipts. Never subscribe
+    // the test browser or contact a real push or Telegram provider here.
+    let seen = 0;
+    page.on('request', (r) => {
+      if (r.url().endsWith('/api/notifications/seen')) seen++;
+    });
+    await page.getByRole('tab', { name: en.delivery.push }).click();
+    await page.getByText(en.delivery.lock).waitFor();
+    await page.getByRole('tab', { name: en.delivery.telegram }).click();
+    await page.getByText(en.delivery.private).waitFor();
+    await page.getByRole('tab', { name: en.delivery.history }).click();
+    await page.getByText(en.delivery.empty).waitFor();
+    assert.equal(seen, 0);
+    await page.getByRole('tab', { name: en.delivery.feed }).click();
     await login.click();
     await page.waitForURL(origin + '/security');
     for (const path of [

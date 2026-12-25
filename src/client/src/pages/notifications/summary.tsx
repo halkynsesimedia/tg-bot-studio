@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { useEffect, createContext, useContext, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@mui/material';
 import {
@@ -13,7 +13,15 @@ import type { Summary } from '../../../../server/notifications/contract';
 const endpoint = '/api/notifications/summary';
 const SummaryContext = createContext<Summary | undefined>(undefined);
 export function NotificationProvider({ children }: { children: ReactNode }) {
-  useSessionVersion();
+  const version = useSessionVersion();
+  useEffect(() => {
+    if (
+      'serviceWorker' in navigator &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
+    )
+      void import('./push').then((m) => m.resume()).catch(() => undefined);
+  }, [version]);
   const { data } = useQuery({
     ...readOptions<Summary>(endpoint),
     refetchInterval: 10000,
