@@ -7,10 +7,12 @@ import {
   extractChannelIdFromHtml,
   extractChannelIdFromInput,
   isFeedDueForCheck,
+  isJpegBytes,
   isVideoCoverFetchError,
   isWithinActiveWindow,
   parseYoutubeAtomFeed,
   renderYoutubeTemplate,
+  youtubeVideoImageCandidates,
 } from '../modules/youtube-rss/youtube-rss.util';
 import {
   buildYtDlpArgs,
@@ -313,8 +315,42 @@ describe('youtube-rss video cover options', () => {
     expect(isVideoCoverFetchError(new Error('400: Bad Request: PHOTO_INVALID_DIMENSIONS'))).toBe(
       true,
     );
+    expect(isVideoCoverFetchError(new Error('400: Bad Request: wrong thumbnail'))).toBe(true);
     expect(isVideoCoverFetchError(new Error('403: Forbidden: bot was kicked from the group'))).toBe(
       false,
     );
+  });
+
+  it('validates JPEG magic bytes and builds ordered YouTube image candidates', () => {
+    expect(isJpegBytes(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe(true);
+    expect(isJpegBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe(false);
+    expect(isJpegBytes(new Uint8Array([0xff, 0xd8]))).toBe(false);
+
+    const images = youtubeVideoImageCandidates(
+      'abc12345678',
+      'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
+    );
+    expect(images.thumbnailUrl).toBe('https://i.ytimg.com/vi/abc12345678/mqdefault.jpg');
+    expect(images.coverCandidates[0]).toBe('https://i.ytimg.com/vi/abc12345678/maxresdefault.jpg');
+    expect(images.coverCandidates).toContain('https://i.ytimg.com/vi/abc12345678/hqdefault.jpg');
+
+    const fakeCover = { tag: 'cover-file' };
+    const fakeThumb = { tag: 'thumb-file' };
+    expect(
+      buildYoutubeVideoSendOptions({
+        caption: '<b>Hi</b>',
+        captionFits: true,
+        includeThumbnail: true,
+        thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
+        cover: fakeCover,
+        thumbnail: fakeThumb,
+      }),
+    ).toEqual({
+      caption: '<b>Hi</b>',
+      parse_mode: 'HTML',
+      cover: fakeCover,
+      thumbnail: fakeThumb,
+      supports_streaming: true,
+    });
   });
 });

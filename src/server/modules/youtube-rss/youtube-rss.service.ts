@@ -37,11 +37,15 @@ import {
   extractChannelIdFromHtml,
   extractChannelIdFromInput,
   isFeedDueForCheck,
+  isJpegBytes,
   isVideoCoverFetchError,
   normalizeTimeHHMM,
   parseYoutubeAtomFeed,
   renderYoutubeTemplate,
+  TELEGRAM_COVER_MAX_BYTES,
+  TELEGRAM_THUMBNAIL_MAX_BYTES,
   youtubeFeedUrl,
+  youtubeVideoImageCandidates,
   type ParsedYoutubeFeed,
 } from './youtube-rss.util';
 
@@ -595,23 +599,49 @@ export class YoutubeRssService implements OnApplicationShutdown {
 
       try {
         let cachedFileId: string | null = null;
+        let cachedCoverFileId: string | null = null;
         const captionFits = text.length <= TELEGRAM_CAPTION_LIMIT;
-        const videoOptions = buildYoutubeVideoSendOptions({
-          caption: text,
-          captionFits,
-          includeThumbnail,
-          thumbnailUrl: draft.thumbnailUrl,
-        });
+        const { coverBytes, thumbnailBytes } = includeThumbnail
+          ? await this.fetchYoutubeVideoImages(draft.videoId, draft.thumbnailUrl)
+          : { coverBytes: null, thumbnailBytes: null };
         for (const chatId of targets) {
           try {
             const mediaInput = cachedFileId ?? new InputFile(filePath, `${draft.videoId}.mp4`);
+            const coverInput = cachedCoverFileId
+              ? cachedCoverFileId
+              : coverBytes
+                ? new InputFile(coverBytes, `${draft.videoId}-cover.jpg`)
+                : undefined;
+            const thumbInput =
+              !cachedFileId && thumbnailBytes
+                ? new InputFile(thumbnailBytes, `${draft.videoId}-thumb.jpg`)
+                : undefined;
+            const videoOptions = buildYoutubeVideoSendOptions({
+              caption: text,
+              captionFits,
+              includeThumbnail,
+              thumbnailUrl: draft.thumbnailUrl,
+              cover: coverInput,
+              thumbnail: thumbInput,
+            }) as Parameters<typeof bot.api.sendVideo>[2];
+            const coverMode = coverBytes
+              ? 'upload'
+              : cachedCoverFileId
+                ? 'file_id'
+                : videoOptions?.cover
+                  ? 'url'
+                  : 'none';
+            const thumbMode = thumbInput ? 'upload' : 'none';
+            this.logger.log(
+              `Sending YouTube video ${draft.videoId} to ${chatId} (includeThumbnail=${includeThumbnail}, cover=${coverMode}, thumbnail=${thumbMode})`,
+            );
             let sent;
             try {
               sent = await bot.api.sendVideo(chatId, mediaInput, videoOptions);
             } catch (sendErr) {
-              if (videoOptions.cover && isVideoCoverFetchError(sendErr)) {
+              if ((videoOptions?.cover || videoOptions?.thumbnail) && isVideoCoverFetchError(sendErr)) {
                 this.logger.warn(
-                  `Retrying YouTube video ${draft.videoId} without cover for ${chatId}: ${
+                  `Retrying YouTube video ${draft.videoId} without cover/thumbnail for ${chatId}: ${
                     sendErr instanceof Error ? sendErr.message : String(sendErr)
                   }`,
                 );
@@ -625,14 +655,20 @@ export class YoutubeRssService implements OnApplicationShutdown {
                     includeThumbnail,
                     thumbnailUrl: draft.thumbnailUrl,
                     useCover: false,
-                  }),
+                  }) as Parameters<typeof bot.api.sendVideo>[2],
                 );
               } else {
                 throw sendErr;
               }
             }
+            this.logger.log(
+              `Telegram accepted YouTube video ${draft.videoId} for ${chatId} (coverCount=${sent.video?.cover?.length ?? 0}, hasThumb=${Boolean(sent.video?.thumbnail)})`,
+            );
             if (!cachedFileId && sent.video?.file_id) {
               cachedFileId = sent.video.file_id;
+            }
+            if (!cachedCoverFileId && sent.video?.cover?.[0]?.file_id) {
+              cachedCoverFileId = sent.video.cover[0].file_id;
             }
             if (!captionFits) {
               await sendTelegramTextOrRich(bot.api, chatId, text);
@@ -1025,6 +1061,41 @@ export class YoutubeRssService implements OnApplicationShutdown {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  private async fetchJpegBytes(url: string, maxBytes: number): Promise<Uint8Array | null> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': USER_AGENT },
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > maxBytes || !isJpegBytes(bytes)) {
+        return null;
+      }
+      return bytes;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async fetchYoutubeVideoImages(
+    videoId: string,
+    rssThumbnailUrl: string | null,
+  ): Promise<{ coverBytes: Uint8Array | null; thumbnailBytes: Uint8Array | null }> {
+    const { coverCandidates, thumbnailUrl } = youtubeVideoImageCandidates(videoId, rssThumbnailUrl);
+    const thumbnailBytes = await this.fetchJpegBytes(thumbnailUrl, TELEGRAM_THUMBNAIL_MAX_BYTES);
+    let coverBytes: Uint8Array | null = null;
+    for (const candidate of coverCandidates) {
+      coverBytes = await this.fetchJpegBytes(candidate, TELEGRAM_COVER_MAX_BYTES);
+      if (coverBytes) break;
+    }
+    return { coverBytes, thumbnailBytes };
   }
 
   private async fetchAtomFeed(channelId: string): Promise<ParsedYoutubeFeed> {

@@ -317,21 +317,57 @@ export interface YoutubeVideoSendOptionsInput {
   captionFits: boolean;
   includeThumbnail: boolean;
   thumbnailUrl: string | null | undefined;
+  cover?: unknown;
+  thumbnail?: unknown;
   useCover?: boolean;
 }
 
 export interface YoutubeVideoSendOptions {
   caption?: string;
   parse_mode?: 'HTML';
-  cover?: string;
+  cover?: string | unknown;
+  thumbnail?: unknown;
   supports_streaming: true;
+}
+
+export const TELEGRAM_THUMBNAIL_MAX_BYTES = 200 * 1024;
+export const TELEGRAM_COVER_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Checks whether a buffer starts with valid JPEG magic bytes (SOI marker).
+ */
+export function isJpegBytes(bytes: Uint8Array): boolean {
+  return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
+/**
+ * Returns ordered candidate YouTube thumbnail URLs for:
+ * - `coverCandidates`: high-resolution 16:9 cover image (no letterbox bars when available)
+ * - `thumbnailUrl`: `mqdefault.jpg` (320×180 JPEG), matching Telegram's `thumbnail` spec
+ */
+export function youtubeVideoImageCandidates(
+  videoId: string,
+  rssThumbnailUrl: string | null | undefined,
+): { coverCandidates: string[]; thumbnailUrl: string } {
+  const id = encodeURIComponent(videoId.trim());
+  const rssUrl = (rssThumbnailUrl ?? '').trim();
+  const candidates = [
+    `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
+    `https://i.ytimg.com/vi/${id}/sddefault.jpg`,
+    ...(rssUrl && /^https?:\/\//i.test(rssUrl) ? [rssUrl] : []),
+    `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+  ];
+  return {
+    coverCandidates: [...new Set(candidates)],
+    thumbnailUrl: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+  };
 }
 
 /**
  * Builds Telegram `sendVideo` options for YouTube RSS MP4 uploads.
- * When `includeThumbnail` is enabled and a valid HTTP(S) thumbnail URL is
- * available, attaches it as Telegram's `cover` so viewers see the YouTube
- * thumbnail before downloading or playing the video.
+ * When `includeThumbnail` is enabled:
+ * - attaches `cover` (preferring an uploaded `InputFile` when provided, else a valid HTTP(S) URL)
+ * - optionally attaches `thumbnail` (320×180 JPEG ≤ 200 kB for multipart uploads)
  */
 export function buildYoutubeVideoSendOptions(
   input: YoutubeVideoSendOptionsInput,
@@ -343,21 +379,31 @@ export function buildYoutubeVideoSendOptions(
     options.caption = input.caption;
     options.parse_mode = 'HTML';
   }
-  const coverUrl = (input.thumbnailUrl ?? '').trim();
-  if (input.useCover !== false && input.includeThumbnail && /^https?:\/\//i.test(coverUrl)) {
-    options.cover = coverUrl;
+  if (input.useCover !== false && input.includeThumbnail) {
+    if (input.cover !== undefined) {
+      options.cover = input.cover;
+    } else {
+      const coverUrl = (input.thumbnailUrl ?? '').trim();
+      if (/^https?:\/\//i.test(coverUrl)) {
+        options.cover = coverUrl;
+      }
+    }
+    if (input.thumbnail !== undefined) {
+      options.thumbnail = input.thumbnail;
+    }
   }
   return options;
 }
 
 /**
  * Detects Telegram Bot API errors caused by rejecting or failing to fetch a
- * remote video `cover` URL so delivery can safely retry without the cover.
+ * remote video `cover` / `thumbnail` so delivery can safely retry without them.
  */
 export function isVideoCoverFetchError(error: unknown): boolean {
   const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
   return (
     msg.includes('cover') ||
+    msg.includes('thumbnail') ||
     msg.includes('failed to get http url') ||
     msg.includes('wrong type of the web page content') ||
     msg.includes('image_process_failed') ||
