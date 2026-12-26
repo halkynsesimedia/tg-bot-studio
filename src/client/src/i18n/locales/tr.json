@@ -2256,7 +2256,11 @@
     "videoClearedToast": "Geçici video dosyası temizlendi.",
     "publishStep2": "2. Şimdi paylaş",
     "prepareFirstTooltip": "Paylaşmadan önce 1. adımda videoyu hazırlayın",
-    "clearPreparedTooltip": "Geçici video dosyasını temizle"
+    "clearPreparedTooltip": "Geçici video dosyasını temizle",
+    "includeThumbnailHelp": "Kapak + link modunda bağlantıyla birlikte kapak fotoğrafını gönderir. Video modunda izleyicilerin indirmeden veya oynatmadan önce görmesi için YouTube kapak resmini video kapağı olarak ekler.",
+    "coverOn": "Kapak açık",
+    "coverOff": "Kapaksız",
+    "coverToggleTooltip": "Bu paylaşım için YouTube kapak resmini (thumbnail) aç veya kapat"
   },
   "richText": {
     "bold": "Kalın",

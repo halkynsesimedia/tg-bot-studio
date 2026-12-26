@@ -311,3 +311,56 @@ export function renderYoutubeTemplate(
   }
   return out;
 }
+
+export interface YoutubeVideoSendOptionsInput {
+  caption: string;
+  captionFits: boolean;
+  includeThumbnail: boolean;
+  thumbnailUrl: string | null | undefined;
+  useCover?: boolean;
+}
+
+export interface YoutubeVideoSendOptions {
+  caption?: string;
+  parse_mode?: 'HTML';
+  cover?: string;
+  supports_streaming: true;
+}
+
+/**
+ * Builds Telegram `sendVideo` options for YouTube RSS MP4 uploads.
+ * When `includeThumbnail` is enabled and a valid HTTP(S) thumbnail URL is
+ * available, attaches it as Telegram's `cover` so viewers see the YouTube
+ * thumbnail before downloading or playing the video.
+ */
+export function buildYoutubeVideoSendOptions(
+  input: YoutubeVideoSendOptionsInput,
+): YoutubeVideoSendOptions {
+  const options: YoutubeVideoSendOptions = {
+    supports_streaming: true,
+  };
+  if (input.captionFits) {
+    options.caption = input.caption;
+    options.parse_mode = 'HTML';
+  }
+  const coverUrl = (input.thumbnailUrl ?? '').trim();
+  if (input.useCover !== false && input.includeThumbnail && /^https?:\/\//i.test(coverUrl)) {
+    options.cover = coverUrl;
+  }
+  return options;
+}
+
+/**
+ * Detects Telegram Bot API errors caused by rejecting or failing to fetch a
+ * remote video `cover` URL so delivery can safely retry without the cover.
+ */
+export function isVideoCoverFetchError(error: unknown): boolean {
+  const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return (
+    msg.includes('cover') ||
+    msg.includes('failed to get http url') ||
+    msg.includes('wrong type of the web page content') ||
+    msg.includes('image_process_failed') ||
+    msg.includes('photo_invalid_dimensions')
+  );
+}

@@ -35,6 +35,7 @@ import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import CloudDownloadOutlinedIcon from '@mui/icons-material/CloudDownloadOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
+import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../services/api';
 import PageHeader from '../../components/ui/PageHeader';
@@ -204,6 +205,7 @@ export default function YoutubeRssPage({
   const [busyDraftId, setBusyDraftId] = useState<string | null>(null);
   const [deleteDraftId, setDeleteDraftId] = useState<string | null>(null);
   const [draftDeliveryChoice, setDraftDeliveryChoice] = useState<Record<string, string>>({});
+  const [draftThumbnailChoice, setDraftThumbnailChoice] = useState<Record<string, boolean>>({});
 
   async function reloadAll(): Promise<void> {
     setLoading(true);
@@ -457,9 +459,10 @@ export default function YoutubeRssPage({
       const isVideo = choice.startsWith('video:');
       const publishMode = isVideo ? 'video' : 'thumbnail';
       const videoQuality = isVideo ? choice.split(':')[1] || '720' : draft.videoQuality;
+      const includeThumbnail = draftThumbnailChoice[draft.id] ?? draft.includeThumbnail;
       await apiFetch(`/api/bots/${botId}/youtube-rss/drafts/${draft.id}/publish`, {
         method: 'POST',
-        body: JSON.stringify({ publishMode, videoQuality }),
+        body: JSON.stringify({ publishMode, videoQuality, includeThumbnail }),
       });
       showSuccess(t('youtubeRss.draftPublished'));
       await reloadAll();
@@ -690,6 +693,8 @@ export default function YoutubeRssPage({
                             const hasOtherPrepared = Boolean(
                               isVideoMode && prepared && prepared.quality !== selectedQuality,
                             );
+                            const includeCover =
+                              draftThumbnailChoice[draft.id] ?? draft.includeThumbnail;
 
                             return (
                               <>
@@ -712,6 +717,29 @@ export default function YoutubeRssPage({
                                   <MenuItem value="video:720">{t('youtubeRss.modeVideoQuality', { q: '720p' })}</MenuItem>
                                   <MenuItem value="video:1080">{t('youtubeRss.modeVideoQuality', { q: '1080p' })}</MenuItem>
                                 </TextField>
+
+                                {draft.thumbnailUrl && (
+                                  <Tooltip title={t('youtubeRss.coverToggleTooltip')}>
+                                    <Chip
+                                      size="small"
+                                      icon={<ImageOutlinedIcon />}
+                                      label={
+                                        includeCover
+                                          ? t('youtubeRss.coverOn')
+                                          : t('youtubeRss.coverOff')
+                                      }
+                                      color={includeCover ? 'primary' : 'default'}
+                                      variant={includeCover ? 'filled' : 'outlined'}
+                                      disabled={busy}
+                                      onClick={() =>
+                                        setDraftThumbnailChoice((prev) => ({
+                                          ...prev,
+                                          [draft.id]: !includeCover,
+                                        }))
+                                      }
+                                    />
+                                  </Tooltip>
+                                )}
 
                                 {isVideoMode ? (
                                   <>
@@ -900,6 +928,14 @@ export default function YoutubeRssPage({
                               color="primary"
                               variant="outlined"
                               label={t('youtubeRss.modeVideoQuality', { q: `${feed.videoQuality}p` })}
+                            />
+                          )}
+                          {feed.includeThumbnail && (
+                            <Chip
+                              size="small"
+                              icon={<ImageOutlinedIcon />}
+                              variant="outlined"
+                              label={t('youtubeRss.coverOn')}
                             />
                           )}
                           {feed.skipShorts && (
@@ -1182,6 +1218,13 @@ export default function YoutubeRssPage({
                 }
                 label={t('youtubeRss.includeThumbnail')}
               />
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ gridColumn: { sm: '1 / -1' }, mt: -0.25, mb: 0.5 }}
+              >
+                {t('youtubeRss.includeThumbnailHelp')}
+              </Typography>
               <FormControlLabel
                 sx={{ m: 0 }}
                 control={
@@ -1268,6 +1311,9 @@ export default function YoutubeRssPage({
               }
               label={t('youtubeRss.includeThumbnail')}
             />
+            <Typography variant="caption" color="text.secondary" sx={{ mt: -1 }}>
+              {t('youtubeRss.includeThumbnailHelp')}
+            </Typography>
           </Stack>
         </DialogContent>
         <DialogActions>

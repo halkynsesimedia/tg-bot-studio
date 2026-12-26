@@ -32,10 +32,12 @@ import {
   type PreparedVideoMeta,
 } from './video-staging.util';
 import {
+  buildYoutubeVideoSendOptions,
   DEFAULT_YOUTUBE_TEMPLATE,
   extractChannelIdFromHtml,
   extractChannelIdFromInput,
   isFeedDueForCheck,
+  isVideoCoverFetchError,
   normalizeTimeHHMM,
   parseYoutubeAtomFeed,
   renderYoutubeTemplate,
@@ -522,7 +524,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
   async publishDraft(
     botId: string,
     draftId: string,
-    override?: { publishMode?: unknown; videoQuality?: unknown },
+    override?: { publishMode?: unknown; videoQuality?: unknown; includeThumbnail?: unknown },
   ): Promise<YoutubeDraftDto> {
     const draft = await this.model.findDraft(botId, draftId);
     if (!draft) throw new NotFoundException(`YouTube draft ${draftId} not found`);
@@ -550,6 +552,10 @@ export class YoutubeRssService implements OnApplicationShutdown {
       override?.videoQuality !== undefined
         ? normalizeVideoQuality(override.videoQuality, normalizeVideoQuality(draft.videoQuality))
         : normalizeVideoQuality(draft.videoQuality);
+    const includeThumbnail =
+      override?.includeThumbnail !== undefined
+        ? parseBoolFlag(override.includeThumbnail, draft.includeThumbnail === 1) === 1
+        : draft.includeThumbnail === 1;
 
     const errors: string[] = [];
     let delivered = 0;
@@ -590,13 +596,41 @@ export class YoutubeRssService implements OnApplicationShutdown {
       try {
         let cachedFileId: string | null = null;
         const captionFits = text.length <= TELEGRAM_CAPTION_LIMIT;
+        const videoOptions = buildYoutubeVideoSendOptions({
+          caption: text,
+          captionFits,
+          includeThumbnail,
+          thumbnailUrl: draft.thumbnailUrl,
+        });
         for (const chatId of targets) {
           try {
             const mediaInput = cachedFileId ?? new InputFile(filePath, `${draft.videoId}.mp4`);
-            const sent = await bot.api.sendVideo(chatId, mediaInput, {
-              ...(captionFits ? { caption: text, parse_mode: 'HTML' as const } : {}),
-              supports_streaming: true,
-            });
+            let sent;
+            try {
+              sent = await bot.api.sendVideo(chatId, mediaInput, videoOptions);
+            } catch (sendErr) {
+              if (videoOptions.cover && isVideoCoverFetchError(sendErr)) {
+                this.logger.warn(
+                  `Retrying YouTube video ${draft.videoId} without cover for ${chatId}: ${
+                    sendErr instanceof Error ? sendErr.message : String(sendErr)
+                  }`,
+                );
+                const retryInput = cachedFileId ?? new InputFile(filePath, `${draft.videoId}.mp4`);
+                sent = await bot.api.sendVideo(
+                  chatId,
+                  retryInput,
+                  buildYoutubeVideoSendOptions({
+                    caption: text,
+                    captionFits,
+                    includeThumbnail,
+                    thumbnailUrl: draft.thumbnailUrl,
+                    useCover: false,
+                  }),
+                );
+              } else {
+                throw sendErr;
+              }
+            }
             if (!cachedFileId && sent.video?.file_id) {
               cachedFileId = sent.video.file_id;
             }
@@ -622,7 +656,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
     } else {
       await cleanupStagedVideo(draftId);
       const usePhoto =
-        draft.includeThumbnail === 1 &&
+        includeThumbnail &&
         Boolean(draft.thumbnailUrl) &&
         text.length <= TELEGRAM_CAPTION_LIMIT;
 
@@ -654,6 +688,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
       status: 'published',
       publishMode,
       videoQuality,
+      includeThumbnail: includeThumbnail ? 1 : 0,
       publishedAtTelegram: nowIso,
       updatedAt: nowIso,
     });

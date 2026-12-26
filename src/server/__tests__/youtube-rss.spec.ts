@@ -3,9 +3,11 @@ import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  buildYoutubeVideoSendOptions,
   extractChannelIdFromHtml,
   extractChannelIdFromInput,
   isFeedDueForCheck,
+  isVideoCoverFetchError,
   isWithinActiveWindow,
   parseYoutubeAtomFeed,
   renderYoutubeTemplate,
@@ -228,5 +230,91 @@ describe('youtube-rss yt-dlp video downloader helpers', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('youtube-rss video cover options', () => {
+  it('attaches cover URL when thumbnail is enabled and valid HTTP(S)', () => {
+    expect(
+      buildYoutubeVideoSendOptions({
+        caption: '<b>New Video</b>',
+        captionFits: true,
+        includeThumbnail: true,
+        thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
+      }),
+    ).toEqual({
+      caption: '<b>New Video</b>',
+      parse_mode: 'HTML',
+      cover: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
+      supports_streaming: true,
+    });
+  });
+
+  it('omits cover when disabled, missing, non-HTTP, or retrying without cover', () => {
+    expect(
+      buildYoutubeVideoSendOptions({
+        caption: '<b>New Video</b>',
+        captionFits: true,
+        includeThumbnail: false,
+        thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
+      }),
+    ).toEqual({
+      caption: '<b>New Video</b>',
+      parse_mode: 'HTML',
+      supports_streaming: true,
+    });
+
+    expect(
+      buildYoutubeVideoSendOptions({
+        caption: 'Long text',
+        captionFits: false,
+        includeThumbnail: true,
+        thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
+      }),
+    ).toEqual({
+      cover: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
+      supports_streaming: true,
+    });
+
+    expect(
+      buildYoutubeVideoSendOptions({
+        caption: 'No cover retry',
+        captionFits: true,
+        includeThumbnail: true,
+        thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
+        useCover: false,
+      }).cover,
+    ).toBeUndefined();
+
+    expect(
+      buildYoutubeVideoSendOptions({
+        caption: 'Bad URL',
+        captionFits: true,
+        includeThumbnail: true,
+        thumbnailUrl: 'ftp://example.com/thumb.jpg',
+      }).cover,
+    ).toBeUndefined();
+
+    expect(
+      buildYoutubeVideoSendOptions({
+        caption: 'Null URL',
+        captionFits: true,
+        includeThumbnail: true,
+        thumbnailUrl: null,
+      }).cover,
+    ).toBeUndefined();
+  });
+
+  it('identifies Telegram cover fetch errors without masking unrelated failures', () => {
+    expect(
+      isVideoCoverFetchError(new Error('400: Bad Request: failed to get HTTP URL content')),
+    ).toBe(true);
+    expect(isVideoCoverFetchError(new Error('400: Bad Request: wrong cover file'))).toBe(true);
+    expect(isVideoCoverFetchError(new Error('400: Bad Request: PHOTO_INVALID_DIMENSIONS'))).toBe(
+      true,
+    );
+    expect(isVideoCoverFetchError(new Error('403: Forbidden: bot was kicked from the group'))).toBe(
+      false,
+    );
   });
 });

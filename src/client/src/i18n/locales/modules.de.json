@@ -1979,18 +1979,21 @@
         "Verfolgt YouTube-Kanäle direkt über den nativen Atom/RSS-Feed ohne API-Schlüssel oder externe Automatisierungstools.",
         "Lege pro Kanal ein eigenes Prüfintervall und ein aktives Zeitfenster fest (z. B. nur abends zwischen 18:00 und 23:59 Uhr).",
         "Bei einem neuen Upload benachrichtigt dich der Bot in Telegram mit einem fertigen Beitragsentwurf und Inline-Buttons zum sofortigen Veröffentlichen oder Verwerfen.",
-        "Bearbeite Entwürfe im Studio-Dashboard, veröffentliche sie sofort oder übergib sie an den Kanal-Planer."
+        "Bearbeite Entwürfe im Studio-Dashboard, veröffentliche sie sofort oder übergib sie an den Kanal-Planer.",
+        "Aktiviere Mit Video-Vorschaubild senden, um das YouTube-Coverbild in beiden Modi zu nutzen: als Foto im Modus Vorschaubild + Link oder als Video-Cover im MP4-Videomodus, damit Zuschauer es vor dem Herunterladen oder Abspielen sehen."
       ],
       "setup": [
         "Aktiviere das Modul YouTube-RSS-Überwachung für den Bot.",
         "Füge einen YouTube-Kanal per URL, @Handle oder UC...-Kanal-ID hinzu.",
         "Konfiguriere Benachrichtigungs-Chat-ID, Ziel-Telegram-Kanäle/-Gruppen, Prüfintervall und optionales Aktivitätsfenster.",
-        "Passe die HTML-Vorlage mit {{title}}, {{url}}, {{channel}}, {{publishedAt}} und {{description}} an."
+        "Passe die HTML-Vorlage mit {{title}}, {{url}}, {{channel}}, {{publishedAt}} und {{description}} an.",
+        "Wähle Vorschaubild + Link oder MP4-Videomodus und schalte das Coverbild pro Kanal oder direkt im Entwurf vor dem Veröffentlichen ein/aus."
       ],
       "troubleshooting": [
         "Falls die @Handle-Auflösung fehlschlägt, füge die UC...-Kanal-ID direkt ein.",
         "Stelle sicher, dass du einen privaten Chat mit dem Bot (/start) begonnen hast, wenn du deine persönliche Telegram-ID als Benachrichtigungs-Chat nutzt.",
-        "Nutze die manuelle Prüfung oder den Testentwurf-Button, um Vorlagen auch außerhalb des aktiven Zeitfensters zu testen."
+        "Nutze die manuelle Prüfung oder den Testentwurf-Button, um Vorlagen auch außerhalb des aktiven Zeitfensters zu testen.",
+        "Kann Telegram die YouTube-Cover-URL beim Video-Upload nicht abrufen, sendet der Bot das Video automatisch ohne Cover erneut."
       ],
       "example": "Füge einen Kanal per @Handle hinzu, stelle 18:00–23:59 in Europe/Istanbul als Aktivitätsfenster ein, wähle deinen Ziel-Telegram-Kanal und erstelle aus dem neuesten Video einen Testentwurf."
     }
