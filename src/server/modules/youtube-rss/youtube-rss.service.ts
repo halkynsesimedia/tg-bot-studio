@@ -32,7 +32,6 @@ import {
   type PreparedVideoMeta,
 } from './video-staging.util';
 import {
-  buildYoutubeVideoMediaGroup,
   buildYoutubeVideoSendOptions,
   DEFAULT_YOUTUBE_TEMPLATE,
   extractChannelIdFromHtml,
@@ -42,8 +41,12 @@ import {
   isVideoCoverFetchError,
   normalizeTimeHHMM,
   parseYoutubeAtomFeed,
+  parseYoutubeButtons,
+  renderYoutubeButtons,
   renderYoutubeTemplate,
+  serializeYoutubeButtons,
   TELEGRAM_COVER_MAX_BYTES,
+  TELEGRAM_THUMBNAIL_MAX_BYTES,
   youtubeFeedUrl,
   youtubeVideoImageCandidates,
   type ParsedYoutubeFeed,
@@ -65,6 +68,7 @@ export interface YoutubeFeedDto {
   targetChatIds: string[];
   notifyChatId: string;
   template: string;
+  buttonsJson: string;
   includeThumbnail: boolean;
   publishMode: YoutubePublishMode;
   videoQuality: YoutubeVideoQuality;
@@ -92,6 +96,7 @@ export interface YoutubeDraftDto {
   channelTitle: string;
   publishedAt: string | null;
   draftText: string;
+  buttonsJson: string;
   targetChatIds: string[];
   includeThumbnail: boolean;
   publishMode: YoutubePublishMode;
@@ -132,6 +137,7 @@ function toFeedDto(row: YoutubeChannelFeed): YoutubeFeedDto {
     targetChatIds: parseJsonStringArray(row.targetChatIdsJson),
     notifyChatId: row.notifyChatId,
     template: row.template,
+    buttonsJson: row.buttonsJson || '[]',
     includeThumbnail: row.includeThumbnail === 1,
     publishMode: normalizePublishMode(row.publishMode),
     videoQuality: normalizeVideoQuality(row.videoQuality),
@@ -164,6 +170,7 @@ function toDraftDto(
     channelTitle: row.channelTitle,
     publishedAt: row.publishedAt,
     draftText: row.draftText,
+    buttonsJson: row.buttonsJson || '[]',
     targetChatIds: parseJsonStringArray(row.targetChatIdsJson),
     includeThumbnail: row.includeThumbnail === 1,
     publishMode: normalizePublishMode(row.publishMode),
@@ -271,6 +278,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
       targetChatIdsJson: JSON.stringify(targets),
       notifyChatId,
       template,
+      buttonsJson: serializeYoutubeButtons(body.buttonsJson ?? body.buttons),
       includeThumbnail: parseBoolFlag(body.includeThumbnail, true),
       publishMode: normalizePublishMode(body.publishMode, 'thumbnail'),
       videoQuality: normalizeVideoQuality(body.videoQuality, '720'),
@@ -304,6 +312,13 @@ export class YoutubeRssService implements OnApplicationShutdown {
         description: entry.description,
         videoId: entry.videoId,
       });
+      const renderedButtons = renderYoutubeButtons(parseYoutubeButtons(created.buttonsJson), {
+        title: entry.title,
+        url: entry.videoUrl,
+        channel: created.channelTitle,
+        publishedAt: entry.publishedAt,
+        videoId: entry.videoId,
+      });
 
       const draftRow = await this.model.createDraft({
         botId,
@@ -315,6 +330,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
         channelTitle: created.channelTitle,
         publishedAt: entry.publishedAt,
         draftText,
+        buttonsJson: renderedButtons.length > 0 ? JSON.stringify(renderedButtons) : '[]',
         targetChatIdsJson: created.targetChatIdsJson,
         includeThumbnail: created.includeThumbnail,
         publishMode: created.publishMode,
@@ -365,6 +381,9 @@ export class YoutubeRssService implements OnApplicationShutdown {
     }
     if (body.template !== undefined) {
       updates.template = String(body.template ?? '').trim() || DEFAULT_YOUTUBE_TEMPLATE;
+    }
+    if (body.buttonsJson !== undefined || body.buttons !== undefined) {
+      updates.buttonsJson = serializeYoutubeButtons(body.buttonsJson ?? body.buttons);
     }
     if (body.includeThumbnail !== undefined) {
       updates.includeThumbnail = parseBoolFlag(body.includeThumbnail, true);
@@ -426,6 +445,9 @@ export class YoutubeRssService implements OnApplicationShutdown {
     };
     if (body.draftText !== undefined) {
       updates.draftText = String(body.draftText ?? '').trim();
+    }
+    if (body.buttonsJson !== undefined || body.buttons !== undefined) {
+      updates.buttonsJson = serializeYoutubeButtons(body.buttonsJson ?? body.buttons);
     }
     if (body.targetChatIds !== undefined || body.targetChatId !== undefined) {
       const targets = normalizeChatTargets(body.targetChatIds ?? body.targetChatId);
@@ -560,6 +582,13 @@ export class YoutubeRssService implements OnApplicationShutdown {
       override?.includeThumbnail !== undefined
         ? parseBoolFlag(override.includeThumbnail, draft.includeThumbnail === 1) === 1
         : draft.includeThumbnail === 1;
+    const buttons = parseYoutubeButtons(draft.buttonsJson);
+    const replyMarkup =
+      buttons.length > 0
+        ? new InlineKeyboard(
+            buttons.map((button) => [button as import('grammy/types').InlineKeyboardButton]),
+          )
+        : undefined;
 
     const errors: string[] = [];
     let delivered = 0;
@@ -599,86 +628,86 @@ export class YoutubeRssService implements OnApplicationShutdown {
 
       try {
         let cachedFileId: string | null = null;
-        let cachedPhotoFileId: string | null = null;
+        let cachedCoverFileId: string | null = null;
         const captionFits = text.length <= TELEGRAM_CAPTION_LIMIT;
-        const coverBytes = includeThumbnail
-          ? await this.fetchYoutubeCoverBytes(draft.videoId, draft.thumbnailUrl)
-          : null;
-        const fallbackPhotoUrl =
-          draft.thumbnailUrl && /^https?:\/\//i.test(draft.thumbnailUrl.trim())
-            ? draft.thumbnailUrl.trim()
-            : null;
+        const { coverBytes, thumbnailBytes } = includeThumbnail
+          ? await this.fetchYoutubeVideoImages(draft.videoId, draft.thumbnailUrl)
+          : { coverBytes: null, thumbnailBytes: null };
         for (const chatId of targets) {
           try {
             const mediaInput = cachedFileId ?? new InputFile(filePath, `${draft.videoId}.mp4`);
-            const photoInput = includeThumbnail
-              ? cachedPhotoFileId
-                ? cachedPhotoFileId
-                : coverBytes
-                  ? new InputFile(coverBytes, `${draft.videoId}-cover.jpg`)
-                  : fallbackPhotoUrl
-              : null;
-
-            if (photoInput) {
-              const group = buildYoutubeVideoMediaGroup({
-                photoMedia: photoInput,
-                videoMedia: mediaInput,
-                caption: text,
-                captionFits,
-              });
-              const photoMode = cachedPhotoFileId ? 'file_id' : coverBytes ? 'upload' : 'url';
-              this.logger.log(
-                `Sending YouTube media group ${draft.videoId} to ${chatId} (photo=${photoMode}, video=${cachedFileId ? 'file_id' : 'upload'})`,
-              );
-              try {
-                const sentMessages = await bot.api.sendMediaGroup(
-                  chatId,
-                  group as Parameters<typeof bot.api.sendMediaGroup>[1],
-                );
-                const firstMsg = sentMessages[0];
-                const photoSizes = firstMsg && 'photo' in firstMsg ? firstMsg.photo : undefined;
-                const largestPhoto = photoSizes?.[photoSizes.length - 1];
-                if (!cachedPhotoFileId && largestPhoto?.file_id) {
-                  cachedPhotoFileId = largestPhoto.file_id;
-                }
-                const secondMsg = sentMessages[1];
-                const videoFileId =
-                  secondMsg && 'video' in secondMsg ? secondMsg.video?.file_id : undefined;
-                if (!cachedFileId && videoFileId) {
-                  cachedFileId = videoFileId;
-                }
-              } catch (groupErr) {
-                if (!isVideoCoverFetchError(groupErr)) {
-                  throw groupErr;
-                }
+            const coverInput = cachedCoverFileId
+              ? cachedCoverFileId
+              : coverBytes
+                ? new InputFile(coverBytes, `${draft.videoId}-cover.jpg`)
+                : undefined;
+            const thumbInput =
+              !cachedFileId && thumbnailBytes
+                ? new InputFile(thumbnailBytes, `${draft.videoId}-thumb.jpg`)
+                : undefined;
+            const videoOptions = buildYoutubeVideoSendOptions({
+              caption: text,
+              captionFits,
+              includeThumbnail,
+              thumbnailUrl: draft.thumbnailUrl,
+              cover: coverInput,
+              thumbnail: thumbInput,
+              ...(captionFits && replyMarkup ? { replyMarkup } : {}),
+            }) as Parameters<typeof bot.api.sendVideo>[2];
+            const coverMode = coverBytes
+              ? 'upload'
+              : cachedCoverFileId
+                ? 'file_id'
+                : videoOptions?.cover
+                  ? 'url'
+                  : 'none';
+            const thumbMode = thumbInput ? 'upload' : 'none';
+            this.logger.log(
+              `Sending YouTube video ${draft.videoId} to ${chatId} (includeThumbnail=${includeThumbnail}, cover=${coverMode}, thumbnail=${thumbMode})`,
+            );
+            let sent;
+            try {
+              sent = await bot.api.sendVideo(chatId, mediaInput, videoOptions);
+            } catch (sendErr) {
+              if ((videoOptions?.cover || videoOptions?.thumbnail) && isVideoCoverFetchError(sendErr)) {
                 this.logger.warn(
-                  `Media group failed for ${draft.videoId}, retrying video only for ${chatId}: ${
-                    groupErr instanceof Error ? groupErr.message : String(groupErr)
+                  `Retrying YouTube video ${draft.videoId} without cover/thumbnail for ${chatId}: ${
+                    sendErr instanceof Error ? sendErr.message : String(sendErr)
                   }`,
                 );
                 const retryInput = cachedFileId ?? new InputFile(filePath, `${draft.videoId}.mp4`);
-                const sent = await bot.api.sendVideo(
+                sent = await bot.api.sendVideo(
                   chatId,
                   retryInput,
-                  buildYoutubeVideoSendOptions({ caption: text, captionFits }),
+                  buildYoutubeVideoSendOptions({
+                    caption: text,
+                    captionFits,
+                    includeThumbnail,
+                    thumbnailUrl: draft.thumbnailUrl,
+                    ...(captionFits && replyMarkup ? { replyMarkup } : {}),
+                    useCover: false,
+                  }) as Parameters<typeof bot.api.sendVideo>[2],
                 );
-                if (!cachedFileId && sent.video?.file_id) {
-                  cachedFileId = sent.video.file_id;
-                }
-              }
-            } else {
-              const sent = await bot.api.sendVideo(
-                chatId,
-                mediaInput,
-                buildYoutubeVideoSendOptions({ caption: text, captionFits }),
-              );
-              if (!cachedFileId && sent.video?.file_id) {
-                cachedFileId = sent.video.file_id;
+              } else {
+                throw sendErr;
               }
             }
-
+            this.logger.log(
+              `Telegram accepted YouTube video ${draft.videoId} for ${chatId} (coverCount=${sent.video?.cover?.length ?? 0}, hasThumb=${Boolean(sent.video?.thumbnail)})`,
+            );
+            if (!cachedFileId && sent.video?.file_id) {
+              cachedFileId = sent.video.file_id;
+            }
+            if (!cachedCoverFileId && sent.video?.cover?.[0]?.file_id) {
+              cachedCoverFileId = sent.video.cover[0].file_id;
+            }
             if (!captionFits) {
-              await sendTelegramTextOrRich(bot.api, chatId, text);
+              await sendTelegramTextOrRich(
+                bot.api,
+                chatId,
+                text,
+                replyMarkup ? { reply_markup: replyMarkup } : {},
+              );
             }
             delivered += 1;
           } catch (error) {
@@ -709,9 +738,15 @@ export class YoutubeRssService implements OnApplicationShutdown {
             await bot.api.sendPhoto(chatId, draft.thumbnailUrl, {
               caption: text,
               parse_mode: 'HTML',
+              ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
             });
           } else {
-            await sendTelegramTextOrRich(bot.api, chatId, text);
+            await sendTelegramTextOrRich(
+              bot.api,
+              chatId,
+              text,
+              replyMarkup ? { reply_markup: replyMarkup } : {},
+            );
           }
           delivered += 1;
         } catch (error) {
@@ -764,10 +799,12 @@ export class YoutubeRssService implements OnApplicationShutdown {
       Boolean(draft.thumbnailUrl) &&
       draft.draftText.length <= TELEGRAM_CAPTION_LIMIT;
 
+    const buttons = parseYoutubeButtons(draft.buttonsJson);
     const scheduledRows = await this.scheduler.create(botId, {
       targetChatId: targets,
       messageText: draft.draftText,
       mediaUrl: usePhoto ? draft.thumbnailUrl : null,
+      buttons: buttons.length > 0 ? buttons : undefined,
       scheduledAt,
     });
 
@@ -864,6 +901,13 @@ export class YoutubeRssService implements OnApplicationShutdown {
           description: entry.description,
           videoId: entry.videoId,
         });
+        const renderedButtons = renderYoutubeButtons(parseYoutubeButtons(feed.buttonsJson), {
+          title: entry.title,
+          url: entry.videoUrl,
+          channel: feed.channelTitle || parsed.channelTitle || feed.channelId,
+          publishedAt: entry.publishedAt,
+          videoId: entry.videoId,
+        });
 
         const draft = await this.model.createDraft({
           botId: feed.botId,
@@ -875,6 +919,7 @@ export class YoutubeRssService implements OnApplicationShutdown {
           channelTitle: feed.channelTitle || parsed.channelTitle || feed.channelId,
           publishedAt: entry.publishedAt,
           draftText,
+          buttonsJson: renderedButtons.length > 0 ? JSON.stringify(renderedButtons) : '[]',
           targetChatIdsJson: feed.targetChatIdsJson,
           includeThumbnail: feed.includeThumbnail,
           publishMode: feed.publishMode,
@@ -905,8 +950,16 @@ export class YoutubeRssService implements OnApplicationShutdown {
             videoId: latest.videoId,
           });
           if (existing) {
+            const renderedButtons = renderYoutubeButtons(parseYoutubeButtons(feed.buttonsJson), {
+              title: latest.title,
+              url: latest.videoUrl,
+              channel: feed.channelTitle || parsed.channelTitle || feed.channelId,
+              publishedAt: latest.publishedAt,
+              videoId: latest.videoId,
+            });
             const promoted = await this.model.updateDraft(feed.botId, existing.id, {
               draftText,
+              buttonsJson: renderedButtons.length > 0 ? JSON.stringify(renderedButtons) : '[]',
               targetChatIdsJson: feed.targetChatIdsJson,
               includeThumbnail: feed.includeThumbnail,
               status: 'pending',
@@ -1091,16 +1144,18 @@ export class YoutubeRssService implements OnApplicationShutdown {
     }
   }
 
-  private async fetchYoutubeCoverBytes(
+  private async fetchYoutubeVideoImages(
     videoId: string,
     rssThumbnailUrl: string | null,
-  ): Promise<Uint8Array | null> {
-    const { coverCandidates } = youtubeVideoImageCandidates(videoId, rssThumbnailUrl);
+  ): Promise<{ coverBytes: Uint8Array | null; thumbnailBytes: Uint8Array | null }> {
+    const { coverCandidates, thumbnailUrl } = youtubeVideoImageCandidates(videoId, rssThumbnailUrl);
+    const thumbnailBytes = await this.fetchJpegBytes(thumbnailUrl, TELEGRAM_THUMBNAIL_MAX_BYTES);
+    let coverBytes: Uint8Array | null = null;
     for (const candidate of coverCandidates) {
-      const coverBytes = await this.fetchJpegBytes(candidate, TELEGRAM_COVER_MAX_BYTES);
-      if (coverBytes) return coverBytes;
+      coverBytes = await this.fetchJpegBytes(candidate, TELEGRAM_COVER_MAX_BYTES);
+      if (coverBytes) break;
     }
-    return null;
+    return { coverBytes, thumbnailBytes };
   }
 
   private async fetchAtomFeed(channelId: string): Promise<ParsedYoutubeFeed> {

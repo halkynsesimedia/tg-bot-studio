@@ -2257,10 +2257,14 @@
     "publishStep2": "2. Jetzt veröffentlichen",
     "prepareFirstTooltip": "Bereite das Video zuerst in Schritt 1 vor",
     "clearPreparedTooltip": "Temporäre Videodatei entfernen",
-    "includeThumbnailHelp": "Im Modus Vorschaubild + Link wird das Titelbild mit dem Link gesendet. Im Videomodus werden YouTube-Titelbild und MP4-Video zusammen als Telegram-Mediengruppe (Album) gesendet.",
+    "includeThumbnailHelp": "Im Modus Vorschaubild + Link wird das Titelbild mit dem Link gesendet. Im Videomodus wird das YouTube-Thumbnail als Video-Cover angehängt, damit Zuschauer es vor dem Herunterladen oder Abspielen sehen.",
     "coverOn": "Mit Cover",
     "coverOff": "Ohne Cover",
-    "coverToggleTooltip": "YouTube-Coverbild (Thumbnail) für diesen Beitrag umschalten"
+    "coverToggleTooltip": "YouTube-Coverbild (Thumbnail) für diesen Beitrag umschalten",
+    "ctaButtonsLabel": "CTA- / Inline-Buttons (optional)",
+    "ctaButtonsFeedHelp": "Standard-Buttons für jeden neuen Entwurf. {{url}}, {{title}}, {{channel}}, {{videoId}} werden in Texten und URLs unterstützt.",
+    "ctaButtonsDraftHelp": "Werden als Inline-Buttons unter dem Telegram-Beitrag gesendet (sowohl im Vorschaubild- als auch im MP4-Videomodus) und an den Planer übergeben.",
+    "buttonsCount": "{{count}} Button(s)"
   },
   "richText": {
     "bold": "Fett",

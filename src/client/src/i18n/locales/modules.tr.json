@@ -1980,20 +1980,21 @@
         "Her kanal için ayrı kontrol sıklığı ve aktif saat aralığı tanımlayabilirsin (örneğin sadece akşam 18:00–23:59 arası kontrol).",
         "Yeni video algılandığında bot sana Telegram'dan hazır post taslağı ve inline onay butonlarıyla (Şimdi Paylaş / Yoksay) bildirim gönderir.",
         "Taslakları Studio panelinde düzenleyebilir, anında paylaşabilir veya Kanal Post Planlayıcı'ya aktarabilirsin.",
-        "Video kapağıyla paylaş ayarını açtığında YouTube kapak resmi her iki modda da kullanılır: Kapak + link modunda fotoğraf olarak, MP4 Video modunda ise videoyla birlikte Telegram medya grubu (albüm) olarak gönderilir."
+        "Video kapağıyla paylaş ayarını açtığında YouTube kapak resmi her iki modda da kullanılır: Kapak + link modunda fotoğraf olarak, MP4 Video modunda ise izleyicilerin indirmeden veya oynatmadan önce görmesi için video kapağı olarak eklenir."
       ],
       "setup": [
         "Bot için YouTube RSS Takipçisi modülünü etkinleştir.",
         "Kanal URL'sini, @handle bilgisini veya UC... kanal ID'sini girerek kanalı ekle.",
         "Bildirim sohbet ID'sini (kendi Telegram ID'n veya yönetici grubu), hedef Telegram kanallarını, kontrol sıklığını ve isteğe bağlı aktif saat aralığını ayarla.",
         "HTML post şablonunu {{title}}, {{url}}, {{channel}}, {{publishedAt}} ve {{description}} yer tutucularıyla özelleştir.",
-        "Kapak + link veya MP4 Video modunu seç; kapak resmini kanal bazında ya da paylaşmadan önce doğrudan taslak üzerinden aç/kapat."
+        "Kapak + link veya MP4 Video modunu seç; kapak resmini kanal bazında ya da paylaşmadan önce doğrudan taslak üzerinden aç/kapat.",
+        "İstersen kanal şablonuna veya doğrudan taslak düzenleyiciye satır içi CTA butonları (ör. {{url}} ile YouTube'da izle) ekle; butonlar her iki modda da gönderilir ve Planlayıcı'ya aktarılır."
       ],
       "troubleshooting": [
         "@handle çözümlemesi başarısız olursa doğrudan UC... kanal ID'sini yapıştırabilirsin.",
         "Bildirim adresi olarak kendi Telegram kullanıcı ID'ni girdiysen bota en az bir kez /start göndermiş olmalısın.",
         "Aktif saat aralığı dışında bile şablonu ve bildirimleri test etmek için kanal kartındaki manuel kontrol veya son videodan test taslağı butonunu kullan.",
-        "Medya grubu gönderilirken Telegram kapak fotoğrafını reddederse bot otomatik olarak yalnızca videoyu gönderir."
+        "Video yüklenirken Telegram uzak YouTube kapak URL'sini alamazsa bot videoyu otomatik olarak kapaksız yeniden gönderir."
       ],
       "example": "Bir kanalı @handle ile ekle, Europe/Istanbul saat diliminde 18.00–23.59 aktif saat aralığını ve hedef Telegram kanalını seç, ardından son videodan test taslağı oluşturarak şablonu doğrula."
     }

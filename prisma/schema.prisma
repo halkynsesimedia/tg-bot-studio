@@ -1248,6 +1248,7 @@ model YoutubeChannelFeed {
   targetChatIdsJson    String  @default("[]") @map("target_chat_ids_json")
   notifyChatId         String  @default("") @map("notify_chat_id")
   template             String
+  buttonsJson          String  @default("[]") @map("buttons_json")
   includeThumbnail     Int     @default(1) @map("include_thumbnail")
   publishMode          String  @default("thumbnail") @map("publish_mode")
   videoQuality         String  @default("720") @map("video_quality")
@@ -1283,6 +1284,7 @@ model YoutubeVideoDraft {
   channelTitle         String  @map("channel_title")
   publishedAt          String? @map("published_at")
   draftText            String  @map("draft_text")
+  buttonsJson          String  @default("[]") @map("buttons_json")
   targetChatIdsJson    String  @default("[]") @map("target_chat_ids_json")
   includeThumbnail     Int     @default(1) @map("include_thumbnail")
   publishMode          String  @default("thumbnail") @map("publish_mode")

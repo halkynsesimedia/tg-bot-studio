@@ -315,34 +315,24 @@ export function renderYoutubeTemplate(
 export interface YoutubeVideoSendOptionsInput {
   caption: string;
   captionFits: boolean;
+  includeThumbnail: boolean;
+  thumbnailUrl: string | null | undefined;
+  cover?: unknown;
+  thumbnail?: unknown;
+  replyMarkup?: unknown;
+  useCover?: boolean;
 }
 
 export interface YoutubeVideoSendOptions {
   caption?: string;
   parse_mode?: 'HTML';
+  cover?: string | unknown;
+  thumbnail?: unknown;
+  reply_markup?: unknown;
   supports_streaming: true;
 }
 
-export interface YoutubeVideoMediaGroupInput<F = unknown> {
-  photoMedia: F | string;
-  videoMedia: F | string;
-  caption: string;
-  captionFits: boolean;
-}
-
-export interface YoutubeMediaGroupPhoto<F = unknown> {
-  type: 'photo';
-  media: F | string;
-  caption?: string;
-  parse_mode?: 'HTML';
-}
-
-export interface YoutubeMediaGroupVideo<F = unknown> {
-  type: 'video';
-  media: F | string;
-  supports_streaming: true;
-}
-
+export const TELEGRAM_THUMBNAIL_MAX_BYTES = 200 * 1024;
 export const TELEGRAM_COVER_MAX_BYTES = 5 * 1024 * 1024;
 
 /**
@@ -353,8 +343,9 @@ export function isJpegBytes(bytes: Uint8Array): boolean {
 }
 
 /**
- * Returns ordered candidate YouTube cover image URLs (preferring high-resolution
- * 16:9 `maxresdefault.jpg` with no black letterbox bars when available).
+ * Returns ordered candidate YouTube thumbnail URLs for:
+ * - `coverCandidates`: high-resolution 16:9 cover image (no letterbox bars when available)
+ * - `thumbnailUrl`: `mqdefault.jpg` (320×180 JPEG), matching Telegram's `thumbnail` spec
  */
 export function youtubeVideoImageCandidates(
   videoId: string,
@@ -375,7 +366,10 @@ export function youtubeVideoImageCandidates(
 }
 
 /**
- * Builds plain Telegram `sendVideo` options for video-only YouTube RSS posts.
+ * Builds Telegram `sendVideo` options for YouTube RSS MP4 uploads.
+ * When `includeThumbnail` is enabled:
+ * - attaches `cover` (preferring an uploaded `InputFile` when provided, else a valid HTTP(S) URL)
+ * - optionally attaches `thumbnail` (320×180 JPEG ≤ 200 kB for multipart uploads)
  */
 export function buildYoutubeVideoSendOptions(
   input: YoutubeVideoSendOptionsInput,
@@ -387,43 +381,145 @@ export function buildYoutubeVideoSendOptions(
     options.caption = input.caption;
     options.parse_mode = 'HTML';
   }
+  if (input.replyMarkup !== undefined) {
+    options.reply_markup = input.replyMarkup;
+  }
+  if (input.useCover !== false && input.includeThumbnail) {
+    if (input.cover !== undefined) {
+      options.cover = input.cover;
+    } else {
+      const coverUrl = (input.thumbnailUrl ?? '').trim();
+      if (/^https?:\/\//i.test(coverUrl)) {
+        options.cover = coverUrl;
+      }
+    }
+    if (input.thumbnail !== undefined) {
+      options.thumbnail = input.thumbnail;
+    }
+  }
   return options;
 }
 
 /**
- * Builds a 2-item Telegram `sendMediaGroup` album containing the YouTube cover
- * photo first (with caption when it fits) followed by the MP4 video.
- */
-export function buildYoutubeVideoMediaGroup<F = unknown>(
-  input: YoutubeVideoMediaGroupInput<F>,
-): [YoutubeMediaGroupPhoto<F>, YoutubeMediaGroupVideo<F>] {
-  const photo: YoutubeMediaGroupPhoto<F> = {
-    type: 'photo',
-    media: input.photoMedia,
-    ...(input.captionFits ? { caption: input.caption, parse_mode: 'HTML' as const } : {}),
-  };
-  const video: YoutubeMediaGroupVideo<F> = {
-    type: 'video',
-    media: input.videoMedia,
-    supports_streaming: true,
-  };
-  return [photo, video];
-}
-
-/**
- * Detects Telegram Bot API errors caused by rejecting or failing to fetch the
- * album cover photo so delivery can safely fall back to sending only the video.
+ * Detects Telegram Bot API errors caused by rejecting or failing to fetch a
+ * remote video `cover` / `thumbnail` so delivery can safely retry without them.
  */
 export function isVideoCoverFetchError(error: unknown): boolean {
   const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
   return (
-    msg.includes('photo') ||
     msg.includes('cover') ||
     msg.includes('thumbnail') ||
-    msg.includes('media group') ||
     msg.includes('failed to get http url') ||
     msg.includes('wrong type of the web page content') ||
     msg.includes('image_process_failed') ||
     msg.includes('photo_invalid_dimensions')
   );
+}
+
+export interface YoutubeCtaButton {
+  text: string;
+  url?: string;
+  callback_data?: string;
+  web_app?: { url: string };
+  copy_text?: { text: string };
+  [key: string]: unknown;
+}
+
+function isValidCtaButton(value: unknown): value is YoutubeCtaButton {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const btn = value as Record<string, unknown>;
+  if (typeof btn.text !== 'string' || !btn.text.trim()) return false;
+  const webAppUrl =
+    btn.web_app && typeof btn.web_app === 'object'
+      ? (btn.web_app as Record<string, unknown>).url
+      : undefined;
+  const copyText =
+    btn.copy_text && typeof btn.copy_text === 'object'
+      ? (btn.copy_text as Record<string, unknown>).text
+      : undefined;
+  return Boolean(
+    (typeof btn.url === 'string' && btn.url.trim()) ||
+      (typeof btn.callback_data === 'string' && btn.callback_data.trim()) ||
+      (typeof webAppUrl === 'string' && webAppUrl.trim()) ||
+      (typeof copyText === 'string' && copyText.trim()),
+  );
+}
+
+/**
+ * Parses a JSON string or array of inline CTA buttons (flat or 2D rows) into a
+ * normalized flat array matching `VisualButtonBuilder` and `SchedulerService`.
+ */
+export function parseYoutubeButtons(raw: unknown): YoutubeCtaButton[] {
+  if (raw === null || raw === undefined || raw === '') return [];
+  let parsed: unknown = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(parsed)) return [];
+  const flat: unknown[] = [];
+  for (const item of parsed) {
+    if (Array.isArray(item)) {
+      flat.push(...item);
+    } else {
+      flat.push(item);
+    }
+  }
+  return flat.filter(isValidCtaButton).map((btn) => ({ ...btn, text: btn.text.trim() }));
+}
+
+/**
+ * Renders YouTube metadata placeholders inside inline CTA button labels and URLs
+ * without HTML-escaping (Telegram inline button text/URLs are plain strings).
+ */
+export function renderYoutubeButtons(
+  buttons: YoutubeCtaButton[],
+  vars: {
+    title: string;
+    url: string;
+    channel: string;
+    publishedAt?: string | null;
+    videoId: string;
+  },
+): YoutubeCtaButton[] {
+  if (!buttons.length) return [];
+  const replacements: Record<string, string> = {
+    '{{title}}': vars.title,
+    '{{url}}': vars.url,
+    '{{channel}}': vars.channel,
+    '{{publishedAt}}': vars.publishedAt ?? '',
+    '{{videoId}}': vars.videoId,
+  };
+  const apply = (value: string): string => {
+    let out = value;
+    for (const [token, replacement] of Object.entries(replacements)) {
+      out = out.split(token).join(replacement);
+    }
+    return out;
+  };
+  return buttons.map((btn) => {
+    const next: YoutubeCtaButton = { ...btn, text: apply(btn.text) };
+    if (typeof btn.url === 'string') next.url = apply(btn.url);
+    if (typeof btn.callback_data === 'string') next.callback_data = apply(btn.callback_data);
+    if (btn.web_app && typeof btn.web_app.url === 'string') {
+      next.web_app = { ...btn.web_app, url: apply(btn.web_app.url) };
+    }
+    if (btn.copy_text && typeof btn.copy_text.text === 'string') {
+      next.copy_text = { ...btn.copy_text, text: apply(btn.copy_text.text) };
+    }
+    return next;
+  });
+}
+
+/**
+ * Normalizes a JSON string or button array for storage in `buttons_json`.
+ */
+export function serializeYoutubeButtons(raw: unknown): string {
+  const buttons = parseYoutubeButtons(raw);
+  return buttons.length > 0 ? JSON.stringify(buttons) : '[]';
 }

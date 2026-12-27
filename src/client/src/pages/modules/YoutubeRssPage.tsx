@@ -42,6 +42,7 @@ import PageHeader from '../../components/ui/PageHeader';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import ModuleGuide from '../../components/ModuleGuide';
 import TelegramRichTextField from '../../components/TelegramRichTextField';
+import VisualButtonBuilder from '../../components/VisualButtonBuilder';
 import { ConnectionMultiSelect, ConnectionSelect } from '../../components/ConnectionSelect';
 import { useSnackbar } from '../../context/SnackbarContext';
 import type { ModuleEntry } from '../../registry/modules';
@@ -57,6 +58,7 @@ interface YoutubeFeed {
   targetChatIds: string[];
   notifyChatId: string;
   template: string;
+  buttonsJson: string;
   includeThumbnail: boolean;
   publishMode: 'thumbnail' | 'video';
   videoQuality: '360' | '480' | '720' | '1080';
@@ -82,6 +84,7 @@ interface YoutubeDraft {
   channelTitle: string;
   publishedAt: string | null;
   draftText: string;
+  buttonsJson: string;
   targetChatIds: string[];
   includeThumbnail: boolean;
   publishMode: 'thumbnail' | 'video';
@@ -103,6 +106,7 @@ interface FeedFormState {
   notifyChatId: string;
   targetChatIds: string[];
   template: string;
+  buttonsJson: string;
   includeThumbnail: boolean;
   publishMode: 'thumbnail' | 'video';
   videoQuality: '360' | '480' | '720' | '1080';
@@ -129,6 +133,16 @@ function defaultTimezone(): string {
   }
 }
 
+function countButtons(raw: string | null | undefined): number {
+  if (!raw) return 0;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function emptyFeedForm(): FeedFormState {
   return {
     channelInput: '',
@@ -136,6 +150,7 @@ function emptyFeedForm(): FeedFormState {
     notifyChatId: '',
     targetChatIds: [],
     template: DEFAULT_TEMPLATE,
+    buttonsJson: '',
     includeThumbnail: true,
     publishMode: 'thumbnail',
     videoQuality: '720',
@@ -196,6 +211,7 @@ export default function YoutubeRssPage({
   // Draft dialogs state
   const [editingDraft, setEditingDraft] = useState<YoutubeDraft | null>(null);
   const [draftTextEdit, setDraftTextEdit] = useState('');
+  const [draftButtonsEdit, setDraftButtonsEdit] = useState('');
   const [draftTargetsEdit, setDraftTargetsEdit] = useState<string[]>([]);
   const [draftThumbEdit, setDraftThumbEdit] = useState(true);
   const [savingDraft, setSavingDraft] = useState(false);
@@ -253,6 +269,7 @@ export default function YoutubeRssPage({
       notifyChatId: feed.notifyChatId,
       targetChatIds: feed.targetChatIds,
       template: feed.template,
+      buttonsJson: countButtons(feed.buttonsJson) > 0 ? feed.buttonsJson : '',
       includeThumbnail: feed.includeThumbnail,
       publishMode: feed.publishMode ?? 'thumbnail',
       videoQuality: feed.videoQuality ?? '720',
@@ -278,6 +295,7 @@ export default function YoutubeRssPage({
             notifyChatId: feedForm.notifyChatId,
             targetChatIds: feedForm.targetChatIds,
             template: feedForm.template,
+            buttonsJson: feedForm.buttonsJson || '[]',
             includeThumbnail: feedForm.includeThumbnail,
             publishMode: feedForm.publishMode,
             videoQuality: feedForm.videoQuality,
@@ -299,6 +317,7 @@ export default function YoutubeRssPage({
             notifyChatId: feedForm.notifyChatId,
             targetChatIds: feedForm.targetChatIds,
             template: feedForm.template,
+            buttonsJson: feedForm.buttonsJson || '[]',
             includeThumbnail: feedForm.includeThumbnail,
             publishMode: feedForm.publishMode,
             videoQuality: feedForm.videoQuality,
@@ -374,6 +393,7 @@ export default function YoutubeRssPage({
   function openEditDraft(draft: YoutubeDraft): void {
     setEditingDraft(draft);
     setDraftTextEdit(draft.draftText);
+    setDraftButtonsEdit(countButtons(draft.buttonsJson) > 0 ? draft.buttonsJson : '');
     setDraftTargetsEdit(draft.targetChatIds);
     setDraftThumbEdit(draft.includeThumbnail);
   }
@@ -386,6 +406,7 @@ export default function YoutubeRssPage({
         method: 'PATCH',
         body: JSON.stringify({
           draftText: draftTextEdit,
+          buttonsJson: draftButtonsEdit || '[]',
           targetChatIds: draftTargetsEdit,
           includeThumbnail: draftThumbEdit,
         }),
@@ -631,6 +652,16 @@ export default function YoutubeRssPage({
                             label={t(`youtubeRss.status.${draft.status}`)}
                           />
                           <Chip size="small" variant="outlined" label={draft.channelTitle} />
+                          {countButtons(draft.buttonsJson) > 0 && (
+                            <Chip
+                              size="small"
+                              variant="outlined"
+                              color="primary"
+                              label={t('youtubeRss.buttonsCount', {
+                                count: countButtons(draft.buttonsJson),
+                              })}
+                            />
+                          )}
                           {draft.publishedAt && (
                             <Typography variant="caption" color="text.secondary">
                               {formatDateTime(draft.publishedAt)}
@@ -938,6 +969,15 @@ export default function YoutubeRssPage({
                               label={t('youtubeRss.coverOn')}
                             />
                           )}
+                          {countButtons(feed.buttonsJson) > 0 && (
+                            <Chip
+                              size="small"
+                              variant="outlined"
+                              label={t('youtubeRss.buttonsCount', {
+                                count: countButtons(feed.buttonsJson),
+                              })}
+                            />
+                          )}
                           {feed.skipShorts && (
                             <Chip
                               size="small"
@@ -1159,6 +1199,14 @@ export default function YoutubeRssPage({
               </Stack>
             </Box>
 
+            <VisualButtonBuilder
+              allowWebApp={false}
+              value={feedForm.buttonsJson}
+              onChange={(buttonsJson) => setFeedForm((f) => ({ ...f, buttonsJson }))}
+              label={t('youtubeRss.ctaButtonsLabel')}
+              helperText={t('youtubeRss.ctaButtonsFeedHelp')}
+            />
+
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
               <TextField
                 select
@@ -1293,6 +1341,13 @@ export default function YoutubeRssPage({
               value={draftTextEdit}
               onChange={setDraftTextEdit}
               fullWidth
+            />
+            <VisualButtonBuilder
+              allowWebApp={false}
+              value={draftButtonsEdit}
+              onChange={setDraftButtonsEdit}
+              label={t('youtubeRss.ctaButtonsLabel')}
+              helperText={t('youtubeRss.ctaButtonsDraftHelp')}
             />
             <ConnectionMultiSelect
               botId={botId}

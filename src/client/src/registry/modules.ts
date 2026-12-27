@@ -406,7 +406,7 @@ export const MODULES: ModuleEntry[] = [
         'Configure a custom polling interval and active hours window per channel (for example, only check evening channels between 18:00 and 23:59).',
         'Whenever a new upload is detected, the bot alerts you in Telegram with a prepared post draft and inline buttons to publish immediately or dismiss.',
         'Edit any draft in the Studio dashboard, publish immediately, or hand it off to the Channel Post Scheduler.',
-        'Enable Send with video thumbnail to include the YouTube cover image in both modes: as a photo in Thumbnail + link mode, or together with the MP4 video as a Telegram media group (album) in Video mode.',
+        'Enable Send with video thumbnail to include the YouTube cover image in both modes: as a photo in Thumbnail + link mode, or as the video cover in MP4 Video mode so viewers see it before downloading or playing.',
       ],
       setup: [
         'Enable the YouTube RSS Watcher module for the bot.',
@@ -414,12 +414,13 @@ export const MODULES: ModuleEntry[] = [
         'Set your notification chat ID (your Telegram user ID or admin chat), target Telegram channels/groups, polling interval, and optional active hours window.',
         'Customize the HTML post template with {{title}}, {{url}}, {{channel}}, {{publishedAt}}, and {{description}} placeholders.',
         'Choose Thumbnail + link or MP4 Video mode, and toggle Send with video thumbnail per channel or directly on each draft before publishing.',
+        'Optionally attach inline CTA buttons (such as Watch on YouTube using {{url}}) on the channel template or directly inside the draft editor; buttons are sent in both modes and carried over to the Scheduler.',
       ],
       troubleshooting: [
         'If @handle resolution fails, paste the channel UC... ID directly (found in YouTube channel Share -> Copy channel ID).',
         'Make sure you have started a private chat with the bot (/start) if you set your personal Telegram ID as the notification chat.',
         'Use the manual check or test latest draft button on any channel to verify alerts and templates outside the active hours window.',
-        'If Telegram rejects the cover photo while sending a video media group, the bot automatically falls back to sending only the video.',
+        'If Telegram cannot fetch the remote YouTube cover URL during a video upload, the bot automatically retries sending the video without the cover.',
       ],
     },
   },

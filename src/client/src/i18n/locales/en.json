@@ -2257,10 +2257,14 @@
     "publishStep2": "2. Publish now",
     "prepareFirstTooltip": "Prepare the video in Step 1 before publishing",
     "clearPreparedTooltip": "Remove temporary video file",
-    "includeThumbnailHelp": "In Thumbnail + link mode, sends the cover photo with the link. In Video mode, sends the YouTube cover photo and the MP4 video together as a Telegram media group (album).",
+    "includeThumbnailHelp": "In Thumbnail + link mode, sends the cover photo with the link. In Video mode, attaches the YouTube thumbnail as the video cover so viewers see it before downloading or playing.",
     "coverOn": "Cover on",
     "coverOff": "No cover",
-    "coverToggleTooltip": "Toggle YouTube cover image (thumbnail) for this post"
+    "coverToggleTooltip": "Toggle YouTube cover image (thumbnail) for this post",
+    "ctaButtonsLabel": "CTA / inline buttons (optional)",
+    "ctaButtonsFeedHelp": "Default buttons added to every new draft. You can use {{url}}, {{title}}, {{channel}}, {{videoId}} in labels or URLs.",
+    "ctaButtonsDraftHelp": "Sent as inline buttons under the Telegram post (in both Thumbnail + link and MP4 Video modes) and passed to the Scheduler.",
+    "buttonsCount": "{{count}} button(s)"
   },
   "richText": {
     "bold": "Bold",
