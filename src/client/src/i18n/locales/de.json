@@ -2257,7 +2257,7 @@
     "publishStep2": "2. Jetzt veröffentlichen",
     "prepareFirstTooltip": "Bereite das Video zuerst in Schritt 1 vor",
     "clearPreparedTooltip": "Temporäre Videodatei entfernen",
-    "includeThumbnailHelp": "Im Modus Vorschaubild + Link wird das Titelbild mit dem Link gesendet. Im Videomodus wird das YouTube-Thumbnail als Video-Cover angehängt, damit Zuschauer es vor dem Herunterladen oder Abspielen sehen.",
+    "includeThumbnailHelp": "Im Modus Vorschaubild + Link wird das Titelbild mit dem Link gesendet. Im Videomodus werden YouTube-Titelbild und MP4-Video zusammen als Telegram-Mediengruppe (Album) gesendet.",
     "coverOn": "Mit Cover",
     "coverOff": "Ohne Cover",
     "coverToggleTooltip": "YouTube-Coverbild (Thumbnail) für diesen Beitrag umschalten"

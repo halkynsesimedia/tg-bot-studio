@@ -1980,7 +1980,7 @@
         "Configure a custom polling interval and active hours window per channel (for example, only check evening channels between 18:00 and 23:59).",
         "Whenever a new upload is detected, the bot alerts you in Telegram with a prepared post draft and inline buttons to publish immediately or dismiss.",
         "Edit any draft in the Studio dashboard, publish immediately, or hand it off to the Channel Post Scheduler.",
-        "Enable Send with video thumbnail to include the YouTube cover image in both modes: as a photo in Thumbnail + link mode, or as the video cover in MP4 Video mode so viewers see it before downloading or playing."
+        "Enable Send with video thumbnail to include the YouTube cover image in both modes: as a photo in Thumbnail + link mode, or together with the MP4 video as a Telegram media group (album) in Video mode."
       ],
       "setup": [
         "Enable the YouTube RSS Watcher module for the bot.",
@@ -1993,7 +1993,7 @@
         "If @handle resolution fails, paste the channel UC... ID directly (found in YouTube channel Share -> Copy channel ID).",
         "Make sure you have started a private chat with the bot (/start) if you set your personal Telegram ID as the notification chat.",
         "Use the manual check or test latest draft button on any channel to verify alerts and templates outside the active hours window.",
-        "If Telegram cannot fetch the remote YouTube cover URL during a video upload, the bot automatically retries sending the video without the cover."
+        "If Telegram rejects the cover photo while sending a video media group, the bot automatically falls back to sending only the video."
       ],
       "example": "Add a channel by @handle, set active hours to 18:00–23:59 in Europe/Istanbul, pick your target Telegram channel, and create a test draft from the latest upload to verify the template."
     }

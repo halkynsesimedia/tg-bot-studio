@@ -3,6 +3,7 @@ import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  buildYoutubeVideoMediaGroup,
   buildYoutubeVideoSendOptions,
   extractChannelIdFromHtml,
   extractChannelIdFromInput,
@@ -235,83 +236,63 @@ describe('youtube-rss yt-dlp video downloader helpers', () => {
   });
 });
 
-describe('youtube-rss video cover options', () => {
-  it('attaches cover URL when thumbnail is enabled and valid HTTP(S)', () => {
+describe('youtube-rss video media group options', () => {
+  it('builds a photo + video album with caption on the photo when it fits', () => {
+    const fakePhoto = { tag: 'photo-file' };
+    const fakeVideo = { tag: 'video-file' };
     expect(
-      buildYoutubeVideoSendOptions({
+      buildYoutubeVideoMediaGroup({
+        photoMedia: fakePhoto,
+        videoMedia: fakeVideo,
         caption: '<b>New Video</b>',
         captionFits: true,
-        includeThumbnail: true,
-        thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
       }),
-    ).toEqual({
-      caption: '<b>New Video</b>',
-      parse_mode: 'HTML',
-      cover: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
-      supports_streaming: true,
-    });
+    ).toEqual([
+      { type: 'photo', media: fakePhoto, caption: '<b>New Video</b>', parse_mode: 'HTML' },
+      { type: 'video', media: fakeVideo, supports_streaming: true },
+    ]);
   });
 
-  it('omits cover when disabled, missing, non-HTTP, or retrying without cover', () => {
+  it('omits caption on the album when caption exceeds Telegram limit', () => {
+    expect(
+      buildYoutubeVideoMediaGroup({
+        photoMedia: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
+        videoMedia: 'file_id_123',
+        caption: 'Long text',
+        captionFits: false,
+      }),
+    ).toEqual([
+      { type: 'photo', media: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg' },
+      { type: 'video', media: 'file_id_123', supports_streaming: true },
+    ]);
+  });
+
+  it('builds plain sendVideo options for video-only fallback', () => {
     expect(
       buildYoutubeVideoSendOptions({
         caption: '<b>New Video</b>',
         captionFits: true,
-        includeThumbnail: false,
-        thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
       }),
     ).toEqual({
       caption: '<b>New Video</b>',
       parse_mode: 'HTML',
       supports_streaming: true,
     });
-
     expect(
       buildYoutubeVideoSendOptions({
         caption: 'Long text',
         captionFits: false,
-        includeThumbnail: true,
-        thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
       }),
     ).toEqual({
-      cover: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
       supports_streaming: true,
     });
-
-    expect(
-      buildYoutubeVideoSendOptions({
-        caption: 'No cover retry',
-        captionFits: true,
-        includeThumbnail: true,
-        thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
-        useCover: false,
-      }).cover,
-    ).toBeUndefined();
-
-    expect(
-      buildYoutubeVideoSendOptions({
-        caption: 'Bad URL',
-        captionFits: true,
-        includeThumbnail: true,
-        thumbnailUrl: 'ftp://example.com/thumb.jpg',
-      }).cover,
-    ).toBeUndefined();
-
-    expect(
-      buildYoutubeVideoSendOptions({
-        caption: 'Null URL',
-        captionFits: true,
-        includeThumbnail: true,
-        thumbnailUrl: null,
-      }).cover,
-    ).toBeUndefined();
   });
 
-  it('identifies Telegram cover fetch errors without masking unrelated failures', () => {
+  it('identifies Telegram media/photo errors without masking unrelated failures', () => {
     expect(
       isVideoCoverFetchError(new Error('400: Bad Request: failed to get HTTP URL content')),
     ).toBe(true);
-    expect(isVideoCoverFetchError(new Error('400: Bad Request: wrong cover file'))).toBe(true);
+    expect(isVideoCoverFetchError(new Error('400: Bad Request: wrong photo file'))).toBe(true);
     expect(isVideoCoverFetchError(new Error('400: Bad Request: PHOTO_INVALID_DIMENSIONS'))).toBe(
       true,
     );
@@ -333,24 +314,5 @@ describe('youtube-rss video cover options', () => {
     expect(images.thumbnailUrl).toBe('https://i.ytimg.com/vi/abc12345678/mqdefault.jpg');
     expect(images.coverCandidates[0]).toBe('https://i.ytimg.com/vi/abc12345678/maxresdefault.jpg');
     expect(images.coverCandidates).toContain('https://i.ytimg.com/vi/abc12345678/hqdefault.jpg');
-
-    const fakeCover = { tag: 'cover-file' };
-    const fakeThumb = { tag: 'thumb-file' };
-    expect(
-      buildYoutubeVideoSendOptions({
-        caption: '<b>Hi</b>',
-        captionFits: true,
-        includeThumbnail: true,
-        thumbnailUrl: 'https://i1.ytimg.com/vi/abc12345678/hqdefault.jpg',
-        cover: fakeCover,
-        thumbnail: fakeThumb,
-      }),
-    ).toEqual({
-      caption: '<b>Hi</b>',
-      parse_mode: 'HTML',
-      cover: fakeCover,
-      thumbnail: fakeThumb,
-      supports_streaming: true,
-    });
   });
 });

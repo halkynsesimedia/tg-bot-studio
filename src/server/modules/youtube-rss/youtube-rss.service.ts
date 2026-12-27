@@ -32,6 +32,7 @@ import {
   type PreparedVideoMeta,
 } from './video-staging.util';
 import {
+  buildYoutubeVideoMediaGroup,
   buildYoutubeVideoSendOptions,
   DEFAULT_YOUTUBE_TEMPLATE,
   extractChannelIdFromHtml,
@@ -43,7 +44,6 @@ import {
   parseYoutubeAtomFeed,
   renderYoutubeTemplate,
   TELEGRAM_COVER_MAX_BYTES,
-  TELEGRAM_THUMBNAIL_MAX_BYTES,
   youtubeFeedUrl,
   youtubeVideoImageCandidates,
   type ParsedYoutubeFeed,
@@ -599,77 +599,84 @@ export class YoutubeRssService implements OnApplicationShutdown {
 
       try {
         let cachedFileId: string | null = null;
-        let cachedCoverFileId: string | null = null;
+        let cachedPhotoFileId: string | null = null;
         const captionFits = text.length <= TELEGRAM_CAPTION_LIMIT;
-        const { coverBytes, thumbnailBytes } = includeThumbnail
-          ? await this.fetchYoutubeVideoImages(draft.videoId, draft.thumbnailUrl)
-          : { coverBytes: null, thumbnailBytes: null };
+        const coverBytes = includeThumbnail
+          ? await this.fetchYoutubeCoverBytes(draft.videoId, draft.thumbnailUrl)
+          : null;
+        const fallbackPhotoUrl =
+          draft.thumbnailUrl && /^https?:\/\//i.test(draft.thumbnailUrl.trim())
+            ? draft.thumbnailUrl.trim()
+            : null;
         for (const chatId of targets) {
           try {
             const mediaInput = cachedFileId ?? new InputFile(filePath, `${draft.videoId}.mp4`);
-            const coverInput = cachedCoverFileId
-              ? cachedCoverFileId
-              : coverBytes
-                ? new InputFile(coverBytes, `${draft.videoId}-cover.jpg`)
-                : undefined;
-            const thumbInput =
-              !cachedFileId && thumbnailBytes
-                ? new InputFile(thumbnailBytes, `${draft.videoId}-thumb.jpg`)
-                : undefined;
-            const videoOptions = buildYoutubeVideoSendOptions({
-              caption: text,
-              captionFits,
-              includeThumbnail,
-              thumbnailUrl: draft.thumbnailUrl,
-              cover: coverInput,
-              thumbnail: thumbInput,
-            }) as Parameters<typeof bot.api.sendVideo>[2];
-            const coverMode = coverBytes
-              ? 'upload'
-              : cachedCoverFileId
-                ? 'file_id'
-                : videoOptions?.cover
-                  ? 'url'
-                  : 'none';
-            const thumbMode = thumbInput ? 'upload' : 'none';
-            this.logger.log(
-              `Sending YouTube video ${draft.videoId} to ${chatId} (includeThumbnail=${includeThumbnail}, cover=${coverMode}, thumbnail=${thumbMode})`,
-            );
-            let sent;
-            try {
-              sent = await bot.api.sendVideo(chatId, mediaInput, videoOptions);
-            } catch (sendErr) {
-              if ((videoOptions?.cover || videoOptions?.thumbnail) && isVideoCoverFetchError(sendErr)) {
+            const photoInput = includeThumbnail
+              ? cachedPhotoFileId
+                ? cachedPhotoFileId
+                : coverBytes
+                  ? new InputFile(coverBytes, `${draft.videoId}-cover.jpg`)
+                  : fallbackPhotoUrl
+              : null;
+
+            if (photoInput) {
+              const group = buildYoutubeVideoMediaGroup({
+                photoMedia: photoInput,
+                videoMedia: mediaInput,
+                caption: text,
+                captionFits,
+              });
+              const photoMode = cachedPhotoFileId ? 'file_id' : coverBytes ? 'upload' : 'url';
+              this.logger.log(
+                `Sending YouTube media group ${draft.videoId} to ${chatId} (photo=${photoMode}, video=${cachedFileId ? 'file_id' : 'upload'})`,
+              );
+              try {
+                const sentMessages = await bot.api.sendMediaGroup(
+                  chatId,
+                  group as Parameters<typeof bot.api.sendMediaGroup>[1],
+                );
+                const firstMsg = sentMessages[0];
+                const photoSizes = firstMsg && 'photo' in firstMsg ? firstMsg.photo : undefined;
+                const largestPhoto = photoSizes?.[photoSizes.length - 1];
+                if (!cachedPhotoFileId && largestPhoto?.file_id) {
+                  cachedPhotoFileId = largestPhoto.file_id;
+                }
+                const secondMsg = sentMessages[1];
+                const videoFileId =
+                  secondMsg && 'video' in secondMsg ? secondMsg.video?.file_id : undefined;
+                if (!cachedFileId && videoFileId) {
+                  cachedFileId = videoFileId;
+                }
+              } catch (groupErr) {
+                if (!isVideoCoverFetchError(groupErr)) {
+                  throw groupErr;
+                }
                 this.logger.warn(
-                  `Retrying YouTube video ${draft.videoId} without cover/thumbnail for ${chatId}: ${
-                    sendErr instanceof Error ? sendErr.message : String(sendErr)
+                  `Media group failed for ${draft.videoId}, retrying video only for ${chatId}: ${
+                    groupErr instanceof Error ? groupErr.message : String(groupErr)
                   }`,
                 );
                 const retryInput = cachedFileId ?? new InputFile(filePath, `${draft.videoId}.mp4`);
-                sent = await bot.api.sendVideo(
+                const sent = await bot.api.sendVideo(
                   chatId,
                   retryInput,
-                  buildYoutubeVideoSendOptions({
-                    caption: text,
-                    captionFits,
-                    includeThumbnail,
-                    thumbnailUrl: draft.thumbnailUrl,
-                    useCover: false,
-                  }) as Parameters<typeof bot.api.sendVideo>[2],
+                  buildYoutubeVideoSendOptions({ caption: text, captionFits }),
                 );
-              } else {
-                throw sendErr;
+                if (!cachedFileId && sent.video?.file_id) {
+                  cachedFileId = sent.video.file_id;
+                }
+              }
+            } else {
+              const sent = await bot.api.sendVideo(
+                chatId,
+                mediaInput,
+                buildYoutubeVideoSendOptions({ caption: text, captionFits }),
+              );
+              if (!cachedFileId && sent.video?.file_id) {
+                cachedFileId = sent.video.file_id;
               }
             }
-            this.logger.log(
-              `Telegram accepted YouTube video ${draft.videoId} for ${chatId} (coverCount=${sent.video?.cover?.length ?? 0}, hasThumb=${Boolean(sent.video?.thumbnail)})`,
-            );
-            if (!cachedFileId && sent.video?.file_id) {
-              cachedFileId = sent.video.file_id;
-            }
-            if (!cachedCoverFileId && sent.video?.cover?.[0]?.file_id) {
-              cachedCoverFileId = sent.video.cover[0].file_id;
-            }
+
             if (!captionFits) {
               await sendTelegramTextOrRich(bot.api, chatId, text);
             }
@@ -1084,18 +1091,16 @@ export class YoutubeRssService implements OnApplicationShutdown {
     }
   }
 
-  private async fetchYoutubeVideoImages(
+  private async fetchYoutubeCoverBytes(
     videoId: string,
     rssThumbnailUrl: string | null,
-  ): Promise<{ coverBytes: Uint8Array | null; thumbnailBytes: Uint8Array | null }> {
-    const { coverCandidates, thumbnailUrl } = youtubeVideoImageCandidates(videoId, rssThumbnailUrl);
-    const thumbnailBytes = await this.fetchJpegBytes(thumbnailUrl, TELEGRAM_THUMBNAIL_MAX_BYTES);
-    let coverBytes: Uint8Array | null = null;
+  ): Promise<Uint8Array | null> {
+    const { coverCandidates } = youtubeVideoImageCandidates(videoId, rssThumbnailUrl);
     for (const candidate of coverCandidates) {
-      coverBytes = await this.fetchJpegBytes(candidate, TELEGRAM_COVER_MAX_BYTES);
-      if (coverBytes) break;
+      const coverBytes = await this.fetchJpegBytes(candidate, TELEGRAM_COVER_MAX_BYTES);
+      if (coverBytes) return coverBytes;
     }
-    return { coverBytes, thumbnailBytes };
+    return null;
   }
 
   private async fetchAtomFeed(channelId: string): Promise<ParsedYoutubeFeed> {

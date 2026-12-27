@@ -315,22 +315,34 @@ export function renderYoutubeTemplate(
 export interface YoutubeVideoSendOptionsInput {
   caption: string;
   captionFits: boolean;
-  includeThumbnail: boolean;
-  thumbnailUrl: string | null | undefined;
-  cover?: unknown;
-  thumbnail?: unknown;
-  useCover?: boolean;
 }
 
 export interface YoutubeVideoSendOptions {
   caption?: string;
   parse_mode?: 'HTML';
-  cover?: string | unknown;
-  thumbnail?: unknown;
   supports_streaming: true;
 }
 
-export const TELEGRAM_THUMBNAIL_MAX_BYTES = 200 * 1024;
+export interface YoutubeVideoMediaGroupInput<F = unknown> {
+  photoMedia: F | string;
+  videoMedia: F | string;
+  caption: string;
+  captionFits: boolean;
+}
+
+export interface YoutubeMediaGroupPhoto<F = unknown> {
+  type: 'photo';
+  media: F | string;
+  caption?: string;
+  parse_mode?: 'HTML';
+}
+
+export interface YoutubeMediaGroupVideo<F = unknown> {
+  type: 'video';
+  media: F | string;
+  supports_streaming: true;
+}
+
 export const TELEGRAM_COVER_MAX_BYTES = 5 * 1024 * 1024;
 
 /**
@@ -341,9 +353,8 @@ export function isJpegBytes(bytes: Uint8Array): boolean {
 }
 
 /**
- * Returns ordered candidate YouTube thumbnail URLs for:
- * - `coverCandidates`: high-resolution 16:9 cover image (no letterbox bars when available)
- * - `thumbnailUrl`: `mqdefault.jpg` (320×180 JPEG), matching Telegram's `thumbnail` spec
+ * Returns ordered candidate YouTube cover image URLs (preferring high-resolution
+ * 16:9 `maxresdefault.jpg` with no black letterbox bars when available).
  */
 export function youtubeVideoImageCandidates(
   videoId: string,
@@ -364,10 +375,7 @@ export function youtubeVideoImageCandidates(
 }
 
 /**
- * Builds Telegram `sendVideo` options for YouTube RSS MP4 uploads.
- * When `includeThumbnail` is enabled:
- * - attaches `cover` (preferring an uploaded `InputFile` when provided, else a valid HTTP(S) URL)
- * - optionally attaches `thumbnail` (320×180 JPEG ≤ 200 kB for multipart uploads)
+ * Builds plain Telegram `sendVideo` options for video-only YouTube RSS posts.
  */
 export function buildYoutubeVideoSendOptions(
   input: YoutubeVideoSendOptionsInput,
@@ -379,31 +387,40 @@ export function buildYoutubeVideoSendOptions(
     options.caption = input.caption;
     options.parse_mode = 'HTML';
   }
-  if (input.useCover !== false && input.includeThumbnail) {
-    if (input.cover !== undefined) {
-      options.cover = input.cover;
-    } else {
-      const coverUrl = (input.thumbnailUrl ?? '').trim();
-      if (/^https?:\/\//i.test(coverUrl)) {
-        options.cover = coverUrl;
-      }
-    }
-    if (input.thumbnail !== undefined) {
-      options.thumbnail = input.thumbnail;
-    }
-  }
   return options;
 }
 
 /**
- * Detects Telegram Bot API errors caused by rejecting or failing to fetch a
- * remote video `cover` / `thumbnail` so delivery can safely retry without them.
+ * Builds a 2-item Telegram `sendMediaGroup` album containing the YouTube cover
+ * photo first (with caption when it fits) followed by the MP4 video.
+ */
+export function buildYoutubeVideoMediaGroup<F = unknown>(
+  input: YoutubeVideoMediaGroupInput<F>,
+): [YoutubeMediaGroupPhoto<F>, YoutubeMediaGroupVideo<F>] {
+  const photo: YoutubeMediaGroupPhoto<F> = {
+    type: 'photo',
+    media: input.photoMedia,
+    ...(input.captionFits ? { caption: input.caption, parse_mode: 'HTML' as const } : {}),
+  };
+  const video: YoutubeMediaGroupVideo<F> = {
+    type: 'video',
+    media: input.videoMedia,
+    supports_streaming: true,
+  };
+  return [photo, video];
+}
+
+/**
+ * Detects Telegram Bot API errors caused by rejecting or failing to fetch the
+ * album cover photo so delivery can safely fall back to sending only the video.
  */
 export function isVideoCoverFetchError(error: unknown): boolean {
   const msg = (error instanceof Error ? error.message : String(error)).toLowerCase();
   return (
+    msg.includes('photo') ||
     msg.includes('cover') ||
     msg.includes('thumbnail') ||
+    msg.includes('media group') ||
     msg.includes('failed to get http url') ||
     msg.includes('wrong type of the web page content') ||
     msg.includes('image_process_failed') ||
